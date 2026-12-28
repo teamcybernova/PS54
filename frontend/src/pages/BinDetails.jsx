@@ -1,0 +1,80 @@
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
+import BinForm from "../components/BinForm.jsx";
+import BinGauge from "../components/BinGauge.jsx";
+import ConfirmDialog from "../components/ConfirmDialog.jsx";
+import { PriorityLabel, StatusLabel } from "../components/Labels.jsx";
+import { formatTime } from "../services/format.js";
+import { useData } from "../services/DataContext.jsx";
+import { deleteBin, setStatus } from "../services/api.js";
+import { t, tv, tp } from "../i18n/index.js";
+
+export default function BinDetails() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { bins, settings, run } = useData();
+  const [dialog, setDialog] = useState(null); // "edit" or "delete"
+
+  const bin = bins.find((item) => item.id === id.toUpperCase());
+  const back = <Link to="/bins" className="back"><ArrowLeft size={18} aria-hidden="true" /> {t("allBins")}</Link>;
+  if (!bin) return <>{back}<p>{t("missingBin", { id })}</p></>;
+
+  return (
+    <>
+      {back}
+      <header className="page-header">
+        <h1>{bin.id}, {tp(bin.location)}</h1>
+        <div className="button-row">
+          <button className="button" onClick={() => setDialog("edit")}><Pencil size={17} aria-hidden="true" /> {t("edit")}</button>
+          <button className="button" onClick={() => setDialog("delete")}><Trash2 size={17} aria-hidden="true" /> {t("delete")}</button>
+        </div>
+      </header>
+
+      <div className="details">
+        <div className="panel details-gauge">
+          <BinGauge fill={bin.fillPercentage} priority={bin.priority} />
+          <strong>{bin.fillPercentage}%</strong>
+          <PriorityLabel priority={bin.priority} />
+        </div>
+
+        <div className="panel">
+          <dl>
+            <dt>{t("status")}</dt><dd><StatusLabel status={bin.status} /></dd>
+            <dt>{t("latitude")}</dt><dd>{bin.latitude}</dd>
+            <dt>{t("longitude")}</dt><dd>{bin.longitude}</dd>
+            <dt>{t("lastUpdated")}</dt><dd>{formatTime(bin.lastUpdated)}</dd>
+          </dl>
+        </div>
+
+        <div className="panel">
+          <h2>{t("changeStatus")}</h2>
+          <div className="button-row">
+            {settings.statuses.map((status) => (
+              <button
+                key={status} className="button" disabled={status === bin.status}
+                onClick={() => run(() => setStatus(bin.id, status), t("statusToast", { id: bin.id, status: tv(status) }))}
+              >
+                {tv(status)}
+              </button>
+            ))}
+          </div>
+          <p className="muted">{t("collectedHint")}</p>
+        </div>
+      </div>
+
+      {dialog === "edit" && <BinForm bin={bin} onClose={() => setDialog(null)} />}
+      {dialog === "delete" && (
+        <ConfirmDialog
+          title={t("deleteAsk", { id: bin.id })}
+          text={t("deleteText", { id: `${bin.id} (${tp(bin.location)})` })}
+          action={t("delete")}
+          onConfirm={async () => {
+            if (await run(() => deleteBin(bin.id), t("deletedToast", { id: bin.id }))) navigate("/bins");
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+    </>
+  );
+}

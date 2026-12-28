@@ -1,0 +1,26 @@
+import { PORT } from "./config.js";
+
+const [major, minor] = process.versions.node.split(".").map(Number);
+if (major < 22 || (major === 22 && minor < 13)) {
+  console.error(`This project needs Node.js 22.13 or newer. You have ${process.versions.node}.`);
+  console.error("Install the LTS version from https://nodejs.org and try again.");
+  process.exit(1);
+}
+
+const { default: app } = await import("./app.js");
+
+const { startSensors } = await import("./services/sensorService.js");
+
+const server = app.listen(PORT);
+server.on("listening", () => {
+  console.log(`Backend is running at http://localhost:${PORT}/api/bins`);
+  startSensors();
+});
+server.on("error", (error) => {
+  if (error.code === "EADDRINUSE") {
+    console.error(`Port ${PORT} is already in use. Is the backend already running in another terminal?`);
+  } else {
+    console.error(error);
+  }
+  process.exit(1);
+});

@@ -1,0 +1,73 @@
+// Checks incoming data before it reaches the database.
+import { AppError } from "./errorHandler.js";
+import { STATUSES, PRIORITIES } from "../config.js";
+
+const isNumberBetween = (value, min, max) =>
+  typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
+
+// One rule per field: returns a message if the value is wrong.
+const rules = {
+  id: (v) =>
+    (typeof v !== "string" || !/^[A-Za-z0-9-]{1,20}$/.test(v)) &&
+    "Use only letters, numbers and dashes (20 characters at most).",
+  location: (v) =>
+    (typeof v !== "string" || !v.trim() || v.trim().length > 100) &&
+    "Enter a location name (100 characters at most).",
+  latitude: (v) => !isNumberBetween(v, -90, 90) && "Latitude must be a number from -90 to 90.",
+  longitude: (v) => !isNumberBetween(v, -180, 180) && "Longitude must be a number from -180 to 180.",
+  fillPercentage: (v) => !isNumberBetween(v, 0, 100) && "Fill percentage must be a number from 0 to 100.",
+  status: (v) => !STATUSES.includes(v) && `Status must be one of: ${STATUSES.join(", ")}.`,
+};
+
+// required = fields that must be sent, optional = fields that may be sent.
+// Anything else (for example "priority") is ignored.
+function validateBody(required, optional = []) {
+  return (req, res, next) => {
+    const body = req.body ?? {};
+    const clean = {};
+    const fields = {};
+
+    for (const name of [...required, ...optional]) {
+      if (body[name] === undefined) {
+        if (required.includes(name)) fields[name] = "This field is required.";
+        continue;
+      }
+      const problem = rules[name](body[name]);
+      if (problem) fields[name] = problem;
+      else clean[name] = typeof body[name] === "string" ? body[name].trim() : body[name];
+    }
+
+    if (Object.keys(fields).length > 0) {
+      const summary = Object.entries(fields).map(([name, text]) => `${name}: ${text}`).join(" ");
+      throw new AppError(400, summary, fields);
+    }
+    if (Object.keys(clean).length === 0) {
+      throw new AppError(400, "Send at least one field to change.");
+    }
+    if (clean.id) clean.id = clean.id.toUpperCase();
+    req.cleanBody = clean;
+    next();
+  };
+}
+
+export const validateNewBin = validateBody(
+  ["location", "latitude", "longitude", "fillPercentage"],
+  ["id", "status"]
+);
+export const validateBinChanges = validateBody(
+  [],
+  ["location", "latitude", "longitude", "fillPercentage", "status"]
+);
+export const validateFill = validateBody(["fillPercentage"]);
+export const validateStatus = validateBody(["status"]);
+
+export function validateFilters(req, res, next) {
+  const { priority, status } = req.query;
+  if (priority !== undefined && !PRIORITIES.includes(priority)) {
+    throw new AppError(400, `Priority must be one of: ${PRIORITIES.join(", ")}.`);
+  }
+  if (status !== undefined && !STATUSES.includes(status)) {
+    throw new AppError(400, `Status must be one of: ${STATUSES.join(", ")}.`);
+  }
+  next();
+}

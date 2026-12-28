@@ -1,0 +1,13 @@
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+
+// The website calls "/api/..." and Vite passes those calls to the backend.
+// If you change the backend port, change it here too.
+const backendTarget = process.env.BACKEND_URL || "http://127.0.0.1:5000";
+const backend = { "/api": backendTarget };
+
+export default defineConfig({
+  plugins: [react()],
+  server: { host: true, port: Number(process.env.VITE_PORT) || 5173, proxy: backend },
+  preview: { host: true, port: Number(process.env.VITE_PREVIEW_PORT) || 4173, proxy: backend },
+});

@@ -1,0 +1,66 @@
+import { placeIn } from "./places.js";
+
+// All the words on the website. Each file in ./locales has one text per line,
+// in the same order as KEYS. To fix a translation, edit that line.
+const files = import.meta.glob("./locales/*.txt", { query: "?raw", import: "default", eager: true });
+
+const KEYS = `app dashboard dustbins analytics routeMap simulatedNote reset resetAsk resetText resetDone
+loading outOfDate tryAgain noPage goDashboard nextRefresh autoNote needCollection highPriority mediumPriority
+lowPriority totalBins locations high medium low pending required collected fullestFirst
+upTo aboveTo above noBins waiting noneWaiting markCollected collectedToast addBin searchBins
+showing showAll driver depot gps atBin locating sortedFill sortedPriority noMatch
+clearFilters id location fillLevel priority distance status lastUpdated actions view
+edit delete km deleteAsk deleteText deletedToast allBins missingBin latitude longitude
+changeStatus collectedHint statusToast editBin idField startFill collectionStatus setAuto formNote cancel
+save savedToast checkValue liveNote fillEach noneToShow byPriority byStatus collections averageNow
+recorded averageCollected noneYet noHistory bin collectedAt routeInfo noRoute startPoint toVisit
+mapMissing mapText stops dismiss gpsFailed offline welcome yourName chooseLanguage search
+noLanguage continue enterName hello changeUser`.split(/\s+/);
+
+// In alphabetical order of the English name.
+export const LANGUAGES = [
+  ["as", "Assamese", "অসমীয়া"], ["bn", "Bengali", "বাংলা"], ["brx", "Bodo", "बर’"],
+  ["doi", "Dogri", "डोगरी"], ["en", "English", "English"], ["gu", "Gujarati", "ગુજરાતી"],
+  ["hi", "Hindi", "हिन्दी"], ["kn", "Kannada", "ಕನ್ನಡ"], ["ks", "Kashmiri", "کٲشُر"],
+  ["kok", "Konkani", "कोंकणी"], ["mai", "Maithili", "मैथिली"], ["ml", "Malayalam", "മലയാളം"],
+  ["mni", "Manipuri", "মৈতৈলোন্"], ["mr", "Marathi", "मराठी"], ["ne", "Nepali", "नेपाली"],
+  ["or", "Odia", "ଓଡ଼ିଆ"], ["pa", "Punjabi", "ਪੰਜਾਬੀ"], ["sa", "Sanskrit", "संस्कृतम्"],
+  ["sat", "Santali", "ᱥᱟᱱᱛᱟᱲᱤ"], ["sd", "Sindhi", "سنڌي"], ["ta", "Tamil", "தமிழ்"],
+  ["te", "Telugu", "తెలుగు"], ["ur", "Urdu", "اردو"],
+].sort((a, b) => a[1].localeCompare(b[1])).map(([code, name, native]) => ({ code, name, native }));
+
+const RIGHT_TO_LEFT = ["ks", "sd", "ur"];
+
+const tables = {};
+for (const [path, text] of Object.entries(files)) {
+  const lines = text.trim().split(/\r?\n/);
+  tables[path.match(/([a-z]+)\.txt$/)[1]] = Object.fromEntries(KEYS.map((key, i) => [key, lines[i]]));
+}
+
+let language = "en";
+
+export function setLanguage(code) {
+  language = tables[code] ? code : "en";
+  document.documentElement.lang = language;
+  document.documentElement.dir = RIGHT_TO_LEFT.includes(language) ? "rtl" : "ltr";
+  document.title = t("app");
+}
+
+// t("showing", { shown: 3, total: 15 }) fills in {shown} and {total}.
+export function t(key, values = {}) {
+  const text = tables[language]?.[key] ?? tables.en[key] ?? key;
+  return text.replace(/\{(\w+)\}/g, (whole, name) => values[name] ?? whole);
+}
+
+// The words for the fixed values that the backend sends in English.
+const VALUE_KEYS = { High: "high", Medium: "medium", Low: "low", Pending: "pending", "Collection Required": "required", Collected: "collected" };
+export const tv = (value) => t(VALUE_KEYS[value] ?? value);
+
+// A dustbin's location in the chosen language.
+export const tp = (place) => placeIn(language, place);
+
+export function dateLocale() {
+  const wanted = `${language}-IN`;
+  const found = Intl.DateTimeFormat.supportedLocalesOf(wanted).length ? wanted : "en-IN";
+  return `${found}-u-nu-latn`;
+}

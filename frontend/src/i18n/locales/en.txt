@@ -1,0 +1,115 @@
+Municipal Waste Collection
+Dashboard
+Dustbins
+Analytics
+Route map
+Fill levels are simulated. No physical sensors are connected.
+Reset sample data
+Reset sample data?
+This deletes every dustbin and the collection history, then puts the sample dustbins back.
+Sample data restored
+Loading dustbins…
+The numbers below may be out of date.
+Try again
+This page does not exist.
+Go to the dashboard
+Next auto refresh in
+Sensor readings update automatically.
+Need collection
+High priority
+Medium priority
+Low priority
+Total dustbins
+Locations
+High
+Medium
+Low
+Pending
+Collection required
+Collected
+Dustbins, fullest first
+up to {x}%
+above {x}% to {y}%
+above {x}%
+There are no dustbins yet.
+Waiting for collection
+No dustbins need collection right now.
+Mark as collected
+{id} collected and set to 0%
+Add dustbin
+Search by ID or location
+Showing {shown} of {total}
+Show all
+Driver location
+Depot (simulated)
+My current location (GPS)
+At a dustbin
+Finding your location. Using the depot until then.
+Sorted by fill level.
+Sorted by priority, then closest to the driver.
+No dustbins match these filters.
+Clear filters
+ID
+Location
+Fill level
+Priority
+Distance
+Status
+Last updated
+Actions
+View
+Edit
+Delete
+{x} km
+Delete dustbin {id}?
+{id} will be removed from the database. This cannot be undone.
+{id} deleted
+All dustbins
+Dustbin {id} does not exist. It may have been deleted.
+Latitude
+Longitude
+Change collection status
+Choosing “Collected” also empties the dustbin to 0%.
+{id} status changed to {status}
+Edit dustbin {id}
+Dustbin ID (leave empty to number it automatically)
+Starting fill percentage
+Collection status
+Set automatically
+The sensor updates the fill level, and priority follows it.
+Cancel
+Save changes
+{id} saved
+Please check this value.
+Live from the database. Fill levels are simulated.
+Fill level of each dustbin
+There are no dustbins to show.
+Dustbins by priority
+Dustbins by collection status
+Collections
+Average fill level now
+Collections recorded
+Average fill when collected
+None yet
+When a sensor detects that a dustbin was emptied, it will be listed here.
+Dustbin
+Collected at
+Route information
+No route yet.
+Start point
+Dustbins to visit
+The map is not connected yet
+The route will be shown here.
+{x} stops
+Dismiss message
+Could not get your location. Using the depot instead.
+Cannot reach the backend.
+Welcome
+Your name
+Choose your language
+Search
+No language found.
+Continue
+Please enter your name.
+Hello, {name}
+Change name or language
