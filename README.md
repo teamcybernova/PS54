@@ -1,8 +1,8 @@
 # PS54: Dynamic Municipal Waste Collection
 
-A website that shows how full each dustbin is, works out its priority, and lists the bins that need collection.
+A website that shows how full each dustbin is, works out its priority, lists the bins that need collection, and suggests a short route to collect them.
 
-This folder contains **Member 1 (frontend)** and **Member 2 (backend)**. The map and route belong to Member 3, and a space is ready for them.
+This folder contains **Member 1 (frontend)**, **Member 2 (backend)** and **Member 3 (map and route)**.
 
 > All fill levels are **simulated**. The places are real areas of Mumbai, but the bins are invented and the coordinates are approximate.
 
@@ -54,12 +54,13 @@ PS54-WASTE-MANAGEMENT/
 ├── frontend/src/
 │   ├── App.jsx            page list
 │   ├── pages/             Dashboard, Dustbins, Details, Analytics, Map
-│   ├── components/        reusable parts (RouteMap.jsx is for Member 3)
-│   ├── services/          calls to the backend
+│   ├── components/        reusable parts (RouteMap.jsx is the map)
+│   ├── services/          calls to the backend, route planning (planRoute.js)
 │   └── styles.css         all the styling
 └── docs/
     ├── API.md             every API address
-    └── MEMBER3_GUIDE.md   how to add the map and route
+    ├── HOW_IT_WORKS.md    how the route is worked out
+    └── MEMBER3_GUIDE.md   the data the map and route use
 ```
 
 The database is one file, `backend/database/waste.db`. It is created with 15 sample bins the first time the backend starts.
@@ -93,6 +94,10 @@ Collection is also detected automatically. When a level falls by 20% or more and
 
 The backend acts as a sensor in every bin. Every 3 minutes each bin reports a level 0 to 25% higher, up to 100%, and a countdown on screen shows when. Nobody has to press anything. At the same moment a simulated truck empties up to 3 of the fullest waiting bins (`TRUCK_BINS_PER_UPDATE`), and the sensor detects it. Change `SENSOR_INTERVAL_MS` and `SENSOR_MAX_RISE` in `backend/config.js` to make it faster or slower.
 
+### Map and route
+
+The **Route map** page shows every bin and a suggested round trip from the depot through all bins marked **Collection Required**. Tick "Also collect Medium bins" to add those. The order comes from nearest neighbour, then 2-opt; see [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md). Lines and distances are straight-line, not by road. The background map comes from OpenStreetMap and needs internet; the markers and route work without it.
+
 ### Login and languages
 
 The website first asks for a name and a language (the 22 scheduled Indian languages and English). There is no password, so it does not protect anything. The choice is remembered in the browser; use **Change name or language** in the side menu.
@@ -101,7 +106,7 @@ The words are in `frontend/src/i18n/locales`, one file per language and one text
 
 ## 4. Test every feature
 
-Automatic tests: run `npm test` in the `backend` folder. They use a temporary database, so your data is safe.
+Automatic tests: run `npm test` in the `backend` folder (API) and in the `frontend` folder (route). They use a temporary database, so your data is safe.
 
 By hand:
 
@@ -114,7 +119,8 @@ By hand:
 7. **Delete:** remove that bin.
 8. **View (eye icon):** watch the fill level and "Last updated" change.
 9. **Analytics:** check that the charts match your changes.
-10. **Backend off:** stop the backend. A red message appears within 10 seconds. Start it and press "Try again".
+10. **Route map:** numbered markers and a line show the route, and the side panel lists the same stops. Tick "Also collect Medium bins" and the route grows.
+11. **Backend off:** stop the backend. A red message appears within 10 seconds. Start it and press "Try again".
 
 "Reset sample data" in the side menu puts the first 15 bins back. Use it before a demo.
 
@@ -132,10 +138,10 @@ By hand:
 
 ## 6. What is done and what is not
 
-**Done:** dashboard, dustbin table (search, filter, sort, add, edit, delete, view), priority calculation, collection status, simulation, charts, collection history, error messages, phone and tablet layouts, API tests.
+**Done:** dashboard, dustbin table (search, filter, sort, add, edit, delete, view), priority calculation, collection status, simulation, charts, collection history, map with route optimisation, error messages, phone and tablet layouts, API tests.
 
 **Not done:**
 
-- Map, markers and route optimisation (Member 3).
+- Routes that follow roads, truck capacity and traffic. The route uses straight lines.
 - Real sensors. The fill levels are simulated.
 - Login. Anyone who can open the website can change the data, so do not put it on the public internet like this.

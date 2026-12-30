@@ -14,7 +14,7 @@ edit delete km deleteAsk deleteText deletedToast allBins missingBin latitude lon
 changeStatus collectedHint statusToast editBin idField startFill collectionStatus setAuto formNote cancel
 save savedToast checkValue liveNote fillEach noneToShow byPriority byStatus collections averageNow
 recorded averageCollected noneYet noHistory bin collectedAt routeInfo noRoute startPoint toVisit
-mapMissing mapText stops dismiss gpsFailed offline welcome yourName chooseLanguage search
+stops dismiss gpsFailed offline welcome yourName chooseLanguage search
 noLanguage continue enterName hello changeUser`.split(/\s+/);
 
 // In alphabetical order of the English name.

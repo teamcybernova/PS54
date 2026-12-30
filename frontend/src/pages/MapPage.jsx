@@ -1,5 +1,4 @@
-// Page layout around the map. Member 3 only needs to edit
-// components/RouteMap.jsx, not this file.
+// Page layout around the map. The map itself is components/RouteMap.jsx.
 import { useState } from "react";
 import RouteMap from "../components/RouteMap.jsx";
 import { useData } from "../services/DataContext.jsx";
@@ -7,7 +6,7 @@ import { t, tp } from "../i18n/index.js";
 
 export default function MapPage() {
   const { bins, settings } = useData();
-  const [route, setRoute] = useState(null); // filled in by Member 3's code
+  const [route, setRoute] = useState(null); // filled in by RouteMap
   const { depot } = settings;
   const toCollect = bins.filter((bin) => bin.status === "Collection Required");
 

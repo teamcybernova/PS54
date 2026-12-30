@@ -1,6 +1,12 @@
 # Guide for Member 3: map and route
 
-You only need to edit **one file**: `frontend/src/components/RouteMap.jsx`. It is already shown on the "Route map" page.
+The map and route are built. How they work is in [HOW_IT_WORKS.md](HOW_IT_WORKS.md). This page describes the data they use, in case you want to change them.
+
+| File | What it does |
+|---|---|
+| `frontend/src/components/RouteMap.jsx` | Draws the map, markers and line |
+| `frontend/src/services/planRoute.js` | Picks the bins and works out the order |
+| `frontend/src/services/planRoute.test.mjs` | Tests. Run `npm test` in `frontend` |
 
 ## What you receive
 

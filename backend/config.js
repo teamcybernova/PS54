@@ -35,7 +35,7 @@ export const TRUCK_BINS_PER_UPDATE = 3;
 export const STATUSES = ["Pending", "Collection Required", "Collected"];
 export const PRIORITIES = ["Low", "Medium", "High"];
 
-// Where the collection trucks start. SIMULATED - Member 3 can change this.
+// Where the collection trucks start. SIMULATED.
 export const DEPOT = {
   name: "Depot (simulated)",
   latitude: 18.984,

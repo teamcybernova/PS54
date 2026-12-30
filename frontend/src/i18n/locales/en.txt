@@ -98,8 +98,6 @@ Route information
 No route yet.
 Start point
 Dustbins to visit
-The map is not connected yet
-The route will be shown here.
 {x} stops
 Dismiss message
 Could not get your location. Using the depot instead.

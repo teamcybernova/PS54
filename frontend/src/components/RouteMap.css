@@ -1,0 +1,6 @@
+.route-map { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.route-map label { display: flex; gap: 8px; align-items: center; font-weight: 500; }
+.route-map input[type="checkbox"] { width: auto; min-height: 0; margin: 0; }
+.route-map-canvas { flex: 1; min-height: 480px; border: 1px solid var(--line); border-radius: 8px; z-index: 0; }
+.route-pin { display: grid; place-items: center; border: 2px solid #fff; border-radius: 50%; color: #fff; font-weight: 600; box-shadow: 0 1px 4px #0006; }
+@media (max-width: 720px) { .route-map-canvas { min-height: 340px; } }
