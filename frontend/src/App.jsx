@@ -9,6 +9,9 @@ import BinDetails from "./pages/BinDetails.jsx";
 import Analytics from "./pages/Analytics.jsx";
 import MapPage from "./pages/MapPage.jsx";
 import Login from "./pages/Login.jsx";
+import FleetPage from "./fleet/FleetPage.jsx";
+import { FleetProvider } from "./fleet/FleetContext.jsx";
+import "./fleet/Fleet.css";
 import { setLanguage, t } from "./i18n/index.js";
 import { useData } from "./services/DataContext.jsx";
 
@@ -41,34 +44,37 @@ export default function App() {
   setLanguage(user.code);
 
   return (
-    <div className="layout">
-      <Sidebar onChangeUser={() => setChoosing(true)} />
-      <main>
-        {error && (
-          <div className="banner" role="alert">
-            <span>{error}{ready && ` ${t("outOfDate")}`}</span>
-            <button className="button" onClick={refresh}>{t("tryAgain")}</button>
-          </div>
-        )}
-        {!ready && !error && <p className="muted">{t("loading")}</p>}
-        {ready && !error && (
-          <div className="top-bar">
-            <strong>{t("hello", { name: user.name })}</strong>
-            <Countdown />
-          </div>
-        )}
-        {ready && (
-          <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/bins" element={<Bins />} />
-            <Route path="/bins/:id" element={<BinDetails />} />
-            <Route path="/analytics" element={<Analytics />} />
-            <Route path="/map" element={<MapPage />} />
-            <Route path="*" element={<p>{t("noPage")} <Link to="/">{t("goDashboard")}</Link></p>} />
-          </Routes>
-        )}
-      </main>
-      <Toast />
-    </div>
+    <FleetProvider>
+      <div className="layout">
+        <Sidebar onChangeUser={() => setChoosing(true)} />
+        <main>
+          {error && (
+            <div className="banner" role="alert">
+              <span>{error}{ready && ` ${t("outOfDate")}`}</span>
+              <button className="button" onClick={refresh}>{t("tryAgain")}</button>
+            </div>
+          )}
+          {!ready && !error && <p className="muted">{t("loading")}</p>}
+          {ready && !error && (
+            <div className="top-bar">
+              <strong>{t("hello", { name: user.name })}</strong>
+              <Countdown />
+            </div>
+          )}
+          {ready && (
+            <Routes>
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/bins" element={<Bins />} />
+              <Route path="/bins/:id" element={<BinDetails />} />
+              <Route path="/analytics" element={<Analytics />} />
+              <Route path="/map" element={<MapPage />} />
+              <Route path="/fleet" element={<FleetPage />} />
+              <Route path="*" element={<p>{t("noPage")} <Link to="/">{t("goDashboard")}</Link></p>} />
+            </Routes>
+          )}
+        </main>
+        <Toast />
+      </div>
+    </FleetProvider>
   );
 }

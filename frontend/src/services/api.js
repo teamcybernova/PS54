@@ -35,5 +35,8 @@ export const setFill = (id, fillPercentage) => request(`/bins/${id}/fill`, "PATC
 export const setStatus = (id, status) =>
   request(`/bins/${id}/status`, "PATCH", { status, emptyBin: status === "Collected" });
 
+export const saveLocation = (deviceId, place) => request(`/locations/${deviceId}`, "PUT", place);
+export const deleteLocation = (deviceId) => request(`/locations/${deviceId}`, "DELETE");
+
 export const simulate = () => request("/simulate", "POST");
 export const resetData = () => request("/reset", "POST");

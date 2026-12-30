@@ -1,5 +1,4 @@
 import { CircleCheck, Clock, Truck } from "lucide-react";
-import { PRIORITY_COLOURS } from "../services/format.js";
 import { t, tv } from "../i18n/index.js";
 
 // The priority always comes from the backend. This only picks its colour.
@@ -16,15 +15,15 @@ export function StatusLabel({ status }) {
 
 export function PriorityLegend({ thresholds: { lowMax, mediumMax } }) {
   const ranges = {
-    Low: t("upTo", { x: lowMax }),
-    Medium: t("aboveTo", { x: lowMax, y: mediumMax }),
     High: t("above", { x: mediumMax }),
+    Medium: t("aboveTo", { x: lowMax, y: mediumMax }),
+    Low: t("upTo", { x: lowMax }),
   };
   return (
     <ul className="legend">
       {Object.entries(ranges).map(([name, range]) => (
         <li key={name}>
-          <i style={{ background: PRIORITY_COLOURS[name] }} /> {tv(name)}, {range}
+          <i className={`priority-fill ${name.toLowerCase()}`} /> {tv(name)}: {range}
         </li>
       ))}
     </ul>

@@ -10,11 +10,14 @@ if (major < 22 || (major === 22 && minor < 13)) {
 const { default: app } = await import("./app.js");
 
 const { startSensors } = await import("./services/sensorService.js");
+const { removeOldLocations } = await import("./services/locationService.js");
 
 const server = app.listen(PORT);
 server.on("listening", () => {
   console.log(`Backend is running at http://localhost:${PORT}/api/bins`);
   startSensors();
+  removeOldLocations();
+  setInterval(removeOldLocations, 3_600_000); // every hour
 });
 server.on("error", (error) => {
   if (error.code === "EADDRINUSE") {

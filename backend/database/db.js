@@ -32,6 +32,15 @@ db.exec(`
     fillPercentage REAL NOT NULL,
     collectedAt    TEXT NOT NULL
   );
+
+  -- The latest location shared by each browser. deviceId is a random ID.
+  CREATE TABLE IF NOT EXISTS locations (
+    deviceId       TEXT PRIMARY KEY,
+    latitude       REAL NOT NULL,
+    longitude      REAL NOT NULL,
+    accuracy       REAL,
+    updatedAt      TEXT NOT NULL
+  );
 `);
 
 // Runs several database changes together: either all succeed or none do.

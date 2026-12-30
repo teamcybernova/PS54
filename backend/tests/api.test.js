@@ -136,6 +136,33 @@ test("simulation never lowers a bin or goes over 100", async () => {
   assert.ok(data.every((b) => b.fillPercentage >= old[b.id] && b.fillPercentage === 100 && b.priority === "High"));
 });
 
+test("a shared location is saved, updated, checked and deleted", async () => {
+  const path = "/locations/3f2b8c1e-5d47-4a90-8e6b-1c2d3e4f5a6b";
+  assert.equal((await call("GET", path)).code, 404);
+  const first = await call("PUT", path, { latitude: 18.98, longitude: 72.83, accuracy: 25 });
+  assert.equal(first.code, 200);
+  await call("PUT", path, { latitude: 19.01, longitude: 72.84 });
+  const { data } = await call("GET", path);
+  assert.deepEqual([data.latitude, data.longitude, data.accuracy], [19.01, 72.84, null]);
+
+  assert.equal((await call("PUT", path, { latitude: 91, longitude: 72 })).code, 400);
+  assert.equal((await call("PUT", path, { latitude: 19 })).code, 400);
+  assert.equal((await call("PUT", "/locations/me", { latitude: 19, longitude: 72 })).code, 400);
+  assert.equal((await call("GET", "/locations")).code, 404); // nobody can list all locations
+
+  assert.equal((await call("DELETE", path)).code, 200);
+  assert.equal((await call("GET", path)).code, 404);
+});
+
+test("an old location is removed", async () => {
+  const { db } = await import("../database/db.js");
+  const id = "00000000-0000-4000-8000-000000000001";
+  const old = new Date(Date.now() - 25 * 3_600_000).toISOString();
+  db.prepare("INSERT INTO locations VALUES (?, 19, 72, 10, ?)").run(id, old);
+  assert.equal((await call("GET", "/locations/" + id)).code, 404);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM locations").get().n, 0);
+});
+
 test("reset, settings, health and unknown addresses", async () => {
   assert.equal((await call("POST", "/reset")).code, 200);
   assert.equal((await call("GET", "/bins/B001")).data.fillPercentage, 25);

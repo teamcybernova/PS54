@@ -1,6 +1,7 @@
 import { dateLocale } from "../i18n/index.js";
 
-export const PRIORITY_COLOURS = { Low: "#2E8B57", Medium: "#E08A00", High: "#C8322B" };
+// For SVG drawings and charts. The colours are set in styles.css.
+export const PRIORITY_COLOURS = { Low: "var(--low)", Medium: "var(--medium)", High: "var(--high)" };
 
 export const formatTime = (iso) =>
   new Date(iso).toLocaleString(dateLocale(), {

@@ -16,7 +16,7 @@ Go to the dashboard
 Next auto refresh in
 Sensor readings update automatically.
 Need collection
-High priority
+Collect now (high)
 Medium priority
 Low priority
 Total dustbins

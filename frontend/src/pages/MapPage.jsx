@@ -1,20 +1,35 @@
 // Page layout around the map. The map itself is components/RouteMap.jsx.
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import RouteMap from "../components/RouteMap.jsx";
 import { useData } from "../services/DataContext.jsx";
+import { useLocationSharing } from "../services/LocationContext.jsx";
+import DriverPicker from "../fleet/DriverPicker.jsx";
+import { useFleet } from "../fleet/FleetContext.jsx";
+import { pointOf, routeOf } from "../fleet/dispatch.js";
 import { t, tp } from "../i18n/index.js";
 
 export default function MapPage() {
   const { bins, settings } = useData();
+  const { position } = useLocationSharing();
   const [route, setRoute] = useState(null); // filled in by RouteMap
   const { depot } = settings;
-  const toCollect = bins.filter((bin) => bin.status === "Collection Required");
+  const { fleet, selected } = useFleet();
+
+  // The chosen driver's own route, or null for the suggested route through every full dustbin.
+  const driver = useMemo(() => {
+    if (!selected) return null;
+    const stops = routeOf(fleet, selected.id).stops.map((id) => bins.find((bin) => bin.id === id)).filter(Boolean);
+    return { id: selected.id, name: selected.name, ...pointOf(selected), stops };
+  }, [selected, fleet, bins]);
+  const toCollect = driver?.stops ?? bins.filter((bin) => bin.status === "Collection Required");
+  const start = driver ?? depot;
 
   return (
     <>
       <header className="page-header"><h1>{t("routeMap")}</h1></header>
+      <DriverPicker />
       <div className="map-layout">
-        <RouteMap bins={bins} depot={depot} onRouteReady={setRoute} />
+        <RouteMap bins={bins} depot={depot} me={position} driver={driver} onRouteReady={setRoute} />
         <aside className="panel">
           <h2>{t("routeInfo")}</h2>
           {route ? (
@@ -26,7 +41,7 @@ export default function MapPage() {
             <p className="muted">{t("noRoute")}</p>
           )}
           <h2>{t("startPoint")}</h2>
-          <p>{t("depot")}<br /><span className="muted">{depot.latitude}, {depot.longitude}</span></p>
+          <p>{driver ? driver.name : t("depot")}<br /><span className="muted">{start.latitude}, {start.longitude}</span></p>
           <h2>{t("toVisit")} ({toCollect.length})</h2>
           <ul className="visit-list">
             {toCollect.map((bin) => (

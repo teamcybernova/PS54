@@ -16,6 +16,9 @@ Base address: `http://localhost:5000/api`. Everything is sent and received as JS
 | GET | `/settings` | Priority limits, status names and the depot |
 | POST | `/simulate` | Add 3 to 15% waste to every bin |
 | POST | `/reset` | Delete everything and restore the sample data |
+| PUT | `/locations/:deviceId` | Save the location a browser shared |
+| GET | `/locations/:deviceId` | Read that location |
+| DELETE | `/locations/:deviceId` | Delete that location |
 | GET | `/health` | Check that the backend is running |
 
 ## The dustbin record
@@ -71,6 +74,14 @@ Answer: code 201 and the full record, with `"priority": "Medium"`.
 
 ```json
 { "status": "Collected", "emptyBin": true }
+```
+
+## Save a shared location
+
+`PUT /locations/3f2b8c1e-5d47-4a90-8e6b-1c2d3e4f5a6b`. The device ID is a random UUID made by the website. `accuracy` is in metres and optional. Only the latest location is kept, and it is removed after 24 hours without an update.
+
+```json
+{ "latitude": 18.98, "longitude": 72.83, "accuracy": 25 }
 ```
 
 ## Dashboard numbers

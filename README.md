@@ -56,6 +56,7 @@ PS54-WASTE-MANAGEMENT/
 │   ├── pages/             Dashboard, Dustbins, Details, Analytics, Map
 │   ├── components/        reusable parts (RouteMap.jsx is the map)
 │   ├── services/          calls to the backend, route planning (planRoute.js)
+│   ├── fleet/             trucks, drivers and who collects what (dispatch.js)
 │   └── styles.css         all the styling
 └── docs/
     ├── API.md             every API address
@@ -69,9 +70,9 @@ The database is one file, `backend/database/waste.db`. It is created with 15 sam
 
 | Fill level | Priority | Colour |
 |---|---|---|
-| 0 to 40% | Low | Green |
-| above 40 to 75% | Medium | Orange |
-| above 75 to 100% | High | Red |
+| 0 to 40% | Low | Teal |
+| above 40 to 75% | Medium | Marigold |
+| above 75 to 100% | High | Coral red |
 
 The rule is one small function in `backend/services/priorityService.js`. Every change to a bin passes through `updateBin` in `binService.js`, which recalculates the priority and the time. The website only chooses the colour.
 
@@ -98,15 +99,27 @@ The backend acts as a sensor in every bin. Every 3 minutes each bin reports a le
 
 The **Route map** page shows every bin and a suggested round trip from the depot through all bins marked **Collection Required**. Tick "Also collect Medium bins" to add those. The order comes from nearest neighbour, then 2-opt; see [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md). Lines and distances are straight-line, not by road. The background map comes from OpenStreetMap and needs internet; the markers and route work without it.
 
+The **Fleet & Duty** page registers trucks and drivers and switches drivers Online or Offline. Every bin marked **Collection Required** goes to one online driver: the fullest bin is given out first, to the closest driver, and each stop a driver already has counts as 1.5 km extra so the work is shared. When a driver goes Offline, their unfinished stops move to the others, or wait in a queue if nobody is online. Choose a driver on the Dashboard or Route map to highlight their stops. Trucks, drivers and progress are saved only in this browser (`localStorage`, key `fleet`), so two devices do not share them. One driver at a time can follow the device's GPS.
+
 ### Login and languages
 
 The website first asks for a name and a language (the 22 scheduled Indian languages and English). There is no password, so it does not protect anything. The choice is remembered in the browser; use **Change name or language** in the side menu.
 
+The fonts (Inter, and Noto Sans for the other scripts) come from Google Fonts and need internet. Without it, the computer's own fonts are used.
+
 The words are in `frontend/src/i18n/locales`, one file per language and one text per line, in the order listed in `i18n/index.js`. The translations were written by an AI and need checking by native speakers. The sample place names are translated too (`i18n/places.js`); places you add yourself show as typed.
+
+### Your location (GPS)
+
+The browser asks for your location as soon as the website opens. If you allow it, **Dustbins** sorts from where you are and the map shows a teal diamond. The collection route still starts at the depot. If you refuse, everything works from the depot.
+
+The backend keeps only the latest position of each browser, under a random ID, and removes it after 24 hours without an update (`LOCATION_KEEP_HOURS` in `config.js`). No address lists everyone's location.
+
+Browsers allow location only on `localhost` or an `https` address, so a phone that opens `http://<your laptop's IP>:5173` cannot share it. If you once chose "Never allow", click the icon beside the web address and allow location there.
 
 ## 4. Test every feature
 
-Automatic tests: run `npm test` in the `backend` folder (API) and in the `frontend` folder (route). They use a temporary database, so your data is safe.
+Automatic tests: run `npm test` in the `backend` folder (API) and in the `frontend` folder (route and fleet). They use a temporary database, so your data is safe.
 
 By hand:
 

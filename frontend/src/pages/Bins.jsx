@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Eye, Pencil, Plus, Search, Trash2 } fr
 import BinForm from "../components/BinForm.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import { PriorityLabel, StatusLabel } from "../components/Labels.jsx";
-import { PRIORITY_COLOURS, formatTime } from "../services/format.js";
+import { formatTime } from "../services/format.js";
 import { useData } from "../services/DataContext.jsx";
 import { deleteBin } from "../services/api.js";
 import { sortForDriver } from "../services/collectionOrder.js";
@@ -129,7 +129,7 @@ export default function Bins() {
                     <span className="fill-cell">
                       <span className="number">{bin.fillPercentage}%</span>
                       <span className="fill-bar" aria-hidden="true">
-                        <i style={{ width: `${bin.fillPercentage}%`, background: PRIORITY_COLOURS[bin.priority] }} />
+                        <i className={`priority-fill ${bin.priority.toLowerCase()}`} style={{ width: `${bin.fillPercentage}%` }} />
                       </span>
                     </span>
                   </td>

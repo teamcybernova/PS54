@@ -4,7 +4,9 @@ import { PRIORITY_COLOURS, formatTime } from "../services/format.js";
 import { useData } from "../services/DataContext.jsx";
 import { t, tv, tp } from "../i18n/index.js";
 
-const text = { fill: "#4A6067", fontSize: 14 };
+const TEAL = "var(--teal)";
+const text = { fill: TEAL, fontSize: 14 };
+const hover = { fill: "var(--mint)" }; // behind the bar under the mouse
 
 // A small bar chart that counts dustbins in each group.
 function CountChart({ data }) {
@@ -13,9 +15,9 @@ function CountChart({ data }) {
       <BarChart data={data} layout="vertical" margin={{ right: 36 }}>
         <XAxis type="number" hide allowDecimals={false} />
         <YAxis type="category" dataKey="name" width={140} axisLine={false} tickLine={false} tick={text} />
-        <Tooltip cursor={{ fill: "#EDF2F3" }} />
+        <Tooltip cursor={hover} itemStyle={{ color: TEAL }} />
         <Bar dataKey="count" name={t("dustbins")} barSize={22} minPointSize={2} radius={[0, 4, 4, 0]} isAnimationActive={false}>
-          <LabelList dataKey="count" position="right" fill="#14282E" fontWeight={600} />
+          <LabelList dataKey="count" position="right" fill={TEAL} fontWeight={600} />
         </Bar>
       </BarChart>
     </ResponsiveContainer>
@@ -37,7 +39,7 @@ export default function Analytics() {
   const statusData = settings.statuses.map((status) => ({
     name: tv(status),
     count: bins.filter((bin) => bin.status === status).length,
-    fill: "#1B6F86",
+    fill: TEAL,
   }));
 
   return (
@@ -57,17 +59,17 @@ export default function Analytics() {
             <div style={{ minWidth: bins.length * 40 }}>
               <ResponsiveContainer width="100%" height={300}>
                 <BarChart data={fillData} margin={{ top: 22, left: -8, right: 8 }}>
-                  <CartesianGrid vertical={false} stroke="#E1E8EA" />
-                  <XAxis dataKey="id" tickLine={false} axisLine={{ stroke: "#B9C8CC" }} tick={{ ...text, fontSize: 13 }} interval={0} />
+                  <CartesianGrid vertical={false} stroke="var(--line)" />
+                  <XAxis dataKey="id" tickLine={false} axisLine={{ stroke: "var(--edge)" }} tick={{ ...text, fontSize: 13 }} interval={0} />
                   <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} unit="%" axisLine={false} tickLine={false} tick={text} />
                   <Tooltip
-                    cursor={{ fill: "#EDF2F3" }}
+                    cursor={hover}
                     labelFormatter={(id, items) => `${id}, ${tp(items[0]?.payload.location ?? "")}`}
                     formatter={(value, name, item) => [`${value}% (${tv(item.payload.priority)})`, t("fillLevel")]}
-                    itemStyle={{ color: "#14282E" }}
+                    itemStyle={{ color: TEAL }}
                   />
                   <Bar dataKey="fillPercentage" maxBarSize={28} radius={[4, 4, 0, 0]} isAnimationActive={false}>
-                    <LabelList dataKey="fillPercentage" position="top" fill="#14282E" fontSize={13} />
+                    <LabelList dataKey="fillPercentage" position="top" fill={TEAL} fontSize={13} />
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>

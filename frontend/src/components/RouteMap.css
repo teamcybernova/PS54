@@ -1,6 +1,24 @@
 .route-map { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.route-map label { display: flex; gap: 8px; align-items: center; font-weight: 500; }
-.route-map input[type="checkbox"] { width: auto; min-height: 0; margin: 0; }
-.route-map-canvas { flex: 1; min-height: 480px; border: 1px solid var(--line); border-radius: 8px; z-index: 0; }
-.route-pin { display: grid; place-items: center; border: 2px solid #fff; border-radius: 50%; color: #fff; font-weight: 600; box-shadow: 0 1px 4px #0006; }
+.route-map-tools { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; min-height: 42px; }
+.route-map label { display: flex; gap: 8px; align-items: center; font-weight: 600; }
+.route-map-canvas { flex: 1; min-height: 480px; border: 2px solid var(--line); border-radius: 16px; z-index: 0; }
+.route-line { stroke: var(--teal); }
+.route-pin { display: grid; place-items: center; border: 2px solid var(--white); border-radius: 50%; outline: 1px solid var(--teal); background: var(--teal); color: var(--white); font-size: 16px; font-weight: 700; line-height: 1; }
+.route-pin.high { background: var(--high); }
+.route-pin.medium { background: var(--medium); color: var(--teal); }
+.route-pin.low { background: var(--low); }
+.route-pin.depot { border-radius: 8px; }
+.route-pin.me { border: 7px solid var(--teal); outline-color: var(--white); border-radius: 5px; background: var(--white); transform: rotate(45deg); }
+
+/* Leaflet's own colours, replaced. The map pictures keep their own colours. */
+.route-map-canvas.leaflet-container { background: var(--mint); color: var(--teal); font: inherit; }
+.route-map-canvas .leaflet-bar { border: 2px solid var(--teal); border-radius: 8px; box-shadow: none; overflow: hidden; }
+.route-map-canvas .leaflet-bar a { background: var(--white); border-color: var(--line); color: var(--teal); }
+.route-map-canvas .leaflet-bar a:hover { background: var(--mint); }
+.route-map-canvas .leaflet-bar a:focus-visible { outline-offset: -4px; }
+.route-map-canvas :is(.leaflet-popup-content-wrapper, .leaflet-popup-tip) { background: var(--white); color: var(--teal); }
+.route-map-canvas a.leaflet-popup-close-button { color: var(--teal); }
+.route-map-canvas .leaflet-control-attribution { background: var(--white); color: var(--teal); font-size: 12px; }
+.route-map-canvas .leaflet-control-attribution a { color: var(--teal); text-decoration: underline; }
+.route-map-canvas .leaflet-attribution-flag { display: none !important; }
 @media (max-width: 720px) { .route-map-canvas { min-height: 340px; } }

@@ -32,6 +32,9 @@ export const PICKUP_MAX_LEFT = 10;
 // SIMULATED TRUCK: how many waiting bins are emptied at each sensor update.
 export const TRUCK_BINS_PER_UPDATE = 3;
 
+// A user's shared location is deleted when it has not been updated for this long.
+export const LOCATION_KEEP_HOURS = 24;
+
 export const STATUSES = ["Pending", "Collection Required", "Collected"];
 export const PRIORITIES = ["Low", "Medium", "High"];
 

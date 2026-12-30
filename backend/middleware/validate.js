@@ -16,6 +16,7 @@ const rules = {
   latitude: (v) => !isNumberBetween(v, -90, 90) && "Latitude must be a number from -90 to 90.",
   longitude: (v) => !isNumberBetween(v, -180, 180) && "Longitude must be a number from -180 to 180.",
   fillPercentage: (v) => !isNumberBetween(v, 0, 100) && "Fill percentage must be a number from 0 to 100.",
+  accuracy: (v) => !isNumberBetween(v, 0, Number.MAX_VALUE) && "Accuracy must be a number of metres, 0 or more.",
   status: (v) => !STATUSES.includes(v) && `Status must be one of: ${STATUSES.join(", ")}.`,
 };
 
@@ -60,6 +61,14 @@ export const validateBinChanges = validateBody(
 );
 export const validateFill = validateBody(["fillPercentage"]);
 export const validateStatus = validateBody(["status"]);
+export const validateLocation = validateBody(["latitude", "longitude"], ["accuracy"]);
+
+export function validateDeviceId(req, res, next) {
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(req.params.deviceId)) {
+    throw new AppError(400, "The device ID must be a UUID.");
+  }
+  next();
+}
 
 export function validateFilters(req, res, next) {
   const { priority, status } = req.query;
