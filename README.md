@@ -4,7 +4,7 @@ A website that shows how full each dustbin is, works out its priority, lists the
 
 This folder contains **Member 1 (frontend)**, **Member 2 (backend)** and **Member 3 (map and route)**.
 
-> All fill levels are **simulated**. The places are real areas of Mumbai, but the bins are invented and the coordinates are approximate.
+> Fill levels are **simulated**, except for a dustbin that you connect to a real ESP32 sensor ([docs/SENSOR_SETUP.md](docs/SENSOR_SETUP.md)). The places are real areas of Mumbai, but the bins are invented and the coordinates are approximate.
 
 ## 1. Start the project
 
@@ -44,6 +44,15 @@ Choose **Driver** or **Handler** on the login page first. No password is stored 
 
 After 5 wrong passwords for one username, that computer or phone must wait 15 minutes. A login lasts 12 hours. The settings are at the top of `backend/config.js`.
 
+### Optional: keys and services
+
+Everything works without this. Copy `backend/.env.example` to `backend/.env`, fill in what you need and restart the backend. `.env` is in `.gitignore`: never put it on GitHub.
+
+| Setting | What it is for | Without it |
+|---|---|---|
+| `OSRM_URL` | Your own road server | The public OSRM demo server, which is for light use only. Empty: straight lines |
+| `SMS_PROVIDER=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | Real SMS. Needs a Twilio account, costs money, and Indian numbers can need a sender registration (DLT) | Test mode: messages are only written down, nothing is sent |
+
 ### How the two parts connect
 
 The website calls addresses that start with `/api`. The file `frontend/vite.config.js` sends those calls to the backend at `http://localhost:5000`. You do not need to set anything up. If you change the backend port, change it there too.
@@ -65,10 +74,12 @@ PS54-WASTE-MANAGEMENT/
 │   ├── middleware/        checks logins, roles and input, handles errors
 │   ├── database/          SQLite setup, sample bins and sample fleet
 │   ├── scripts/           creates the handler login
+│   ├── .env.example       copy to .env for keys
 │   └── tests/             automatic API tests
+├── esp32/                 the program for the real sensor
 ├── frontend/src/
 │   ├── App.jsx            page list
-│   ├── pages/             Login, Dashboard, Dustbins, Details, Analytics, Map, Settings, Driver
+│   ├── pages/             Login, Dashboard, Dustbins, Details, Analytics, Map, To decide, Reports, QR codes, Settings, Driver, Citizen
 │   ├── components/        reusable parts (RouteMap.jsx is the map)
 │   ├── services/          calls to the backend, route planning (planRoute.js)
 │   ├── fleet/             the Fleet & Duty page
@@ -76,6 +87,7 @@ PS54-WASTE-MANAGEMENT/
 └── docs/
     ├── API.md             every API address
     ├── HOW_IT_WORKS.md    how the route is worked out
+    ├── SENSOR_SETUP.md    wiring and setup of the real sensor
     └── MEMBER3_GUIDE.md   the data the map and route use
 ```
 
@@ -102,32 +114,70 @@ The status changes by itself when the fill level changes:
 - At 76% or more it becomes **Collection Required**. This limit is `COLLECTION_REQUIRED_AT` in `config.js`.
 - When a collected bin starts filling again, it goes back to **Pending**.
 
-You can also choose any status yourself, or press **Mark as collected**, which sets the bin to 0% and saves the pickup.
+The handler can also choose any status, or press **Mark as collected**, which sets the bin to 0% and saves the pickup. When a **driver** presses it, the sensor checks it first (see below).
 
 Collection is also detected automatically for bins that no driver has. When a level falls by 20% or more and ends at 10% or lower, the bin becomes **Collected** and the pickup is saved in the history. Change these limits with `PICKUP_MIN_DROP` and `PICKUP_MAX_LEFT` in `config.js`.
 
 ### Simulated sensors
 
-The backend acts as a sensor in every bin. Every 3 minutes each bin reports a level 0 to 25% higher, up to 100%, and a countdown on screen shows when. Nobody has to press anything. At the same moment a simulated truck empties up to 3 of the fullest waiting bins **that no driver has** (`TRUCK_BINS_PER_UPDATE`), and the sensor detects it.
+The backend acts as a sensor in every bin. Every 3 minutes each bin reports a level 0 to 25% higher, up to 100%, and a countdown on screen shows when. Nobody has to press anything. While no driver is on duty, a simulated truck also empties up to 3 of the fullest waiting bins (`TRUCK_BINS_PER_UPDATE`), and the sensor detects it. A dustbin with a real sensor is never changed by the simulator.
 
 The handler changes the time on the **Settings** page, from 1 to 60 minutes. It is saved in the database and the countdown starts again at once, without a restart. Other open screens follow within 10 seconds. `SENSOR_MAX_RISE` in `backend/config.js` sets how much waste is added.
 
 ### Map and route
 
-The **Route map** page shows every bin and a suggested round trip from the depot through all bins marked **Collection Required**. Tick "Also collect Medium bins" to add those. The order comes from nearest neighbour, then 2-opt; see [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md). Lines and distances are straight-line, not by road. The background map comes from OpenStreetMap and needs internet; the markers and route work without it.
+The **Route map** page shows every bin and a suggested round trip from the depot through all bins marked **Collection Required**. Tick "Also collect Medium bins" to add those. The order comes from nearest neighbour, then 2-opt; see [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md). Lines, distances and times follow roads (OSRM) and are kept in the database. If the road server does not answer, straight lines are used and the page says so. The background map comes from OpenStreetMap and needs internet; the markers and route work without it.
 
-The **Fleet & Duty** page registers trucks and drivers and switches drivers Online or Offline. Every bin marked **Collection Required** goes to one online driver: the fullest bin is given out first, to the closest driver, and each stop a driver already has counts as 1.5 km extra so the work is shared. Choose a driver on the Dashboard or Route map to highlight their stops. Everything is saved in the database, so all devices show the same.
+The **Fleet & Duty** page registers trucks and drivers and switches drivers Online or Offline. Every bin marked **Collection Required** goes to one online driver: overdue and High bins first, to the closest driver whose truck and shift have room, and each stop a driver already has counts as 1.5 km extra so the work is shared. Choose a driver on the Dashboard or Route map to highlight their stops. Everything is saved in the database, so all devices show the same.
 
 **A bin stays locked to its driver until it is collected:**
 
 - Going Offline keeps the stops. Going Online gives a driver only bins that nobody has.
 - The database itself refuses a second driver for the same bin (`binId` is the primary key of the `assignments` table).
 - The handler can release or move one stop (**Reassign** beside it) or press **Manage > Release all stops**, for example after a breakdown. A released stop goes to another online driver, or waits. It does not go back to the same driver until they go Offline and Online again.
-- A driver completes a stop with **Mark as collected**. If GPS shows them more than 100 m away (`FAR_FROM_BIN_METRES`), they must confirm, and the handler sees it on Fleet & Duty until they press **Checked**. A device without GPS is not checked.
+- A driver completes a stop with **Mark as collected**. The sensor and GPS check it first (next section).
 - **Undo** appears for 10 seconds after collecting (`UNDO_SECONDS`). It puts back the waste, the lock, the place in the route and the history. It is refused if the bin has changed hands or was collected again, or after a restart of the backend.
 - The handler can also mark a bin as collected, for example when a driver's phone is broken.
 
 The sample drivers start Offline, because a bin given to somebody who cannot log in would stay locked.
+
+### Mark as collected: the sensor checks it
+
+The stop becomes **Verifying** and stays locked. The backend waits for 3 new readings, uses the middle one (median), and compares:
+
+| Result | What happens |
+|---|---|
+| At most 15%, and at least 20 points lower | **Verified**: collected |
+| Above 15% up to 30%, and at least 20 points lower | **Partly collected**: the handler decides |
+| Above 30% | **Rejected**: the stop stays with the driver |
+| GPS missing or more than 100 m away, too few new readings within 5 minutes, sensor offline, or a smaller drop | The handler approves or rejects on **To decide** |
+
+Nothing is ever approved because time ran out. The handler changes all limits on **Settings**, and every decision is in the log on **To decide**. A simulated bin has no real waste, so the handler has **Demo: empty to ...%** buttons on **To decide** and on the page of the dustbin. A real sensor has no such buttons.
+
+A phone that opens `http://<laptop IP>:5173` cannot share GPS, so there every collection goes to the handler. Use `https` for the automatic check.
+
+### Truck space and trips
+
+The handler enters the volume of each truck in litres (a truck type fills in a value that can be changed), its compaction, and the size of each dustbin. The load of a bin is its size x its expected fill level when the truck arrives / compaction. Collected plus assigned load stays within **90%** of the volume. Each driver also has a highest number of stops and a shift time.
+
+What does not fit is planned for a later trip. At the depot the driver presses **Unloaded**; GPS or the handler confirms it, and the truck is empty again. Fleet & Duty shows a bar for each truck, and for every waiting bin the reason why nobody has it.
+
+These rules are checked inside the same database transaction as every assignment, so two people pressing at once cannot break them.
+
+### When something goes wrong
+
+- **Can't collect:** the driver reports a blocked road, a damaged bin, a full truck or a breakdown, with a photo if they like. The handler decides on **To decide**.
+- **Driver away:** after 5 minutes off duty or without a sign of life, only their **High** bins go to nearby drivers with space. Verifying and Partly collected bins never move. If nobody can take one, the handler gets a message.
+- **No connection:** the driver's actions are saved on the phone with their time, shown as **Pending**, and sent later. They are never verified offline. The driver page must already be open: it cannot be loaded without a connection.
+- **Overdue:** a bin that is High for more than 2 hours is marked and given out first.
+
+A phone may pause the website while another app, such as a map, is in front. If that lasts longer than the handover time, High stops go to others. Raise "Give High stops to others after a driver is away" on **Settings** if this happens often.
+
+### Reports, QR codes and SMS
+
+- **Reports** shows what was collected, partly collected, rejected and missed on a day, and a **savings estimate**: the drivers' routes against a fixed daily route through all bins, in km, fuel and money. The handler sets mileage and fuel price there. The kilometres are worked out from the stops, not measured in the truck.
+- **QR codes** (from **Dustbins**) prints one code for each bin. It opens a page without a login to report overflow or damage. For real phones, first enter the address of the website on **Settings**. Limits: 5 reports in 15 minutes from one address, 20 in an hour for one bin, photos up to 1 MB. Citizens on the same mobile network can share one address.
+- **SMS:** drivers with a phone number hear about new stops, and the handler numbers on **Settings** about bins from 95% or reported as overflowing. Each dustbin is announced once per person until it is collected. The default is a test mode that sends nothing. To use another SMS company, write a file like `backend/services/sms/twilio.js`.
 
 ### Languages
 
@@ -149,13 +199,13 @@ Browsers allow location only on `localhost` or an `https` address, so a phone th
 
 ## 4. Test every feature
 
-Automatic tests: run `npm test` in the `backend` folder (API, logins and roles, locking, timer and dispatch) and in the `frontend` folder (route). They use a temporary database, so your data is safe.
+Automatic tests: run `npm test` in the `backend` folder (API, roles, sensor checks, capacity, handover, reports, SMS) and in the `frontend` folder (route, saved actions, languages). They use a temporary database, so your data is safe.
 
 By hand:
 
 1. **Dashboard:** check that the numbers load. Click a card to see only those bins.
 2. **Sensors:** set the time to 1 minute on **Settings**, then wait for the countdown to reach zero. Fill levels rise by themselves, and colours and numbers change.
-3. **Automatic collection:** at the same update, up to 3 waiting bins drop to 0%, leaves the list and appears in the history on Analytics.
+3. **Automatic collection:** at the same update, if no driver is on duty, up to 3 waiting bins drop to 0%, leave the list and appear in the history on Analytics.
 4. **Dustbins:** bins are listed High, Medium, Low, closest to the driver first. Change "Driver location", try search, and click "Fill level" to sort.
 5. **Add dustbin:** enter 150 as the fill level. It is refused. Then enter 55, and it is saved as Medium.
 6. **Edit:** change the location name. The fill level cannot be edited, because the sensor sets it.
@@ -165,7 +215,10 @@ By hand:
 10. **Route map:** numbered markers and a line show the route, and the side panel lists the same stops. Tick "Also collect Medium bins" and the route grows.
 11. **Two roles:** on Fleet & Duty, give a sample driver a username and password. Log in as that driver in a private window or on a phone, switch to **On duty**, and collect a stop. The handler sees the progress.
 12. **Locking:** switch a second driver Online. The first driver keeps every stop. Then press **Manage > Release all stops** for the first driver, and the second one gets them.
-13. **Backend off:** stop the backend. A red message appears within 10 seconds. Start it and press "Try again".
+13. **Sensor check:** as the driver press **Mark as collected**: the stop becomes Verifying. As the handler open **To decide** and press **Demo: empty to ...%** beside it. The result comes after about a minute. Without GPS, or too far away, the handler decides there.
+14. **Truck space:** give a truck a small volume on Fleet & Duty. Its driver gets fewer stops, and the waiting bins say why.
+15. **Citizen report:** open `/report/B001` in a private window and send a report. It appears on **To decide**.
+16. **Backend off:** stop the backend. A red message appears within 10 seconds. Start it and press "Try again".
 
 "Reset fleet data" on the Settings page restores only the trucks and drivers. "Reset sample data" in the side menu puts the first 15 bins and the sample trucks and drivers back. Use it before a demo. The logins of the handler and the sample drivers stay; drivers you added are deleted with their logins.
 
@@ -180,16 +233,20 @@ By hand:
 | "Too many wrong passwords" | Wait 15 minutes, or restart the backend |
 | "Port 5000 is already in use" | The backend is already running in another terminal. Close that one |
 | PowerShell says "running scripts is disabled" | Use a Command Prompt terminal, or type `npm.cmd` instead of `npm` |
+| Every collection goes to the handler | The phone shares no GPS. Allow location; on a phone this needs an `https` address |
+| A driver gets no stops | Look at the reason beside the waiting bins on Fleet & Duty. A truck needs a volume |
+| "Not by road" on the map | The road server did not answer. It is tried again after a few minutes |
 | Port 5173 is busy | Vite picks another port. Use the address it prints |
 | The data is a mess | Press "Reset sample data", or stop the backend, delete `backend/database/waste.db` and start again. Deleting the file also deletes all logins |
 
 ## 6. What is done and what is not
 
-**Done:** driver and handler logins, shared fleet with locked stops, adjustable sensor time, dashboard, dustbin table (search, filter, sort, add, edit, delete, view), priority calculation, collection status, simulation, charts, collection history, map with route optimisation, error messages, phone and tablet layouts, API tests.
+**Done:** driver and handler logins, shared fleet with locked stops, adjustable sensor time, dashboard, dustbin table (search, filter, sort, add, edit, delete, view), priority calculation, collection status, simulation, charts, collection history, map with road routes, a real ESP32 sensor, collections checked by sensor and GPS, truck capacity and trips, handover, offline actions, reports, QR codes, SMS, error messages, phone and tablet layouts, API tests.
 
 **Not done:**
 
-- Routes that follow roads, truck capacity and traffic. The route uses straight lines.
-- Real sensors. The fill levels are simulated.
+- Traffic. Road times come from OSRM without current traffic.
+- Real sensors in every dustbin. One can be real, the others are simulated.
+- Opening the driver page without a connection.
 - HTTPS. Inside a local network, passwords travel unencrypted. Before putting this on the public internet, serve it over `https` (the cookie then becomes `Secure` by itself) and add the address to `ALLOWED_ORIGINS`.
 - A page where the handler changes their own password. Use `npm run setup`.

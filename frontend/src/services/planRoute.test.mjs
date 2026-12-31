@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { planRoute } from "./planRoute.js";
+import { orderStops, planRoute } from "./planRoute.js";
 
 const depot = { latitude: 0, longitude: 0 };
 const bin = (id, latitude, longitude, extra) =>
@@ -37,4 +37,13 @@ test("bad coordinates are skipped", () => {
   const route = planRoute(depot, [bin("A", 0, 1), bin("X", null, 1), bin("Y", 200, 1)]);
   assert.deepEqual(ids(route), ["A"]);
   assert.equal(route.skipped.length, 2);
+});
+
+test("a long route measures each pair of places only once", () => {
+  const stops = Array.from({ length: 60 }, (_, i) => ({ latitude: 18.9 + ((i * 37) % 60) / 500, longitude: 72.8 + ((i * 23) % 60) / 700 }));
+  let calls = 0;
+  const distance = (a, b) => { calls++; return Math.hypot(a.latitude - b.latitude, a.longitude - b.longitude); };
+  const order = orderStops({ latitude: 18.95, longitude: 72.82 }, stops, undefined, distance);
+  assert.equal(new Set(order).size, 60);
+  assert.ok(calls <= 62 * 62, `${calls} calls`);
 });

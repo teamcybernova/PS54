@@ -4,7 +4,7 @@ Base address: `http://localhost:5000/api`. Everything is sent and received as JS
 
 ## Logging in
 
-Every address needs a login, except `/health` and `/auth`. The backend checks the role on every call.
+Every address needs a login, except `/health`, `/auth`, `/public` (citizens) and `/ingest` (sensors, with a device key). The backend checks the role on every call.
 
 | Method | Address | Who | What it does |
 |---|---|---|---|
@@ -29,21 +29,36 @@ The login is a cookie named `session` (HttpOnly, SameSite=Strict, 12 hours). Pro
 | GET | `/dashboard/stats` | Numbers for the dashboard |
 | GET | `/collections` | Collection totals, how many today (`collectedToday`) and the last 10 collections |
 | GET | `/settings` | Priority limits, status names, the depot, the sensor time and the time left |
-| PUT | `/settings` | `{ "sensorMinutes": 5 }`, a whole number from 1 to 60. The countdown restarts at once |
-| POST | `/simulate` | Add 3 to 15% waste to every bin |
+| PUT | `/settings` | `{ "sensorMinutes": 5 }`, a whole number from 1 to 60. The countdown restarts at once. Also every limit in `limits` of the answer, such as `verifiedMax` (see `SETTINGS` in `backend/config.js`) |
+| POST | `/simulate` | Add 3 to 15% waste to every simulated bin |
 | POST | `/reset` | Restore the sample dustbins, trucks and drivers. Logins of added drivers are deleted |
 | GET | `/fleet` | Trucks, drivers, routes and collections to check |
 | POST | `/fleet/reset` | Restore only the sample trucks and drivers |
-| POST | `/fleet/trucks` | `{ "plate" }` |
+| POST | `/fleet/trucks` | `{ "plate", "type", "capacityL", "compaction" }`. `type`: auto, mini, tipper, compactor or other |
+| POST | `/fleet/trucks/:id/unloaded` | Confirm that the truck is empty |
 | PUT, DELETE | `/fleet/trucks/:id` | Change or delete a truck |
-| POST | `/fleet/drivers` | `{ "name", "placeId", "truckId", "username", "password" }`. `placeId` is the dustbin where the driver starts. The last three are optional |
-| PUT | `/fleet/drivers/:id` | Send only what changes: `name`, `truckId` (or null), `username`, `password` |
+| POST | `/fleet/drivers` | `{ "name", "placeId", "truckId", "username", "password" }`. `placeId` is the dustbin where the driver starts. The last three are optional, and so is `phone` (for SMS, with the country code) |
+| POST | `/fleet/drivers/:id/new-shift` | Start counting stops and time again |
+| PUT | `/fleet/drivers/:id` | Send only what changes: `name`, `truckId` (or null), `username`, `password`, `phone`, `maxStops`, `shiftMinutes` |
 | DELETE | `/fleet/drivers/:id` | Delete a driver and their login. Their stops are shared out again |
 | PUT | `/fleet/drivers/:id/duty` | `{ "isOnline": true }` |
 | POST | `/fleet/drivers/:id/release` | Release all stops of a driver |
 | POST | `/fleet/stops/:binId/release` | Release one stop |
 | PUT | `/fleet/stops/:binId` | `{ "driverId": "D2" }`. Give a full dustbin to a driver who is online |
-| POST | `/fleet/checks/:number` | The handler has looked at a collection from far away |
+| POST | `/fleet/checks/:number` | The handler has looked at a collection from far away (collections saved before the sensor check existed) |
+| GET | `/bins/:id/readings` | Last readings and sensor state |
+| PUT, DELETE | `/bins/:id/sensor` | `{ "emptyCm", "fullCm" }`. The first PUT answers with the device key, once. DELETE makes it simulated again |
+| POST | `/bins/:id/sensor/key` | New device key. The old one stops working |
+| POST | `/bins/:id/simulate-empty` | Demo: empty a simulated dustbin to a level |
+| POST | `/bins/:id/end-hold` | End a hold after a reported problem |
+| GET | `/reviews` | Everything to decide: `verifications`, `problems`, `reports`, `alerts`, and the decision `log` |
+| POST | `/reviews/:number` | `{ "approve": true }` or false, for a collection being checked |
+| POST | `/problems/:number` | `{ "decision" }`: keep, release, hold, full or releaseAll |
+| POST | `/citizen-reports/:number` | `{ "decision" }`: collect or done |
+| POST | `/alerts/:number/seen` | Remove a message |
+| GET | `/photos/:number` | A photo of a problem or report |
+| GET | `/reports?days=7&date=2026-12-31` | `savings` (estimate for 1 to 90 days) and `day` (collected, partial, rejected, missed) |
+| GET | `/sms` | SMS provider, test mode, and the last 10 messages |
 
 ## Addresses for a driver
 
@@ -56,16 +71,29 @@ The driver always comes from the login, so nobody can ask for another driver's r
 | PUT | `/my/position` | `{ "latitude", "longitude" }` from the device |
 | POST | `/my/stops/:binId/collect` | Mark an own stop as collected. Send `latitude` and `longitude` if known |
 | POST | `/my/stops/:binId/undo` | Undo that, within `undoSeconds` from the answer of `collect`. Later, or if the dustbin has changed since: 409 with `"code": "undoTooLate"` |
+| POST | `/my/stops/:binId/problem` | `{ "type", "photo" }`. `type`: blocked, damaged, truckFull or breakdown. `photo` is optional: base64, JPEG, PNG or WebP, up to 1 MB |
+| POST | `/my/unload` | The truck is empty. Counts at once if GPS is at the depot, otherwise the handler confirms |
 
-If GPS shows the driver more than 100 m from the dustbin, `collect` answers 409 with `"code": "farAway"` and `distanceM`. Send it again with `"confirmed": true` to continue. The handler then sees it in `toCheck` of `GET /fleet`.
+`collect` starts the check by sensor and GPS: the stop becomes `Verifying`. It never answers "collected" by itself.
+
+An action that was saved without a connection also sends a random `actionId` and its time `at`. It counts only once, even if it is sent twice.
 
 ## Addresses for both
 
 | Method | Address | What it does |
 |---|---|---|
+| POST | `/roads` | A list of points. Answers with the line, distance and time by road, or says that it is a straight line |
 | PUT | `/locations/:deviceId` | Save the location a browser shared |
 | GET | `/locations/:deviceId` | Read that location |
 | DELETE | `/locations/:deviceId` | Delete that location |
+
+## Addresses without a login
+
+| Method | Address | What it does |
+|---|---|---|
+| GET | `/public/bins/:id` | Only `id` and `location` |
+| POST | `/public/bins/:id/reports` | `{ "kind": "overflow", "photo" }`, or damage. At most 5 in 15 minutes from one address and 20 in an hour for one dustbin |
+| POST | `/ingest/readings` | `{ "distanceCm": 63.4 }` from an ESP32, with its key in the header `X-Device-Key`. See [SENSOR_SETUP.md](SENSOR_SETUP.md) |
 
 ## The dustbin record
 
@@ -89,7 +117,8 @@ If GPS shows the driver more than 100 m from the dustbin, `collect` answers 409 
 | latitude, longitude | number | Required |
 | fillPercentage | number | 0 to 100 |
 | priority | text | Low, Medium or High. **Calculated by the backend. Ignored if you send it** |
-| status | text | Pending, Collection Required or Collected. While a driver has the dustbin it stays Collection Required, whatever the sensor says |
+| status | text | Pending, Collection Required, Verifying, Partly collected or Collected. While a driver has the dustbin it does not change by itself, whatever the sensor says |
+| sizeL | number | Size of the dustbin in litres |
 | lastUpdated | text | Set by the backend, in UTC |
 
 ## Filter the list
@@ -150,7 +179,8 @@ Answer: code 201 and the full record, with `"priority": "Medium"`.
 | 403 | This login may not do that, or the call comes from another website |
 | 404 | That dustbin or address does not exist |
 | 409 | Something is already used or taken, or the driver must confirm |
-| 429 | Too many wrong passwords. Wait 15 minutes |
+| 413 | The photo is too large |
+| 429 | Too many wrong passwords, readings or reports. Wait and try again |
 | 500 | A problem inside the server |
 
 ```json
