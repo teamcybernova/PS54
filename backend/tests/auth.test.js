@@ -22,7 +22,7 @@ const HANDLER_ONLY = [
 const DRIVER_ONLY = [
   ["GET", "/my/route"], ["PUT", "/my/duty"], ["PUT", "/my/position"], ["POST", "/my/stops/B001/collect"], ["POST", "/my/stops/B001/undo"],
 ];
-const BOTH = [["PUT", "/locations/x"], ["GET", "/locations/x"], ["DELETE", "/locations/x"]];
+const BOTH = [["POST", "/roads"], ["PUT", "/locations/x"], ["GET", "/locations/x"], ["DELETE", "/locations/x"]];
 
 const body = (method) => (method === "GET" ? undefined : {});
 

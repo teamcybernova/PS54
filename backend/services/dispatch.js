@@ -21,8 +21,9 @@ const fullerFirst = (a, b) => b.fillPercentage - a.fillPercentage || a.id.locale
 //   3. Each driver's stops are put in a short order from where the driver is.
 // current: { driverId: [bin, ...] } stops the drivers keep. end: where routes finish (the depot).
 // avoid: { binId: driverId } a driver who must not get this bin.
+// distance: how far it is from one point to another, in km. Straight lines if left out.
 // Returns { routes: { driverId: [binId, ...] }, unassigned: [binId, ...] }.
-export function assignRoutesToOnlineDrivers(drivers, bins, { current = {}, end, avoid = {} } = {}) {
+export function assignRoutesToOnlineDrivers(drivers, bins, { current = {}, end, avoid = {}, distance = distanceKm } = {}) {
   const online = drivers.filter((driver) => driver.isOnline && isPoint(pointOf(driver)));
   const loads = new Map(online.map((driver) => [driver.id, [...(current[driver.id] ?? [])]]));
   const changed = new Set();
@@ -34,7 +35,7 @@ export function assignRoutesToOnlineDrivers(drivers, bins, { current = {}, end, 
       unassigned.push(bin.id);
       continue;
     }
-    const cost = (driver) => distanceKm(pointOf(driver), bin) + loads.get(driver.id).length * STOP_PENALTY_KM;
+    const cost = (driver) => distance(pointOf(driver), bin) + loads.get(driver.id).length * STOP_PENALTY_KM;
     const best = possible.reduce((a, b) => (cost(b) < cost(a) ? b : a));
     loads.get(best.id).push(bin);
     changed.add(best.id);
@@ -43,7 +44,7 @@ export function assignRoutesToOnlineDrivers(drivers, bins, { current = {}, end, 
   const routes = {};
   for (const driver of online) {
     const stops = loads.get(driver.id);
-    const ordered = changed.has(driver.id) ? orderStops(pointOf(driver), stops, end) : stops;
+    const ordered = changed.has(driver.id) ? orderStops(pointOf(driver), stops, end, distance) : stops;
     routes[driver.id] = ordered.map((bin) => bin.id);
   }
   return { routes, unassigned };

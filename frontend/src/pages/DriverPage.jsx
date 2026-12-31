@@ -249,7 +249,7 @@ function MyRoute() {
         <section className="panel driver-map">
           <div className="panel-header">
             <h2>{t("routeMap")}</h2>
-            {route && <span className="number">{t("km", { x: route.distanceKm })}</span>}
+            {route && <span className="number">{t("km", { x: route.distanceKm })}{route.minutes !== null && ` · ${t("minutes", { x: route.minutes })}`}</span>}
           </div>
           <RouteMap bins={stops} depot={depot} me={position} driver={onMap} onRouteReady={setRoute} />
         </section>

@@ -5,7 +5,7 @@ import BinForm from "../components/BinForm.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import { PriorityLabel, SensorState, StatusLabel } from "../components/Labels.jsx";
 import { Empty } from "../components/States.jsx";
-import { formatTime } from "../services/format.js";
+import { formatTime, fullText } from "../services/format.js";
 import { useData } from "../services/DataContext.jsx";
 import { deleteBin } from "../services/api.js";
 import { sortForDriver } from "../services/collectionOrder.js";
@@ -131,6 +131,7 @@ export default function Bins() {
                       <span className="fill-bar" aria-hidden="true">
                         <i className={`priority-fill ${bin.priority.toLowerCase()}`} style={{ width: `${bin.fillPercentage}%` }} />
                       </span>
+                      <small className="cell-note">{t("fullAt")}: {fullText(bin)}</small>
                     </span>
                   </td>
                   <td data-label={t("priority")}><PriorityLabel priority={bin.priority} /></td>

@@ -5,6 +5,9 @@ import { db, inTransaction } from "../database/db.js";
 import { DEPOT } from "../config.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { assignRoutesToOnlineDrivers } from "./dispatch.js";
+import { travel } from "./roadService.js";
+
+const distance = (from, to) => travel(from, to).km;
 
 export const ownerOf = (binId) =>
   db.prepare("SELECT driverId FROM assignments WHERE binId = ?").get(binId)?.driverId ?? null;
@@ -27,7 +30,7 @@ export function assignWaitingBins() {
     if (drivers.length === 0 || waiting.length === 0) return;
     const current = Object.fromEntries(drivers.map(({ id }) => [id, stopsOf(id)]));
     const avoid = Object.fromEntries(db.prepare("SELECT binId, driverId FROM releasedStops").all().map((row) => [row.binId, row.driverId]));
-    const { routes } = assignRoutesToOnlineDrivers(drivers, waiting, { current, end: DEPOT, avoid });
+    const { routes } = assignRoutesToOnlineDrivers(drivers, waiting, { current, end: DEPOT, avoid, distance });
     for (const [driverId, binIds] of Object.entries(routes)) saveRoute(driverId, current[driverId], binIds);
   });
 }
@@ -75,7 +78,7 @@ export function giveStop(bin, driver) {
     if (ownerOf(bin.id) === driver.id) return;
     unlock(bin.id);
     const stops = stopsOf(driver.id);
-    const { routes } = assignRoutesToOnlineDrivers([driver], [bin], { current: { [driver.id]: stops }, end: DEPOT });
+    const { routes } = assignRoutesToOnlineDrivers([driver], [bin], { current: { [driver.id]: stops }, end: DEPOT, distance });
     saveRoute(driver.id, stops, routes[driver.id]);
   });
 }

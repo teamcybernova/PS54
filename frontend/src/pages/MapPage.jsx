@@ -34,7 +34,7 @@ export default function MapPage() {
           <h2>{t("routeInfo")}</h2>
           {route ? (
             <>
-              <p>{t("km", { x: route.distanceKm })}, {t("stops", { x: route.stops.length })}</p>
+              <p>{t("km", { x: route.distanceKm })}{route.minutes !== null && `, ${t("minutes", { x: route.minutes })}`}, {t("stops", { x: route.stops.length })}</p>
               <ol className="stops">{route.stops.map((id) => <li key={id}>{id}</li>)}</ol>
             </>
           ) : (

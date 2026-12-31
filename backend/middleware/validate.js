@@ -72,6 +72,17 @@ export function readPoint(req, res, next) {
   next();
 }
 
+const MAX_POINTS = 60;
+export function validatePoints(req, res, next) {
+  const { points } = req.body ?? {};
+  const isGood = (point) => !rules.latitude(point?.latitude) && !rules.longitude(point?.longitude);
+  if (!Array.isArray(points) || points.length < 2 || points.length > MAX_POINTS || !points.every(isGood)) {
+    throw new AppError(400, `Send 2 to ${MAX_POINTS} points with latitude and longitude.`);
+  }
+  req.points = points.map(({ latitude, longitude }) => ({ latitude, longitude }));
+  next();
+}
+
 export function validateDeviceId(req, res, next) {
   if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(req.params.deviceId)) {
     throw new AppError(400, "The device ID must be a UUID.");

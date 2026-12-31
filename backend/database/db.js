@@ -135,6 +135,23 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS readingsOfBin ON readings (binId, number);
   CREATE INDEX IF NOT EXISTS readingsByTime ON readings (at);
 
+  -- Answers of the road server, so the same question is asked only once.
+  CREATE TABLE IF NOT EXISTS roadLegs (
+    fromKey        TEXT NOT NULL,
+    toKey          TEXT NOT NULL,
+    km             REAL NOT NULL,
+    minutes        REAL NOT NULL,
+    at             TEXT NOT NULL,
+    PRIMARY KEY (fromKey, toKey)
+  );
+  CREATE TABLE IF NOT EXISTS roadRoutes (
+    key            TEXT PRIMARY KEY, -- the points of the route
+    km             REAL NOT NULL,
+    minutes        REAL NOT NULL,
+    line           TEXT NOT NULL,    -- [[latitude, longitude], ...]
+    at             TEXT NOT NULL
+  );
+
   -- What happened after a driver marked a stop as collected (services/verificationService.js).
   CREATE TABLE IF NOT EXISTS verifications (
     number         INTEGER PRIMARY KEY AUTOINCREMENT,

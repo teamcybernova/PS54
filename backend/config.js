@@ -1,6 +1,14 @@
 // All the settings you may want to change live in this one file.
 // Restart the backend after changing anything here.
 
+import path from "node:path";
+import { existsSync } from "node:fs";
+
+// Keys and addresses that differ per computer are in backend/.env (see .env.example).
+// The automatic tests never read it.
+const envFile = path.join(import.meta.dirname, ".env");
+if (existsSync(envFile) && !process.env.NODE_TEST_CONTEXT) process.loadEnvFile(envFile);
+
 export const PORT = Number(process.env.PORT) || 5000;
 
 // LOGIN
@@ -75,6 +83,21 @@ export const SETTINGS = {
   gpsMetres: { value: 100, min: 10, max: 5000, whole: true }, // how close the driver's GPS must be
   verifyMinutes: { value: 5, min: 1, max: 60, whole: true },  // no result after this: the handler decides
 };
+
+// ROADS (services/roadService.js). An empty OSRM_URL means: only straight lines.
+export const OSRM_URL = (process.env.OSRM_URL ?? "https://router.project-osrm.org").replace(/\/+$/, "");
+export const OSRM_GAP_MS = Number(process.env.OSRM_GAP_MS ?? 1000); // pause between two questions
+export const OSRM_TIMEOUT_MS = 6000;
+export const OSRM_WAIT_SECONDS = 60; // after a failure
+export const ROADS_KEEP_DAYS = 30;
+export const AVERAGE_KMH = 18; // for straight lines: a slow city speed, because roads are longer
+
+// PREDICTION: when a dustbin will be full (services/predictionService.js)
+export const PREDICT_HOURS = 24; // how much history is used
+export const PREDICT_MIN_STEPS = 4; // with less than this: "Not enough data"
+export const PREDICT_MIN_MINUTES = 10;
+export const PREDICT_MAX_GAP_MINUTES = 90;
+export const PREDICT_PICKUP_DROP = 5; // a bigger fall than this is a pickup, not noise
 
 // SIMULATED TRUCK: how many waiting bins are emptied at each sensor update.
 export const TRUCK_BINS_PER_UPDATE = 3;

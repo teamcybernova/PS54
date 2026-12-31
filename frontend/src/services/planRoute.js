@@ -7,21 +7,22 @@ export const isPoint = (p) =>
   Math.abs(p.latitude) <= 90 && Math.abs(p.longitude) <= 180;
 
 // Length of the trip: start -> every stop -> end. Without an end it is a round trip.
-export function routeLength(start, stops, end = start) {
+// distance can be another function than a straight line, for example by road.
+export function routeLength(start, stops, end = start, distance = distanceKm) {
   if (stops.length === 0) return 0;
   const path = [start, ...stops, end];
-  return path.slice(1).reduce((sum, point, i) => sum + distanceKm(path[i], point), 0);
+  return path.slice(1).reduce((sum, point, i) => sum + distance(path[i], point), 0);
 }
 
 // Step 1: always drive to the closest bin not yet visited.
-function nearestNeighbour(depot, bins) {
+function nearestNeighbour(depot, bins, distance) {
   const left = [...bins];
   const order = [];
   let here = depot;
   while (left.length > 0) {
     let best = 0;
     for (let i = 1; i < left.length; i++) {
-      if (distanceKm(here, left[i]) < distanceKm(here, left[best])) best = i;
+      if (distance(here, left[i]) < distance(here, left[best])) best = i;
     }
     here = left.splice(best, 1)[0];
     order.push(here);
@@ -30,16 +31,16 @@ function nearestNeighbour(depot, bins) {
 }
 
 // Step 2 (2-opt): reverse parts of the route while that makes it shorter.
-function twoOpt(start, order, end) {
+function twoOpt(start, order, end, distance) {
   let best = order;
-  let bestLength = routeLength(start, best, end);
+  let bestLength = routeLength(start, best, end, distance);
   let improved = true;
   while (improved) {
     improved = false;
     for (let i = 0; i < best.length - 1; i++) {
       for (let j = i + 1; j < best.length; j++) {
         const next = [...best.slice(0, i), ...best.slice(i, j + 1).reverse(), ...best.slice(j + 1)];
-        const length = routeLength(start, next, end);
+        const length = routeLength(start, next, end, distance);
         if (length < bestLength - 1e-9) {
           [best, bestLength, improved] = [next, length, true];
         }
@@ -50,7 +51,8 @@ function twoOpt(start, order, end) {
 }
 
 // Both steps together. The fleet page uses this for each driver.
-export const orderStops = (start, stops, end = start) => twoOpt(start, nearestNeighbour(start, stops), end);
+export const orderStops = (start, stops, end = start, distance = distanceKm) =>
+  twoOpt(start, nearestNeighbour(start, stops, distance), end, distance);
 
 // Bins marked "Collection Required" are always visited.
 // Medium priority bins are added only when includeMedium is true.

@@ -7,7 +7,7 @@ import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import EmptyingButtons from "../components/EmptyingButtons.jsx";
 import SensorPanel, { ReadingHistory } from "../components/SensorPanel.jsx";
 import { PriorityLabel, StatusLabel } from "../components/Labels.jsx";
-import { formatTime } from "../services/format.js";
+import { formatTime, fullText } from "../services/format.js";
 import { useData } from "../services/DataContext.jsx";
 import { deleteBin, setStatus } from "../services/api.js";
 import { t, tv, tp } from "../i18n/index.js";
@@ -45,6 +45,7 @@ export default function BinDetails() {
             <dt>{t("status")}</dt><dd><StatusLabel status={bin.status} /></dd>
             <dt>{t("latitude")}</dt><dd>{bin.latitude}</dd>
             <dt>{t("longitude")}</dt><dd>{bin.longitude}</dd>
+            <dt>{t("fullAt")}</dt><dd>{fullText(bin)}</dd>
             <dt>{t("lastUpdated")}</dt><dd>{formatTime(bin.lastUpdated)}</dd>
           </dl>
         </div>

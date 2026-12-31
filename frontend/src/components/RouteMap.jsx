@@ -6,27 +6,25 @@ import "./RouteMap.css";
 import { planRoute, routeLength } from "../services/planRoute.js";
 import { ft } from "../fleet/text.js";
 import { distanceKm } from "../services/collectionOrder.js";
+import { useRoad } from "../services/useRoad.js";
 import { t, tv, tp } from "../i18n/index.js";
 
 // Text the app's language files do not have. Other languages show English.
 const TEXT = {
   en: {
     include: "Also collect Medium bins",
-    note: "Suggested collection order. Lines and distance are straight-line, not by road, and include the return to the depot.",
     skipped: "Left out (bad coordinates):",
     here: "You are here",
     showMe: "Show my location",
   },
   hi: {
     include: "मध्यम कूड़ेदान भी शामिल करें",
-    note: "सुझाया गया संग्रहण क्रम। रेखाएँ और दूरी सीधी हैं, सड़क के अनुसार नहीं, और डिपो पर वापसी शामिल है।",
     skipped: "शामिल नहीं (गलत निर्देशांक):",
     here: "आप यहाँ हैं",
     showMe: "मेरा स्थान दिखाएँ",
   },
   mr: {
     include: "मध्यम कचराकुंड्याही घ्या",
-    note: "सुचवलेला संकलन क्रम. रेषा आणि अंतर सरळ आहेत, रस्त्यानुसार नाहीत, आणि डेपोवर परतणे धरले आहे.",
     skipped: "वगळले (चुकीचे निर्देशांक):",
     here: "तुम्ही इथे आहात",
     showMe: "माझे स्थान दाखवा",
@@ -59,6 +57,7 @@ export default function RouteMap({ bins, depot, me, driver, onRouteReady }) {
     if (!driver) return planRoute(depot, bins, includeMedium);
     return { order: driver.stops, skipped: [], distanceKm: Math.round(routeLength(driver, driver.stops, depot) * 10) / 10 };
   }, [depot, bins, includeMedium, driver]);
+  const road = useRoad(useMemo(() => (route.order.length ? [driver ?? depot, ...route.order, depot] : []), [route, driver, depot]));
   const text = TEXT[document.documentElement.lang] ?? TEXT.en;
 
   // Create the map once.
@@ -102,7 +101,8 @@ export default function RouteMap({ bins, depot, me, driver, onRouteReady }) {
     const drawable = bins.filter((bin) => Number.isFinite(bin.latitude) && Number.isFinite(bin.longitude));
 
     if (stops.length) {
-      L.polyline([start, ...stops, end], { className: "route-line", weight: 5 }).addTo(layer.current);
+      const line = road?.isRoad ? [start, ...road.line, end] : [start, ...stops, end];
+      L.polyline(line, { className: "route-line", weight: 5, dashArray: road?.isRoad ? null : "2 10" }).addTo(layer.current);
     }
     L.marker(end, { icon: pin("D", "depot", 34) }).bindPopup(popup(t("depot"))).addTo(layer.current);
     if (driver) {
@@ -131,8 +131,12 @@ export default function RouteMap({ bins, depot, me, driver, onRouteReady }) {
       fitted.current = key;
     }
 
-    onRouteReady({ stops: route.order.map((bin) => bin.id), distanceKm: route.distanceKm });
-  }, [bins, depot, route, driver, onRouteReady]);
+    onRouteReady({
+      stops: route.order.map((bin) => bin.id),
+      distanceKm: road?.isRoad ? road.km : route.distanceKm,
+      minutes: road?.isRoad ? road.minutes : null,
+    });
+  }, [bins, depot, route, road, driver, onRouteReady]);
 
   return (
     <div className="route-map">
@@ -162,7 +166,11 @@ export default function RouteMap({ bins, depot, me, driver, onRouteReady }) {
         <li><span className="route-pin high" aria-hidden="true">1</span> {t("stop")}</li>
         {me && <li><span className="route-pin me" aria-hidden="true" /> {text.here}</li>}
       </ul>
-      <p className="muted">{text.note}{driver && ` ${ft("endsAtDepot")}`}</p>
+      {route.order.length > 0 && road && (
+        <p className={road.isRoad ? "muted" : "notice"} role="status">
+          {t(road.isRoad ? "roadNote" : "straightNote")}{driver && ` ${ft("endsAtDepot")}`}
+        </p>
+      )}
       {route.skipped.length > 0 && (
         <p className="muted">{text.skipped} {route.skipped.map((bin) => bin.id).join(", ")}</p>
       )}

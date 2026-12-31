@@ -3,6 +3,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 
 process.env.DB_FILE = ":memory:";
+process.env.OSRM_URL ??= ""; // tests never ask the internet
 const { default: app } = await import("../app.js");
 const { saveHandler } = await import("../services/authService.js");
 let server, base, cookie;
@@ -37,7 +38,7 @@ test("sample data: 15 bins with every field", async () => {
   assert.equal(code, 200);
   assert.equal(data.length, 15);
   assert.deepEqual(Object.keys(data[0]), [
-    "id", "location", "latitude", "longitude", "fillPercentage", "priority", "status", "lastUpdated", "sensor",
+    "id", "location", "latitude", "longitude", "fillPercentage", "priority", "status", "lastUpdated", "sensor", "fullAt", "fillPerHour",
   ]);
 });
 

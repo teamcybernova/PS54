@@ -247,3 +247,10 @@ Partly collected: level at most (%)
 Smallest drop (points)
 Farthest GPS distance (m)
 Ask the handler after (minutes)
+{x} min
+Suggested collection order. Lines, distance and time are by road and include the return to the depot.
+The road service did not answer. Lines and distance are straight-line, not by road, and include the return to the depot.
+Full at
+Full now
+Not enough data
+about {x}

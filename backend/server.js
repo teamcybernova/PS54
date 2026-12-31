@@ -14,6 +14,7 @@ const { assignWaitingBins } = await import("./services/assignmentService.js");
 const { hasHandler, removeOldLogins } = await import("./services/authService.js");
 const { removeOldCounters } = await import("./services/limitService.js");
 const { removeOldReadings } = await import("./services/readingService.js");
+const { removeOldRoads } = await import("./services/roadService.js");
 const { tick } = await import("./services/watchService.js");
 const { removeOldLocations } = await import("./services/locationService.js");
 
@@ -24,7 +25,7 @@ server.on("listening", () => {
   startSensors();
   assignWaitingBins();
   setInterval(tick, 5000); // checks stops that were marked as collected, and more
-  const cleanUp = () => { removeOldLocations(); removeOldLogins(); removeOldCounters(); removeOldReadings(); };
+  const cleanUp = () => { removeOldLocations(); removeOldLogins(); removeOldCounters(); removeOldReadings(); removeOldRoads(); };
   cleanUp();
   setInterval(cleanUp, 3_600_000); // every hour
 });

@@ -7,6 +7,7 @@ import fleetRoutes from "./routes/fleetRoutes.js";
 import locationRoutes from "./routes/locationRoutes.js";
 import myRoutes from "./routes/myRoutes.js";
 import reviewRoutes from "./routes/reviewRoutes.js";
+import roadRoutes from "./routes/roadRoutes.js";
 import systemRoutes from "./routes/systemRoutes.js";
 import { addUser, checkOrigin } from "./middleware/auth.js";
 import { notFound, errorHandler } from "./middleware/errorHandler.js";
@@ -31,6 +32,7 @@ app.use("/api/fleet", fleetRoutes);
 app.use("/api/bins", binRoutes);
 app.use("/api/locations", locationRoutes);
 app.use("/api/reviews", reviewRoutes);
+app.use("/api/roads", roadRoutes);
 app.use("/api", systemRoutes);
 
 app.use(notFound);

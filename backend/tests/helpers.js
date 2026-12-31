@@ -1,5 +1,6 @@
 // Starts the app with a temporary database and logs people in. Import this before anything else.
 process.env.DB_FILE = ":memory:";
+process.env.OSRM_URL ??= ""; // tests never ask the internet
 const { default: app } = await import("../app.js");
 const { saveHandler } = await import("../services/authService.js");
 export const { db } = await import("../database/db.js");

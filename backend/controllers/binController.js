@@ -1,12 +1,16 @@
 // Controllers connect a web request to the right service function.
 import * as bins from "../services/binService.js";
 import { simulateEmptying } from "../services/verificationService.js";
+import { describePrediction, getSpeeds } from "../services/predictionService.js";
 import { describeSensor } from "../services/deviceService.js";
 
 // What the website shows about a dustbin besides its own record.
-const describe = (bin) => ({ ...bin, sensor: describeSensor(bin.id) });
+const describe = (bin, speeds) => ({ ...bin, sensor: describeSensor(bin.id), ...describePrediction(bin, speeds ?? getSpeeds()) });
 
-export const list = (req, res) => res.json(bins.getAllBins(req.query).map(describe));
+export const list = (req, res) => {
+  const speeds = getSpeeds();
+  res.json(bins.getAllBins(req.query).map((bin) => describe(bin, speeds)));
+};
 export const getOne = (req, res) => res.json(describe(bins.getBin(req.params.id)));
 export const create = (req, res) => res.status(201).json(describe(bins.createBin(req.cleanBody)));
 export const update = (req, res) => res.json(describe(bins.updateBin(req.params.id, req.cleanBody, { actor: req.user.username })));

@@ -29,7 +29,8 @@ verifying partly checkingToast beingChecked checkingTitle checkWaiting checkHand
 approve reject reasonNoGps reasonFar reasonSmallDrop reasonTimeout reasonOffline reasonStillFull reasonPartly levelBefore levelNow readingsSoFar
 checksToDecide runningChecks simulateEmptying emptiedToast decisionLog logEmpty time driverName result decidedBy
 resVerified resRejected resApproved resReleased resCancelled resReview alreadyDecided
-checkRules checkRulesNote verifiedMax partlyMax minDrop gpsMetres verifyMinutes`.split(/\s+/);
+checkRules checkRulesNote verifiedMax partlyMax minDrop gpsMetres verifyMinutes
+minutes roadNote straightNote fullAt fullNow notEnoughData about`.split(/\s+/);
 
 // In alphabetical order of the English name.
 export const LANGUAGES = [

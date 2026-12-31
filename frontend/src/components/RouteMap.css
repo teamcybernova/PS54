@@ -3,6 +3,7 @@
 .route-map label { display: flex; gap: 8px; align-items: center; min-height: 44px; font-weight: 600; }
 .route-map-canvas { flex: 1; min-height: 480px; border: 2px solid var(--line); border-radius: 16px; z-index: 0; }
 .route-line { stroke: var(--teal); }
+.route-map .notice { padding: 10px 14px; border-inline-start: 6px solid var(--marigold); background: var(--mint); }
 .route-pin { display: grid; place-items: center; border: 2px solid var(--white); border-radius: 50%; outline: 1px solid var(--teal); background: var(--teal); color: var(--white); font-size: 16px; font-weight: 700; line-height: 1; }
 .route-pin.high { background: var(--high); }
 .route-pin.medium { background: var(--medium); color: var(--teal); }

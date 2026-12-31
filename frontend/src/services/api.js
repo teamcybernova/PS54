@@ -64,6 +64,8 @@ export const setStatus = (id, status) =>
 export const simulateEmptying = (id, level) => request(`/bins/${id}/simulate-empty`, "POST", { level });
 export const decideReview = (number, approve) => request(`/reviews/${number}`, "POST", { approve });
 
+export const getRoad = (points) => request("/roads", "POST", { points });
+
 export const getReadings = (id) => request(`/bins/${id}/readings`);
 export const saveSensor = (id, distances) => request(`/bins/${id}/sensor`, "PUT", distances); // the answer has the key only the first time
 export const newSensorKey = (id) => request(`/bins/${id}/sensor/key`, "POST");
