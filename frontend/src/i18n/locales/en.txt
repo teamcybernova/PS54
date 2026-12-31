@@ -200,3 +200,50 @@ Readings ignored as impossible or strange: {n}
 No readings yet.
 Real sensor: {ids}. All other fill levels are simulated.
 This dustbin has a real sensor. Only the sensor changes its level.
+Verifying
+Partly collected
+{id} is being checked. The sensor needs about a minute.
+This stop is already being checked.
+Being checked
+Waiting for 3 new sensor readings
+The handler decides
+Not accepted: the sensor still shows {x}%. Empty the dustbin, then mark it again.
+The handler did not accept this. Look at the dustbin again.
+To decide
+Nothing is waiting for a decision.
+Approve
+Reject
+No GPS position
+GPS was {x} m away
+The level fell too little
+Not enough new sensor readings in time
+The sensor is offline
+The dustbin is still full
+Some waste is left
+Before: {x}%
+Now: {x}%
+New readings: {n} of 3
+Marked as collected: please decide
+Being checked by the sensor
+Demo: empty to {x}%
+{id} was emptied to {x}% (demo).
+Decision log
+No decisions yet.
+Time
+Driver
+Result
+Decided by
+Verified
+Rejected
+Approved
+Released
+Undone by the driver
+Sent to the handler
+This was already decided.
+Rules for “Mark as collected”
+The sensor needs 3 new readings, and GPS must show the driver at the dustbin. In every other case you decide.
+Verified: level at most (%)
+Partly collected: level at most (%)
+Smallest drop (points)
+Farthest GPS distance (m)
+Ask the handler after (minutes)

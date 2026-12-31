@@ -38,7 +38,7 @@ export default function Analytics() {
     { name: tv("Medium"), count: stats.mediumPriority, fill: PRIORITY_COLOURS.Medium },
     { name: tv("Low"), count: stats.lowPriority, fill: PRIORITY_COLOURS.Low },
   ];
-  const statusData = settings.statuses.map((status) => ({
+  const statusData = settings.allStatuses.map((status) => ({
     name: tv(status),
     count: bins.filter((bin) => bin.status === status).length,
     fill: TEAL,

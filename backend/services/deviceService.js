@@ -5,6 +5,7 @@ import { db, inTransaction } from "../database/db.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { getBin, updateBin } from "./binService.js";
 import { addReading } from "./readingService.js";
+import { runChecks } from "./verificationService.js";
 import { withinLimit } from "./limitService.js";
 import {
   SENSOR_MIN_CM, SENSOR_MAX_CM, SENSOR_MIN_RANGE_CM, SENSOR_TOLERANCE_CM, SENSOR_JUMP, SENSOR_CONFIRM_WITHIN,
@@ -93,7 +94,7 @@ export function saveMeasurement(key, distanceCm, address) {
     throw new AppError(429, `Send one reading every ${INGEST_MIN_SECONDS} seconds at most.`);
   }
 
-  return inTransaction(() => {
+  const answer = inTransaction(() => {
     const { binId } = device;
     const level = distanceCm === null ? null : levelOf(distanceCm, device);
     const last = db.prepare("SELECT number, level, reason FROM readings WHERE binId = ? AND source = 'sensor' ORDER BY number DESC LIMIT 1").get(binId);
@@ -118,4 +119,6 @@ export function saveMeasurement(key, distanceCm, address) {
     updateBin(binId, { fillPercentage: level }, { source: "sensor", distanceCm });
     return { accepted: true, level };
   });
+  runChecks(); // this may be the third reading that a stop waits for
+  return answer;
 }

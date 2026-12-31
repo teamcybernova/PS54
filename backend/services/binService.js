@@ -3,6 +3,7 @@ import { db, inTransaction } from "../database/db.js";
 import { assignWaitingBins, completeStop, ownerOf, unlock } from "./assignmentService.js";
 import { calculatePriority } from "./priorityService.js";
 import { addReading } from "./readingService.js";
+import { endCheck } from "./verificationService.js";
 import { COLLECTION_REQUIRED_AT, PICKUP_MIN_DROP, PICKUP_MAX_LEFT } from "../config.js";
 import { AppError } from "../middleware/errorHandler.js";
 
@@ -50,7 +51,8 @@ export function createBin(input) {
   return getBin(id);
 }
 
-// details: { source, distanceCm } of a reading, and { distanceM, needsCheck } of a driver's collection.
+// details: { source, distanceCm } of a reading, { distanceM, collectedFrom } of a driver's collection,
+// { verdict: true } when verificationService.js decided, or { actor }: the handler who did it.
 export function updateBin(id, changes, details) {
   return inTransaction(() => {
     const bin = changeBin(id, changes, details);
@@ -59,14 +61,23 @@ export function updateBin(id, changes, details) {
   });
 }
 
+const BEING_CHECKED = ["Verifying", "Partly collected"]; // locked, until the sensor or the handler decides
+const lastBaseline = (id) => db.prepare("SELECT baseline FROM verifications WHERE binId = ? ORDER BY number DESC LIMIT 1").get(id)?.baseline ?? 0;
+
 // Every change to a bin goes through here, so the priority, the timestamp
 // and the driver's route can never be forgotten.
-function changeBin(id, changes, { source = "manual", distanceCm, ...stop } = {}) {
+function changeBin(id, changes, { source = "manual", distanceCm, verdict, actor, collectedFrom, ...stop } = {}) {
   const old = getBin(id);
   if (isReal(old.id) && source !== "sensor" && "fillPercentage" in changes) {
     throw new AppError(409, `Dustbin ${old.id} has a real sensor. Only the sensor can change its level.`, undefined, "realSensor");
   }
   const driverId = ownerOf(old.id);
+  // The handler chose a status while the stop was being checked: that is the decision.
+  if (changes.status && !verdict && BEING_CHECKED.includes(old.status)) {
+    const result = { Collected: "approved", "Collection Required": "rejected", Pending: "released" }[changes.status];
+    endCheck(old.id, result, actor, { keepStatus: true });
+    collectedFrom = driverId ? Math.max(old.fillPercentage, lastBaseline(old.id)) : undefined;
+  }
   const bin = { ...old, ...changes, id: old.id };
 
   bin.priority = calculatePriority(bin.fillPercentage);
@@ -86,7 +97,7 @@ function changeBin(id, changes, { source = "manual", distanceCm, ...stop } = {})
   if ("fillPercentage" in changes) addReading(binId, bin.fillPercentage, source, { distanceCm });
 
   if (driverId && bin.status === "Collected") completeStop(bin, driverId, stop);
-  else if (driverId && bin.status !== "Collection Required") unlock(bin.id); // the handler cancelled it
+  else if (driverId && bin.status !== "Collection Required" && !BEING_CHECKED.includes(bin.status)) unlock(bin.id); // the handler cancelled it
 
   if (bin.status !== "Collection Required") db.prepare("DELETE FROM releasedStops WHERE binId = ?").run(bin.id);
 
@@ -94,7 +105,7 @@ function changeBin(id, changes, { source = "manual", distanceCm, ...stop } = {})
   if (bin.status === "Collected" && old.status !== "Collected") {
     db.prepare(
       "INSERT INTO collections (binId, location, fillPercentage, collectedAt) VALUES (?, ?, ?, ?)"
-    ).run(bin.id, bin.location, old.fillPercentage, bin.lastUpdated);
+    ).run(bin.id, bin.location, collectedFrom ?? old.fillPercentage, bin.lastUpdated);
   }
   return getBin(binId);
 }
@@ -109,7 +120,7 @@ export function deleteBin(id) {
 export function simulateAll(min = 3, max = 15, source = "demo") {
   return inTransaction(() => {
     const changed = getAllBins().map((bin) => {
-      if (isReal(bin.id)) return bin;
+      if (isReal(bin.id) || bin.status === "Verifying") return bin; // see reportForChecks
       const added = Math.min(100 - bin.fillPercentage, min + Math.floor(Math.random() * (max - min + 1)));
       if (added > 0) return changeBin(bin.id, { fillPercentage: bin.fillPercentage + added }, { source });
       addReading(bin.id, bin.fillPercentage, source); // nothing new, but the sensor did report

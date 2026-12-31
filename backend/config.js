@@ -63,15 +63,24 @@ export const READINGS_KEEP_DAYS = 30;
 export const PICKUP_MIN_DROP = 20;
 export const PICKUP_MAX_LEFT = 10;
 
+// VERIFICATION: a simulated sensor reports this often while its stop is being checked.
+export const VERIFY_READING_SECONDS = 15;
+
+// SETTINGS THE HANDLER CAN CHANGE on the Settings page. The database keeps them; these are the
+// starting values and what is allowed.
+export const SETTINGS = {
+  verifiedMax: { value: 15, min: 0, max: 90 },      // this level or less: verified
+  partlyMax: { value: 30, min: 1, max: 95 },        // above verifiedMax up to this: partly collected
+  minDrop: { value: 20, min: 1, max: 100 },         // the level must fall by at least this many points
+  gpsMetres: { value: 100, min: 10, max: 5000, whole: true }, // how close the driver's GPS must be
+  verifyMinutes: { value: 5, min: 1, max: 60, whole: true },  // no result after this: the handler decides
+};
+
 // SIMULATED TRUCK: how many waiting bins are emptied at each sensor update.
 export const TRUCK_BINS_PER_UPDATE = 3;
 
 // A user's shared location is deleted when it has not been updated for this long.
 export const LOCATION_KEEP_HOURS = 24;
-
-// A driver whose GPS is further than this from the dustbin must confirm the collection,
-// and the handler sees it.
-export const FAR_FROM_BIN_METRES = 100;
 
 // How long a driver can undo "Mark as collected". The backend allows a little longer,
 // because the button is pressed before the request arrives.
@@ -81,7 +90,9 @@ export const UNDO_EXTRA_SECONDS = 20;
 // A driver's GPS position counts as live for this long.
 export const GPS_FRESH_MINUTES = 2;
 
+// The statuses that the handler can choose. The last two come only from marking a stop as collected.
 export const STATUSES = ["Pending", "Collection Required", "Collected"];
+export const ALL_STATUSES = [...STATUSES, "Verifying", "Partly collected"];
 export const PRIORITIES = ["Low", "Medium", "High"];
 
 // Where the collection trucks start. SIMULATED.

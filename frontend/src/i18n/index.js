@@ -24,7 +24,12 @@ settings sensorInterval sensorNote simulateNow simulateDone resetNote
 manage reassign createLogin driversOnline assignedStops waitingBins collectedToday navigate nextStop laterStops undo undone
 undoTooLate progressText turnOnGps gpsBlocked gpsInsecure gpsUnavailable allDone releaseOneText truck stop nothingYet
 sensor sensorSimulated sensorReal sensorOnline sensorOffline sensorFaulty sensorWaiting lastReading emptyCm fullCm connectSensor badDistances
-deviceKey keyOnce newKey newKeyText removeSensor removeSensorText copy copied history ignoredReadings noReadings realNote realSensor`.split(/\s+/);
+deviceKey keyOnce newKey newKeyText removeSensor removeSensorText copy copied history ignoredReadings noReadings realNote realSensor
+verifying partly checkingToast beingChecked checkingTitle checkWaiting checkHandler rejectedNote rejectedByHandler reviews nothingToDecide
+approve reject reasonNoGps reasonFar reasonSmallDrop reasonTimeout reasonOffline reasonStillFull reasonPartly levelBefore levelNow readingsSoFar
+checksToDecide runningChecks simulateEmptying emptiedToast decisionLog logEmpty time driverName result decidedBy
+resVerified resRejected resApproved resReleased resCancelled resReview alreadyDecided
+checkRules checkRulesNote verifiedMax partlyMax minDrop gpsMetres verifyMinutes`.split(/\s+/);
 
 // In alphabetical order of the English name.
 export const LANGUAGES = [
@@ -62,7 +67,7 @@ export function t(key, values = {}) {
 }
 
 // The words for the fixed values that the backend sends in English.
-const VALUE_KEYS = { High: "high", Medium: "medium", Low: "low", Pending: "pending", "Collection Required": "required", Collected: "collected" };
+const VALUE_KEYS = { High: "high", Medium: "medium", Low: "low", Pending: "pending", "Collection Required": "required", Collected: "collected", Verifying: "verifying", "Partly collected": "partly" };
 export const tv = (value) => t(VALUE_KEYS[value] ?? value);
 
 // A dustbin's location in the chosen language.

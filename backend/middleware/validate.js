@@ -1,6 +1,6 @@
 // Checks incoming data before it reaches the database.
 import { AppError } from "./errorHandler.js";
-import { STATUSES, PRIORITIES } from "../config.js";
+import { ALL_STATUSES, STATUSES, PRIORITIES } from "../config.js";
 
 const isNumberBetween = (value, min, max) =>
   typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
@@ -84,8 +84,8 @@ export function validateFilters(req, res, next) {
   if (priority !== undefined && !PRIORITIES.includes(priority)) {
     throw new AppError(400, `Priority must be one of: ${PRIORITIES.join(", ")}.`);
   }
-  if (status !== undefined && !STATUSES.includes(status)) {
-    throw new AppError(400, `Status must be one of: ${STATUSES.join(", ")}.`);
+  if (status !== undefined && !ALL_STATUSES.includes(status)) {
+    throw new AppError(400, `Status must be one of: ${ALL_STATUSES.join(", ")}.`);
   }
   next();
 }

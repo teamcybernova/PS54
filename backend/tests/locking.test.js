@@ -1,7 +1,7 @@
 // A dustbin given to a driver stays with that driver until it is collected.
 import { test, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { db, loginAs, stop, PASSWORD } from "./helpers.js";
+import { db, decide, loginAs, stop, PASSWORD } from "./helpers.js";
 const { runSensorUpdate } = await import("../services/sensorService.js");
 
 after(stop);
@@ -38,10 +38,10 @@ test("simultaneous requests never give a dustbin to two drivers", async () => {
   const all = [...(await stops(D1)), ...(await stops(D2)), ...(await stops(D3))].sort();
   assert.deepEqual(all, FULL);
 
-  // Two devices of the same driver collect the same stop: it counts once.
+  // Two devices of the same driver collect the same stop: the second one is refused.
   await boss("PUT", "/fleet/stops/B005", { driverId: "D1" });
   const codes = (await Promise.all([1, 2].map(() => D1("POST", "/my/stops/B005/collect", {})))).map((res) => res.code).sort();
-  assert.deepEqual(codes, [200, 403]);
+  assert.deepEqual(codes, [200, 409]);
 });
 
 test("a driver going online gets only unassigned dustbins", async () => {
@@ -64,6 +64,8 @@ test("going offline keeps the stops, and they can still be collected", async () 
   assert.deepEqual(await stops(D1), FULL);
   assert.deepEqual(await stops(D2), []);
   assert.equal((await D1("POST", "/my/stops/B003/collect", {})).code, 200);
+  assert.deepEqual(await stops(D1), FULL); // locked until it is approved
+  await decide(boss, "B003");
   await duty(D1, true);
   assert.deepEqual(await stops(D1), FULL.filter((id) => id !== "B003"));
 });
@@ -154,8 +156,14 @@ test("more than 100 m away: the driver must confirm and the handler sees it", as
   assert.equal((await D1("POST", "/my/stops/B003/collect", {})).code, 409);
 
   assert.equal((await D1("POST", "/my/stops/B003/collect", { ...at("B004"), confirmed: true })).code, 200);
+  const [check] = (await boss("GET", "/reviews")).data.verifications.filter((item) => item.state === "review");
+  assert.deepEqual([check.binId, check.driverName, check.distanceM, check.reason], ["B003", "Asha Patil", far.data.distanceM, "farAway"]);
+});
+
+test("collections from an older version that were far away can still be checked", async () => {
+  db.exec("INSERT INTO completedStops (binId, location, driverId, completedAt, distanceM, needsCheck) VALUES ('B003', 'X', 'D1', '2026-12-31T00:00:00.000Z', 900, 1)");
   const { toCheck } = (await boss("GET", "/fleet")).data;
-  assert.deepEqual(toCheck.map((stop) => [stop.binId, stop.driverName, stop.distanceM]), [["B003", "Asha Patil", far.data.distanceM]]);
+  assert.deepEqual(toCheck.map((stop) => [stop.binId, stop.distanceM]), [["B003", 900]]);
   await boss("POST", `/fleet/checks/${toCheck[0].number}`);
   assert.deepEqual((await boss("GET", "/fleet")).data.toCheck, []);
 });
@@ -169,7 +177,10 @@ test("99 m is near and 101 m is far", async () => {
 
 test("progress starts again with a new trip", async () => {
   await duty(D1, true);
-  for (const id of FULL) await D1("POST", `/my/stops/${id}/collect`, {});
+  for (const id of FULL) {
+    await D1("POST", `/my/stops/${id}/collect`, {});
+    await decide(boss, id);
+  }
   assert.equal((await D1("GET", "/my/route")).data.done.length, 5);
   await boss("PATCH", "/bins/B001/fill", { fillPercentage: 90 });
   const { data } = await D1("GET", "/my/route");

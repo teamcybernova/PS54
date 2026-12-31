@@ -42,8 +42,10 @@ function saveRoute(driverId, oldStops, binIds) {
     if (had.has(binId)) {
       db.prepare("UPDATE assignments SET position = ? WHERE binId = ? AND driverId = ?").run(position, binId, driverId);
     } else {
-      db.prepare("INSERT INTO assignments (binId, driverId, position, assignedAt) VALUES (?, ?, ?, ?)")
-        .run(binId, driverId, position, new Date().toISOString());
+      db.prepare(
+        `INSERT INTO assignments (binId, driverId, position, assignedAt, levelAtStart)
+         VALUES (?, ?, ?, ?, (SELECT fillPercentage FROM bins WHERE id = ?))`
+      ).run(binId, driverId, position, new Date().toISOString(), binId);
       db.prepare("DELETE FROM releasedStops WHERE binId = ?").run(binId);
     }
   });
@@ -76,16 +78,6 @@ export function giveStop(bin, driver) {
     const { routes } = assignRoutesToOnlineDrivers([driver], [bin], { current: { [driver.id]: stops }, end: DEPOT });
     saveRoute(driver.id, stops, routes[driver.id]);
   });
-}
-
-// Undo of a collection: the driver gets the dustbin back at the same place in the route.
-export function lockAgain({ binId, driverId, position, assignedAt }) {
-  // New stops may have taken that place since.
-  if (db.prepare("SELECT 1 FROM assignments WHERE driverId = ? AND position = ?").get(driverId, position)) {
-    db.prepare("UPDATE assignments SET position = position + 1 WHERE driverId = ? AND position >= ?").run(driverId, position);
-  }
-  db.prepare("INSERT INTO assignments (binId, driverId, position, assignedAt) VALUES (?, ?, ?, ?)")
-    .run(binId, driverId, position, assignedAt);
 }
 
 // The dustbin was collected: it leaves the route and counts in the driver's progress.

@@ -297,7 +297,8 @@ form .dialog-buttons { margin-top: 4px; }
   .sidebar { padding: 24px 12px; }
   .brand { justify-items: center; }
   .brand div, .sidebar nav span, .sidebar-note p { display: none; }
-  .sidebar nav a { justify-content: center; padding: 8px; }
+  .sidebar nav a { position: relative; justify-content: center; padding: 8px; }
+  .nav-count { position: absolute; top: 2px; inset-inline-end: 2px; }
   .sidebar-note > button { font-size: 12px; flex-direction: column; text-align: center; justify-self: center; overflow-wrap: anywhere; }
   main { padding: 28px 24px; }
   .cards { grid-template-columns: 1fr 1fr; }

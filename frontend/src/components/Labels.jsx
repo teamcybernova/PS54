@@ -1,4 +1,4 @@
-import { CircleCheck, Clock, Truck, Wifi, WifiOff } from "lucide-react";
+import { CircleCheck, CircleDashed, Clock, Hourglass, Truck, Wifi, WifiOff } from "lucide-react";
 import { t, tv } from "../i18n/index.js";
 
 // The priority always comes from the backend. This only picks its colour.
@@ -6,7 +6,7 @@ export function PriorityLabel({ priority }) {
   return <span className={`priority ${priority.toLowerCase()}`}>{tv(priority)}</span>;
 }
 
-const statusIcons = { Pending: Clock, "Collection Required": Truck, Collected: CircleCheck };
+const statusIcons = { Pending: Clock, "Collection Required": Truck, Collected: CircleCheck, Verifying: Hourglass, "Partly collected": CircleDashed };
 
 export function StatusLabel({ status }) {
   const Icon = statusIcons[status];

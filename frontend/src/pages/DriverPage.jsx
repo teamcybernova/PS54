@@ -1,6 +1,6 @@
 // The only screen of a driver: duty switch, their own stops and their own map.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, CircleCheck, Coffee, Languages, LogOut, MapPin, MapPinOff, Navigation, Truck } from "lucide-react";
+import { Check, ChevronDown, CircleCheck, Coffee, Hourglass, Languages, LogOut, MapPin, MapPinOff, Navigation, Truck } from "lucide-react";
 import logo from "../assets/logo-white.png";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import Countdown from "../components/Countdown.jsx";
@@ -84,6 +84,12 @@ function StopButtons({ bin, busy, onCollect, primary }) {
   );
 }
 
+// Why the last "Mark as collected" of this stop did not count.
+function Rejected({ check }) {
+  if (!check) return null;
+  return <p className="field-error" role="status">{check.reason === "stillFull" ? t("rejectedNote", { x: check.level }) : t("rejectedByHandler")}</p>;
+}
+
 function StopName({ bin, number }) {
   return (
     <>
@@ -98,13 +104,16 @@ function StopName({ bin, number }) {
 }
 
 function MyRoute() {
-  const { driver, plate, stops, done, depot, error, run, refresh, setToast } = useData();
+  const { driver, plate, stops: allStops, checks, rejected, done, depot, error, run, refresh, setToast } = useData();
   const { position } = useLocationSharing();
   const [route, setRoute] = useState(null); // filled in by RouteMap
   const [busy, setBusy] = useState(false);
   const [far, setFar] = useState(null); // { bin, distanceM } while the driver is asked to confirm
   const { isOnline } = driver;
-  const total = done.length + stops.length;
+  // A stop that is being checked stays locked to this driver, but there is nothing left to do there.
+  const stops = useMemo(() => allStops.filter((bin) => bin.status === "Collection Required"), [allStops]);
+  const checking = allStops.filter((bin) => bin.status !== "Collection Required");
+  const total = done.length + allStops.length;
   const [next, ...later] = stops;
 
   // While on duty, this device's position goes to the backend: at once, then every 30 seconds.
@@ -133,7 +142,7 @@ function MyRoute() {
     try {
       const { undoSeconds } = await api.collectStop(bin.id, position, confirmed);
       setToast({
-        text: t("collectedToast", { id: bin.id }), seconds: undoSeconds,
+        text: t("checkingToast", { id: bin.id }), seconds: undoSeconds,
         action: { label: t("undo"), onClick: () => undo(bin) },
       });
     } catch (problem) {
@@ -186,6 +195,7 @@ function MyRoute() {
             <section className="panel next-stop">
               <h3>{t("nextStop")}</h3>
               <div className="stop-line"><StopName bin={next} number={1} /></div>
+              <Rejected check={rejected[next.id]} />
               <StopButtons bin={next} busy={busy} onCollect={collect} primary />
             </section>
           ) : (
@@ -207,11 +217,29 @@ function MyRoute() {
                         <StopName bin={bin} number={index + 2} />
                         <ChevronDown className="chevron" size={18} aria-hidden="true" />
                       </summary>
+                      <Rejected check={rejected[bin.id]} />
                       <StopButtons bin={bin} busy={busy} onCollect={collect} />
                     </details>
                   </li>
                 ))}
               </ol>
+            </section>
+          )}
+
+          {checking.length > 0 && (
+            <section className="panel" aria-live="polite">
+              <div className="panel-header"><h3>{t("checkingTitle")}</h3><span className="number">{checking.length}</span></div>
+              <ul className="later-stops">
+                {checking.map((bin) => (
+                  <li key={bin.id} className="checking-line">
+                    <Hourglass size={20} aria-hidden="true" />
+                    <span className="stop-name">
+                      <strong>{tp(bin.location)}</strong>
+                      <span>{bin.id} · {t(checks[bin.id]?.state === "waiting" ? "checkWaiting" : "checkHandler")}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </section>
           )}
 

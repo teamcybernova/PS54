@@ -1,0 +1,117 @@
+// "To decide": everything that waits for the handler, and the log of all decisions.
+import { Check, CircleCheck, Hourglass, X } from "lucide-react";
+import EmptyingButtons from "../components/EmptyingButtons.jsx";
+import { Empty } from "../components/States.jsx";
+import * as api from "../services/api.js";
+import { useData } from "../services/DataContext.jsx";
+import { formatTime } from "../services/format.js";
+import { reasonText, resultText } from "../services/reasons.js";
+import { t, tp } from "../i18n/index.js";
+
+// One line of a list on this page: what it is about, the facts, and the buttons.
+export function ReviewItem({ title, facts, children }) {
+  return (
+    <li>
+      <div>
+        <strong>{title}</strong>
+        <span className="review-facts">{facts.filter(Boolean).map((fact) => <span key={fact}>{fact}</span>)}</span>
+      </div>
+      <div className="button-row">{children}</div>
+    </li>
+  );
+}
+
+const binTitle = ({ binId, location, driverName }) => [`${binId}, ${tp(location ?? "")}`, driverName].filter(Boolean).join(" · ");
+
+function Verifications() {
+  const { reviews, run } = useData();
+  const waiting = reviews.verifications.filter((check) => check.state === "waiting");
+  const toDecide = reviews.verifications.filter((check) => check.state !== "waiting");
+  const decide = (check, approve) =>
+    run(() => api.decideReview(check.number, approve), `${check.binId}: ${resultText(approve ? "approved" : "rejected")}`);
+
+  return (
+    <>
+      {toDecide.length > 0 && (
+        <section className="panel">
+          <h2>{t("checksToDecide")}</h2>
+          <ul className="review-list">
+            {toDecide.map((check) => (
+              <ReviewItem
+                key={check.number} title={binTitle(check)}
+                facts={[
+                  reasonText(check), t("levelBefore", { x: check.baseline }), t("levelNow", { x: check.fillPercentage }),
+                  formatTime(check.actionAt),
+                ]}
+              >
+                <button className="button primary" aria-label={`${t("approve")}: ${check.binId}`} onClick={() => decide(check, true)}><Check size={17} aria-hidden="true" /> {t("approve")}</button>
+                <button className="button" aria-label={`${t("reject")}: ${check.binId}`} onClick={() => decide(check, false)}><X size={17} aria-hidden="true" /> {t("reject")}</button>
+              </ReviewItem>
+            ))}
+          </ul>
+        </section>
+      )}
+      {waiting.length > 0 && (
+        <section className="panel">
+          <h2><Hourglass size={20} aria-hidden="true" /> {t("runningChecks")}</h2>
+          <ul className="review-list">
+            {waiting.map((check) => (
+              <ReviewItem
+                key={check.number} title={binTitle(check)}
+                facts={[t("levelBefore", { x: check.baseline }), t("levelNow", { x: check.fillPercentage }), t("readingsSoFar", { n: Math.min(3, check.readings.length) })]}
+              >
+                {!check.isReal && <EmptyingButtons id={check.binId} />}
+              </ReviewItem>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}
+
+function DecisionLog() {
+  const { log } = useData().reviews;
+  return (
+    <section className="panel">
+      <h2>{t("decisionLog")}</h2>
+      {log.length === 0 ? <p className="muted">{t("logEmpty")}</p> : (
+        <div className="table-wrap rows">
+          <table className="card-table">
+            <thead><tr>{["time", "bin", "driverName", "result", "decidedBy"].map((key) => <th key={key}>{t(key)}</th>)}</tr></thead>
+            <tbody>
+              {log.map((row) => (
+                <tr key={row.number}>
+                  <td data-label={t("time")}>{formatTime(row.at)}</td>
+                  <td data-label={t("bin")}>{row.binId ? `${row.binId}, ${tp(row.location ?? "")}` : "-"}</td>
+                  <td data-label={t("driverName")}>{row.driverName ?? "-"}</td>
+                  <td data-label={t("result")}>
+                    <span>
+                      <strong>{resultText(row.result)}</strong>
+                      {row.baseline !== null && <span className="number"> {row.baseline}%{row.level !== null && ` → ${row.level}%`}</span>}
+                      {row.reason && <small className="cell-note">{reasonText(row)}</small>}
+                    </span>
+                  </td>
+                  <td data-label={t("decidedBy")}>{{ sensor: t("sensor"), system: "CivicLoop" }[row.actor] ?? row.actor}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default function ReviewsPage() {
+  const { reviews } = useData();
+  const nothing = reviews.verifications.length === 0;
+  return (
+    <>
+      <header className="page-header"><h1>{t("reviews")}</h1></header>
+      {nothing && <section className="panel"><Empty Icon={CircleCheck} text={t("nothingToDecide")} /></section>}
+      <Verifications />
+      <DecisionLog />
+    </>
+  );
+}

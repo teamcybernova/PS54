@@ -1,7 +1,7 @@
 // "Undo" after a driver marked a stop as collected.
 import { test, after, beforeEach, mock } from "node:test";
 import assert from "node:assert/strict";
-import { db, loginAs, send, stop, PASSWORD } from "./helpers.js";
+import { db, decide, loginAs, send, stop, PASSWORD } from "./helpers.js";
 
 after(stop);
 const boss = await loginAs("boss", "handler");
@@ -26,9 +26,10 @@ const everything = () => JSON.stringify([
   db.prepare("SELECT id, lat, lng, area, lastSeenAt FROM drivers ORDER BY id").all(),
   db.prepare("SELECT * FROM collections").all(),
   db.prepare("SELECT * FROM completedStops").all(),
+  db.prepare("SELECT * FROM verifications WHERE state IN ('waiting', 'review', 'partly')").all(),
 ]);
 
-test("undo puts back the waste, the lock, the order, the progress and the history", async () => {
+test("undo puts back the status, the lock, the order, the position and the history", async () => {
   await duty(D1, true);
   const { stops } = await route(D1);
   for (const { id } of [stops[0], stops[2], stops.at(-1)]) { // first, middle and last place
@@ -85,6 +86,7 @@ test("undo is refused when the time is over", async () => {
 test("undo never takes a dustbin from another driver or repeats after a reset", async () => {
   await duty(D1, true);
   await collect(D1, "B005");
+  await decide(boss, "B005");
   await boss("PATCH", "/bins/B005/fill", { fillPercentage: 95 }); // full again, so somebody gets it
   await duty(D2, true);
   await boss("PUT", "/fleet/stops/B005", { driverId: "D2" });
@@ -100,21 +102,33 @@ test("undo never takes a dustbin from another driver or repeats after a reset", 
   assert.equal(everything(), before);
 });
 
-test("waste added in between is kept, and a collection from far away is no longer flagged", async () => {
+test("undo is refused once somebody decided", async () => {
   await duty(D1, true);
-  const { fillPercentage } = row("SELECT fillPercentage FROM bins WHERE id = 'B004'");
+  for (const approve of [true, false]) {
+    await collect(D1, "B004");
+    await decide(boss, "B004", approve);
+    const before = everything();
+    assert.equal((await undo(D1, "B004")).data.code, "undoTooLate");
+    assert.equal(everything(), before);
+    await boss("PUT", "/bins/B004", { status: "Collection Required" });
+    await boss("PUT", "/fleet/stops/B004", { driverId: "D1" });
+  }
+});
+
+test("undo of a collection from far away: nothing is left for the handler", async () => {
+  await duty(D1, true);
   await collect(D1, "B004", { latitude: 19.2, longitude: 72.85, confirmed: true });
-  assert.equal((await boss("GET", "/fleet")).data.toCheck.length, 1);
-  db.exec("UPDATE bins SET fillPercentage = 7, status = 'Pending' WHERE id = 'B004'"); // a sensor update
-  const { data } = await undo(D1, "B004");
-  assert.deepEqual([data.fillPercentage, data.status, data.priority], [fillPercentage + 7, "Collection Required", "High"]);
-  assert.equal((await boss("GET", "/fleet")).data.toCheck.length, 0);
+  assert.equal((await boss("GET", "/reviews")).data.verifications.length, 1);
+  assert.equal((await undo(D1, "B004")).data.status, "Collection Required");
+  assert.equal((await boss("GET", "/reviews")).data.verifications.length, 0);
 });
 
 test("the handler sees how many were collected today", async () => {
   db.exec("INSERT INTO collections (binId, location, fillPercentage, collectedAt) VALUES ('B001', 'X', 80, '2020-01-01T00:00:00.000Z')");
   await duty(D1, true);
   await collect(D1, "B005");
+  assert.equal((await boss("GET", "/collections")).data.collectedToday, 0); // not before it is checked
+  await decide(boss, "B005");
   const { data } = await boss("GET", "/collections");
   assert.deepEqual([data.totalCollections, data.collectedToday], [2, 1]);
 });

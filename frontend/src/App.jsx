@@ -9,6 +9,7 @@ import Bins from "./pages/Bins.jsx";
 import BinDetails from "./pages/BinDetails.jsx";
 import Analytics from "./pages/Analytics.jsx";
 import MapPage from "./pages/MapPage.jsx";
+import ReviewsPage from "./pages/ReviewsPage.jsx";
 import SettingsPage from "./pages/SettingsPage.jsx";
 import DriverPage from "./pages/DriverPage.jsx";
 import Login from "./pages/Login.jsx";
@@ -81,6 +82,7 @@ function HandlerPages({ user, onChangeLanguage }) {
               <Route path="/analytics" element={<Analytics />} />
               <Route path="/map" element={<MapPage />} />
               <Route path="/fleet" element={<FleetPage />} />
+              <Route path="/reviews" element={<ReviewsPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="*" element={<p>{t("noPage")} <Link to="/">{t("goDashboard")}</Link></p>} />
             </Routes>

@@ -1,5 +1,6 @@
 // Controllers connect a web request to the right service function.
 import * as bins from "../services/binService.js";
+import { simulateEmptying } from "../services/verificationService.js";
 import { describeSensor } from "../services/deviceService.js";
 
 // What the website shows about a dustbin besides its own record.
@@ -8,7 +9,9 @@ const describe = (bin) => ({ ...bin, sensor: describeSensor(bin.id) });
 export const list = (req, res) => res.json(bins.getAllBins(req.query).map(describe));
 export const getOne = (req, res) => res.json(describe(bins.getBin(req.params.id)));
 export const create = (req, res) => res.status(201).json(describe(bins.createBin(req.cleanBody)));
-export const update = (req, res) => res.json(describe(bins.updateBin(req.params.id, req.cleanBody)));
+export const update = (req, res) => res.json(describe(bins.updateBin(req.params.id, req.cleanBody, { actor: req.user.username })));
+
+export const simulateEmpty = (req, res) => res.json(describe(simulateEmptying(req.params.id, req.body?.level)));
 
 export const remove = (req, res) => {
   const bin = bins.deleteBin(req.params.id);
@@ -20,5 +23,5 @@ export const updateStatus = (req, res) => {
   const changes = { status: req.cleanBody.status };
   // A real sensor reports by itself that the bin is empty.
   if (changes.status === "Collected" && req.body.emptyBin === true && !bins.isReal(req.params.id.toUpperCase())) changes.fillPercentage = 0;
-  res.json(describe(bins.updateBin(req.params.id, changes)));
+  res.json(describe(bins.updateBin(req.params.id, changes, { actor: req.user.username })));
 };

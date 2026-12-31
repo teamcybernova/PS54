@@ -135,6 +135,41 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS readingsOfBin ON readings (binId, number);
   CREATE INDEX IF NOT EXISTS readingsByTime ON readings (at);
 
+  -- What happened after a driver marked a stop as collected (services/verificationService.js).
+  CREATE TABLE IF NOT EXISTS verifications (
+    number         INTEGER PRIMARY KEY AUTOINCREMENT,
+    binId          TEXT NOT NULL REFERENCES bins (id) ON DELETE CASCADE,
+    driverId       TEXT NOT NULL REFERENCES drivers (id) ON DELETE CASCADE,
+    state          TEXT NOT NULL,
+    reason         TEXT,
+    baseline       REAL NOT NULL, -- the level before the pickup
+    level          REAL,          -- the median of the new readings
+    distanceM      INTEGER,       -- NULL without GPS
+    afterReading   INTEGER NOT NULL, -- only readings with a higher number are new
+    actionAt       TEXT NOT NULL, -- when the driver pressed the button
+    startedAt      TEXT NOT NULL, -- when the backend heard of it
+    endedAt        TEXT,
+    decidedBy      TEXT
+  );
+  -- The database itself refuses a second open check of one dustbin.
+  CREATE UNIQUE INDEX IF NOT EXISTS oneOpenCheck ON verifications (binId) WHERE state IN ('waiting', 'review', 'partly');
+
+  CREATE TABLE IF NOT EXISTS decisions (
+    number         INTEGER PRIMARY KEY AUTOINCREMENT,
+    at             TEXT NOT NULL,
+    binId          TEXT,
+    location       TEXT,
+    driverId       TEXT,
+    driverName     TEXT,
+    result         TEXT NOT NULL,
+    reason         TEXT,
+    level          REAL,
+    baseline       REAL,
+    distanceM      INTEGER,
+    actor          TEXT NOT NULL,
+    details        TEXT
+  );
+
   -- Only a hash of the cookie is saved, so a copy of this file cannot be used to log in.
   CREATE TABLE IF NOT EXISTS sessions (
     tokenHash      TEXT PRIMARY KEY,
@@ -142,6 +177,14 @@ db.exec(`
     expiresAt      TEXT NOT NULL
   );
 `);
+
+// Columns that were added later, also for a database file from an older version.
+function addColumn(table, name, type) {
+  if (!db.prepare(`PRAGMA table_info(${table})`).all().some((column) => column.name === name)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
+  }
+}
+addColumn("assignments", "levelAtStart", "REAL"); // the fill level when the driver got the stop
 
 // Runs several database changes together: either all succeed or none do.
 // Inside another inTransaction it simply joins the outer one.
@@ -166,7 +209,7 @@ export function inTransaction(work) {
 // with its level and its key: otherwise the ESP32 would need a new program after every reset.
 export function loadSampleData() {
   inTransaction(() => {
-    db.exec("DELETE FROM collections; DELETE FROM bins WHERE id NOT IN (SELECT binId FROM devices);");
+    db.exec("DELETE FROM collections; DELETE FROM decisions; DELETE FROM verifications; DELETE FROM assignments; DELETE FROM bins WHERE id NOT IN (SELECT binId FROM devices);");
     db.prepare("UPDATE bins SET status = CASE WHEN fillPercentage >= ? THEN 'Collection Required' ELSE 'Pending' END").run(COLLECTION_REQUIRED_AT);
     const insert = db.prepare(
       `INSERT INTO bins (id, location, latitude, longitude, fillPercentage, priority, status, lastUpdated)
@@ -188,6 +231,7 @@ export function loadSampleFleet() {
   inTransaction(() => {
     const marks = (list) => list.map(() => "?").join(", ");
     const ids = (list) => list.map(([id]) => id);
+    db.exec("UPDATE bins SET status = 'Collection Required' WHERE status IN ('Verifying', 'Partly collected'); DELETE FROM verifications;");
     db.exec("DELETE FROM assignments; DELETE FROM releasedStops; DELETE FROM completedStops; UPDATE drivers SET assignedTruckId = NULL;");
     db.prepare(`DELETE FROM drivers WHERE id NOT IN (${marks(sampleDrivers)})`).run(...ids(sampleDrivers));
     db.exec("DELETE FROM trucks");

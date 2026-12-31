@@ -29,3 +29,9 @@ export async function loginAs(username, role = "driver", password = PASSWORD) {
   const cookie = headers.get("set-cookie").split(";")[0];
   return Object.assign((method, path, body) => send(method, path, { body, cookie }), { cookie });
 }
+
+// The handler (boss) decides about a stop that a driver marked as collected.
+export async function decide(boss, binId, approve = true) {
+  const { verifications } = (await boss("GET", "/reviews")).data;
+  return boss("POST", `/reviews/${verifications.find((check) => check.binId === binId).number}`, { approve });
+}

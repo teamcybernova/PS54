@@ -1,7 +1,7 @@
 // Logins, and what each role may do.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { db, send, loginAs, stop, HERE, PASSWORD } from "./helpers.js";
+import { db, decide, send, loginAs, stop, HERE, PASSWORD } from "./helpers.js";
 
 after(stop);
 const boss = await loginAs("boss", "handler");
@@ -13,13 +13,14 @@ const HANDLER_ONLY = [
   ["GET", "/bins"], ["GET", "/bins/B001"], ["POST", "/bins"], ["PUT", "/bins/B001"], ["DELETE", "/bins/B001"],
   ["PATCH", "/bins/B001/fill"], ["PATCH", "/bins/B001/status"],
   ["GET", "/bins/B001/readings"], ["PUT", "/bins/B001/sensor"], ["POST", "/bins/B001/sensor/key"], ["DELETE", "/bins/B001/sensor"],
+  ["POST", "/bins/B001/simulate-empty"], ["GET", "/reviews"], ["POST", "/reviews/1"],
   ["GET", "/settings"], ["PUT", "/settings"], ["GET", "/dashboard/stats"], ["GET", "/collections"], ["POST", "/simulate"], ["POST", "/reset"],
   ["GET", "/fleet"], ["POST", "/fleet/reset"], ["POST", "/fleet/trucks"], ["PUT", "/fleet/trucks/T1"], ["DELETE", "/fleet/trucks/T1"],
   ["POST", "/fleet/drivers"], ["PUT", "/fleet/drivers/D1"], ["DELETE", "/fleet/drivers/D1"], ["PUT", "/fleet/drivers/D1/duty"],
   ["POST", "/fleet/drivers/D1/release"], ["PUT", "/fleet/stops/B005"], ["POST", "/fleet/stops/B005/release"], ["POST", "/fleet/checks/1"],
 ];
 const DRIVER_ONLY = [
-  ["GET", "/my/route"], ["PUT", "/my/duty"], ["PUT", "/my/position"], ["POST", "/my/stops/B001/collect"],
+  ["GET", "/my/route"], ["PUT", "/my/duty"], ["PUT", "/my/position"], ["POST", "/my/stops/B001/collect"], ["POST", "/my/stops/B001/undo"],
 ];
 const BOTH = [["PUT", "/locations/x"], ["GET", "/locations/x"], ["DELETE", "/locations/x"]];
 
@@ -157,6 +158,7 @@ test("a driver sees and collects only their own stops", async () => {
   assert.equal((await asha("POST", "/my/stops/B011/collect", {})).code, 403);
   assert.equal((await asha("POST", "/my/stops/B001/collect", {})).code, 403);
   const done = await asha("POST", "/my/stops/B005/collect", {});
-  assert.deepEqual([done.data.status, done.data.fillPercentage], ["Collected", 0]);
+  assert.equal(done.data.status, "Verifying");
+  await decide(boss, "B005");
   assert.deepEqual((await asha("GET", "/my/route")).data.done, ["B005"]);
 });

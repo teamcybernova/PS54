@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeftRight, Check, Clock, KeyRound, ListChecks, Map, MapPin, Pencil, Route, Trash2, Truck, Undo2, UserCheck, Users } from "lucide-react";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
-import { PriorityLabel } from "../components/Labels.jsx";
+import { PriorityLabel, StatusLabel } from "../components/Labels.jsx";
 import Menu from "../components/Menu.jsx";
 import { Empty } from "../components/States.jsx";
 import { useData } from "../services/DataContext.jsx";
@@ -55,6 +55,9 @@ function DriverRow({ driver, busy, onCollect, onDialog }) {
   const truck = fleet.trucks.find((item) => item.id === driver.assignedTruckId);
   const { stops, done } = routeOf(fleet, driver.id);
   const total = done.length + stops.length;
+  const binOf = (id) => bins.find((bin) => bin.id === id);
+  const isChecked = (id) => ["Verifying", "Partly collected"].includes(binOf(id)?.status);
+  const [first] = stops.filter((id) => !isChecked(id));
   const blocked = !driver.isOnline && !truck;
 
   const toggle = () => run(() => api.setDuty(driver.id, !driver.isOnline), (result) =>
@@ -108,7 +111,10 @@ function DriverRow({ driver, busy, onCollect, onDialog }) {
             {stops.map((id, index) => (
               <li key={id}>
                 <span className="number">{index + 1}.</span>
-                <span><strong>{id}</strong> {tp(bins.find((bin) => bin.id === id)?.location ?? "")}</span>
+                <span>
+                  <strong>{id}</strong> {tp(binOf(id)?.location ?? "")}
+                  {isChecked(id) && <small className="cell-note"><StatusLabel status={binOf(id).status} /></small>}
+                </span>
                 <MoveButton id={id} onClick={() => onDialog("move", id)} />
               </li>
             ))}
@@ -119,7 +125,7 @@ function DriverRow({ driver, busy, onCollect, onDialog }) {
         <Menu
           label={t("manage")} name={driver.name}
           items={[
-            stops.length > 0 && { label: ft("mark", { id: stops[0] }), Icon: Check, disabled: busy, onClick: () => onCollect(stops[0]) },
+            first && { label: ft("mark", { id: first }), Icon: Check, disabled: busy, onClick: () => onCollect(first) },
             driver.isOnline && { label: t("routeMap"), Icon: Map, onClick: () => { select(driver.id); navigate("/map"); } },
             { label: t("edit"), Icon: Pencil, onClick: () => onDialog("editDriver", driver) },
             stops.length > 0 && { label: t("releaseAll"), Icon: Undo2, onClick: () => onDialog("release", driver) },
@@ -132,7 +138,7 @@ function DriverRow({ driver, busy, onCollect, onDialog }) {
 }
 
 export default function FleetPage() {
-  const { run } = useData();
+  const { bins, run } = useData();
   const { fleet, waiting } = useFleet();
   const [busy, setBusy] = useState(false);
   // { type: "createLogin", "editDriver", "deleteDriver", "editTruck", "deleteTruck", "move" or "release", item }
@@ -143,8 +149,9 @@ export default function FleetPage() {
   const onlineFirst = [...fleet.drivers].sort((a, b) => b.isOnline - a.isOnline);
 
   // The dustbins that lose their driver, for the questions before releasing and deleting.
-  const stopsOf = (driver) => {
-    const { stops } = routeOf(fleet, driver.id);
+  // Releasing leaves out the ones that are being checked.
+  const stopsOf = (driver, releasing) => {
+    const stops = routeOf(fleet, driver.id).stops.filter((id) => !releasing || bins.find((bin) => bin.id === id)?.status === "Collection Required");
     return stops.length > 0 && `${t("assignedStops")}: ${stops.join(", ")}`;
   };
 
@@ -240,7 +247,7 @@ export default function FleetPage() {
       {dialog?.type === "move" && <MoveStop binId={dialog.item} onClose={close} />}
       {dialog?.type === "release" && (
         <ConfirmDialog
-          title={t("releaseAll")} text={t("releaseAllText", { name: dialog.item.name })} detail={stopsOf(dialog.item)} action={t("releaseAll")}
+          title={t("releaseAll")} text={t("releaseAllText", { name: dialog.item.name })} detail={stopsOf(dialog.item, true)} action={t("releaseAll")}
           onConfirm={() => run(() => api.releaseAllStops(dialog.item.id), t("savedToast", { id: dialog.item.name }))}
           onClose={close}
         />

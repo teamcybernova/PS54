@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Plus, RotateCcw } from "lucide-react";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
+import LimitsForm from "../components/LimitsForm.jsx";
 import * as api from "../services/api.js";
 import { useData } from "../services/DataContext.jsx";
 import { ft } from "../fleet/text.js";
@@ -43,6 +44,8 @@ export default function SettingsPage() {
             <Plus size={18} aria-hidden="true" /> {t("simulateNow")}
           </button>
         </section>
+
+        <LimitsForm title={t("checkRules")} note={t("checkRulesNote")} names={["verifiedMax", "partlyMax", "minDrop", "gpsMetres", "verifyMinutes"]} />
 
         <section className="panel">
           <h2>{ft("reset")}</h2>
