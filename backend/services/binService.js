@@ -45,8 +45,9 @@ export function createBin(input) {
     sizeL: input.sizeL ?? DEFAULT_BIN_LITRES,
   };
   db.prepare(
-    `INSERT INTO bins (id, location, latitude, longitude, fillPercentage, priority, status, lastUpdated, sizeL)
-     VALUES (:id, :location, :latitude, :longitude, :fillPercentage, :priority, :status, :lastUpdated, :sizeL)`
+    `INSERT INTO bins (id, location, latitude, longitude, fillPercentage, priority, status, lastUpdated, sizeL, highSince)
+     VALUES (:id, :location, :latitude, :longitude, :fillPercentage, :priority, :status, :lastUpdated, :sizeL,
+       CASE WHEN :priority = 'High' THEN :lastUpdated END)`
   ).run(bin);
   addReading(id, bin.fillPercentage, "manual");
   assignWaitingBins();
@@ -94,13 +95,15 @@ function changeBin(id, changes, { source = "manual", distanceCm, verdict, actor,
   }
   bin.lastUpdated = new Date().toISOString();
 
-  const { id: binId, ...rest } = bin;
+  const { id: binId, location, latitude, longitude, fillPercentage, priority, status, lastUpdated, sizeL } = bin;
   db.prepare(
     `UPDATE bins SET location = :location, latitude = :latitude, longitude = :longitude,
        fillPercentage = :fillPercentage, priority = :priority, status = :status,
-       lastUpdated = :lastUpdated, sizeL = :sizeL
+       lastUpdated = :lastUpdated, sizeL = :sizeL,
+       highSince = CASE WHEN :priority = 'High' THEN COALESCE(highSince, :lastUpdated) END,
+       onHold = CASE WHEN :status = 'Collection Required' THEN onHold ELSE 0 END
      WHERE id = :binId`
-  ).run({ ...rest, binId });
+  ).run({ binId, location, latitude, longitude, fillPercentage, priority, status, lastUpdated, sizeL });
   if ("fillPercentage" in changes) addReading(binId, bin.fillPercentage, source, { distanceCm });
 
   if (driverId && bin.sizeL > old.sizeL) mustStillFit(driverId);

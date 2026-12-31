@@ -1,4 +1,5 @@
 import * as fleet from "../services/fleetService.js";
+import * as problems from "../services/problemService.js";
 import { loadSampleFleet } from "../database/db.js";
 import { assignWaitingBins } from "../services/assignmentService.js";
 import { msToNextUpdate } from "../services/sensorService.js";
@@ -34,8 +35,17 @@ export const myRoute = (req, res) =>
   res.json({ ...fleet.getMyRoute(req.user.driverId), depot: DEPOT, msToNextUpdate: msToNextUpdate() });
 export const setMyDuty = (req, res) => res.json(fleet.setDuty(req.user.driverId, req.body?.isOnline, req.point));
 export const collect = (req, res) =>
-  res.json(fleet.collectStop(req.user.driverId, req.params.binId, { point: req.point, confirmed: req.body?.confirmed }));
-export const unload = (req, res) => res.json(fleet.unload(req.user.driverId, req.point));
+  res.json(fleet.collectStop(req.user.driverId, req.params.binId, {
+    point: req.point, confirmed: req.body?.confirmed, actionAt: req.actionAt, isLate: req.isLate,
+  }));
+
+export const reportProblem = (req, res) => {
+  const { driverId } = req.user;
+  if (req.isLate && fleet.tellTooLate("lateProblem", driverId, req.params.binId)) return res.json({ tooLate: true });
+  const { type, photo } = req.body ?? {};
+  res.status(201).json(problems.reportProblem(driverId, req.params.binId, { type, photo, actionAt: req.actionAt }));
+};
+export const unload = (req, res) => res.json(fleet.unload(req.user.driverId, req.isLate ? undefined : req.point));
 export const undoCollect = (req, res) => res.json(fleet.undoCollect(req.user.driverId, req.params.binId));
 
 export const saveMyPosition = (req, res) => {

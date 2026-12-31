@@ -8,6 +8,7 @@ import { assignRoutesToOnlineDrivers, measure } from "./dispatch.js";
 import { checkedLoad, limitOf, truckOf } from "./loadService.js";
 import { getSpeeds, predictLevel } from "./predictionService.js";
 import { travel } from "./roadService.js";
+import { withOverdue } from "./overdueService.js";
 import { getSetting } from "./settingsService.js";
 
 export const ownerOf = (binId) =>
@@ -15,17 +16,28 @@ export const ownerOf = (binId) =>
 
 // A driver's dustbins, in visit order.
 export const stopsOf = (driverId) =>
-  db.prepare("SELECT bins.* FROM assignments JOIN bins ON bins.id = binId WHERE driverId = ? ORDER BY position").all(driverId);
+  db.prepare("SELECT bins.* FROM assignments JOIN bins ON bins.id = binId WHERE driverId = ? ORDER BY position, assignedAt").all(driverId).map(withOverdue);
 
 export const completedOf = (driverId) =>
   db.prepare("SELECT binId FROM completedStops WHERE driverId = ? AND thisTrip = 1 ORDER BY number").all(driverId).map((row) => row.binId);
 
 const waitingBins = () =>
-  db.prepare("SELECT * FROM bins WHERE status = 'Collection Required' AND id NOT IN (SELECT binId FROM assignments)").all();
+  db.prepare("SELECT * FROM bins WHERE status = 'Collection Required' AND onHold = 0 AND id NOT IN (SELECT binId FROM assignments)").all().map(withOverdue);
 
 // ---- Planning. Every assignment goes through these limits, in the same transaction. ----
 
 const isActive = (bin) => bin.status === "Collection Required"; // the others on a route are being checked
+
+// On duty, but the app was not heard from for some minutes.
+export const isSilent = ({ isOnline, heartbeatAt, lastSeenAt }) =>
+  Boolean(isOnline) && Date.now() - Date.parse(heartbeatAt ?? lastSeenAt) > getSetting("handoverMinutes") * 60_000;
+
+// Every call of the driver's app. A driver who was silent can get stops again.
+export function heartbeat(driverId) {
+  const driver = db.prepare("SELECT * FROM drivers WHERE id = ?").get(driverId);
+  db.prepare("UPDATE drivers SET heartbeatAt = ? WHERE id = ?").run(new Date().toISOString(), driverId);
+  if (isSilent(driver)) assignWaitingBins();
+}
 
 // What dispatch.js needs to know about a driver.
 function planned(driver) {
@@ -35,6 +47,7 @@ function planned(driver) {
   const { done } = db.prepare("SELECT COUNT(*) AS done FROM completedStops WHERE driverId = ? AND completedAt >= ?").get(driver.id, since);
   return {
     ...driver,
+    isSilent: isSilent(driver),
     limitL: limitOf(truck),
     compaction: truck?.compaction ?? 1,
     usedL: (truck?.collectedL ?? 0) + checked.litres,
@@ -83,7 +96,8 @@ export function assignWaitingBins() {
 // Why each waiting dustbin has no driver, and what is planned for after the unloading.
 export function explainWaiting() {
   const { reasons, later } = planWaiting();
-  const waiting = Object.entries(reasons).map(([binId, why]) => ({ binId, ...why }));
+  const held = db.prepare("SELECT id FROM bins WHERE status = 'Collection Required' AND onHold = 1").all().map(({ id }) => ({ binId: id, reason: "onHold" }));
+  const waiting = [...Object.entries(reasons).map(([binId, why]) => ({ binId, ...why })), ...held];
   return { waiting, nextTrips: later };
 }
 
@@ -105,6 +119,7 @@ const PROBLEMS = {
   nextTrip: ["loadLimit", "This does not fit into the truck."], tooBig: ["loadLimit", "This does not fit into the truck."],
   stopLimit: ["stopLimit", "This driver has the highest number of stops for this shift."],
   shiftLimit: ["shiftLimit", "There is not enough time left in this driver's shift."],
+  silent: ["silent", "This driver has not been heard from for some minutes."],
   noVolume: ["needsVolume", "Enter the volume of the truck first."],
 };
 function refuse(reason) {
@@ -172,12 +187,25 @@ export function giveStop(bin, driver) {
   inTransaction(() => {
     if (bin.status !== "Collection Required") throw new AppError(409, `Dustbin ${bin.id} does not need collection.`);
     if (ownerOf(bin.id) === driver.id) return;
+    if (bin.onHold) throw new AppError(409, "This dustbin is on hold.", undefined, "onHold");
     unlock(bin.id);
     const current = { [driver.id]: stopsOf(driver.id).filter(isActive) };
     const { routes, reasons } = assignRoutesToOnlineDrivers([planned(driver)], [bin], { ...planTools(), current });
     if (reasons[bin.id]) refuse(reasons[bin.id].reason);
     saveRoute(driver.id, routes[driver.id]);
   });
+}
+
+// Moves a stop to the closest of these drivers who has space and time for it.
+// Returns that driver's ID, or null: then nothing changes.
+export function handTo(drivers, bin) {
+  const current = Object.fromEntries(drivers.map(({ id }) => [id, stopsOf(id).filter(isActive)]));
+  const { routes } = assignRoutesToOnlineDrivers(drivers.map(planned), [bin], { ...planTools(), current });
+  const [receiver] = Object.entries(routes).find(([, binIds]) => binIds.includes(bin.id)) ?? [null];
+  if (receiver === null) return null;
+  unlock(bin.id);
+  saveRoute(receiver, routes[receiver]);
+  return receiver;
 }
 
 // The dustbin was collected: it leaves the route and counts in the driver's progress.

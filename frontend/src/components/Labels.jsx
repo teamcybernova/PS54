@@ -1,4 +1,4 @@
-import { CircleCheck, CircleDashed, Clock, Hourglass, Truck, Wifi, WifiOff } from "lucide-react";
+import { AlarmClock, CircleCheck, CircleDashed, Clock, Hourglass, Truck, Wifi, WifiOff } from "lucide-react";
 import { t, tv } from "../i18n/index.js";
 
 // The priority always comes from the backend. This only picks its colour.
@@ -7,6 +7,9 @@ export function PriorityLabel({ priority }) {
 }
 
 const statusIcons = { Pending: Clock, "Collection Required": Truck, Collected: CircleCheck, Verifying: Hourglass, "Partly collected": CircleDashed };
+
+// A dustbin that stayed High for too long.
+export const OverdueLabel = ({ bin }) => bin.isOverdue && <span className="badge overdue"><AlarmClock size={15} aria-hidden="true" /> {t("overdue")}</span>;
 
 export function StatusLabel({ status }) {
   const Icon = statusIcons[status];

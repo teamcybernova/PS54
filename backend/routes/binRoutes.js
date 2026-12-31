@@ -18,6 +18,7 @@ router.delete("/:id", bin.remove);
 router.patch("/:id/fill", validateFill, bin.update);
 router.patch("/:id/status", validateStatus, bin.updateStatus);
 
+router.post("/:id/end-hold", bin.removeHold);
 router.post("/:id/simulate-empty", bin.simulateEmpty);
 router.get("/:id/readings", sensor.readings);
 router.put("/:id/sensor", sensor.save);

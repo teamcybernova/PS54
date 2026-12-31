@@ -5,12 +5,15 @@ import { t } from "../i18n/index.js";
 // The backend sends a short code with these errors, so they can be shown in the user's language.
 const IN_APP = ["wrongLogin", "tooManyTries", "loginNeeded", "notYourStop", "badUsername", "badPassword", "usernameUsed", "undoTooLate",
   "realSensor", "badDistances", "beingChecked", "alreadyDecided",
-  "loadLimit", "stopLimit", "shiftLimit", "needsVolume", "badCompaction"];
+  "loadLimit", "stopLimit", "shiftLimit", "needsVolume", "badCompaction",
+  "alreadyReported", "onHold", "silent", "badPhoto"];
 const IN_FLEET = ["needsPlate", "plateUsed", "needsName", "needsPlace", "needsTruck", "needsDriver", "truckUsed", "onDuty"];
 const errorText = ({ error, code }) => (code === "badMinutes" ? t("sensorNote") : code === "badSetting" ? t("checkValue") : IN_APP.includes(code) ? t(code) : IN_FLEET.includes(code) ? ft(code) : error);
 
 let loginEnded = () => {};
 export const onLoginEnded = (action) => { loginEnded = action; };
+
+const offlineError = () => Object.assign(new Error(t("offline")), { code: "offline" });
 
 async function request(path, method = "GET", body) {
   let response;
@@ -21,15 +24,16 @@ async function request(path, method = "GET", body) {
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw new Error(t("offline"));
+    throw offlineError();
   }
 
   const data = await response.json().catch(() => null);
-  if (!data) throw new Error(t("offline")); // Vite answers without JSON when the backend is off
+  if (!data) throw offlineError(); // Vite answers without JSON when the backend is off
   if (!response.ok) {
     const error = new Error(errorText(data));
     error.fields = data.fields; // messages for individual form fields
     error.code = data.code;
+    error.status = response.status;
     error.distanceM = data.distanceM; // only with "farAway"
     if (data.code === "loginNeeded") loginEnded();
     throw error;
@@ -65,6 +69,11 @@ export const setStatus = (id, status) =>
 export const simulateEmptying = (id, level) => request(`/bins/${id}/simulate-empty`, "POST", { level });
 export const decideReview = (number, approve) => request(`/reviews/${number}`, "POST", { approve });
 
+export const decideProblem = (number, decision) => request(`/problems/${number}`, "POST", { decision });
+export const markAlertSeen = (number) => request(`/alerts/${number}/seen`, "POST");
+export const endHold = (id) => request(`/bins/${id}/end-hold`, "POST");
+export const photoAddress = (number) => `/api/photos/${number}`;
+
 export const getRoad = (points) => request("/roads", "POST", { points });
 
 export const getReadings = (id) => request(`/bins/${id}/readings`);
@@ -90,8 +99,9 @@ export const resetFleet = () => request("/fleet/reset", "POST");
 // For the driver's own screen. position can be null.
 export const setMyDuty = (isOnline, position) => request("/my/duty", "PUT", { isOnline, ...position });
 export const saveMyPosition = (position) => request("/my/position", "PUT", position);
-export const collectStop = (id, position, confirmed) => request(`/my/stops/${id}/collect`, "POST", { ...position, confirmed });
-export const unload = (position) => request("/my/unload", "POST", { ...position });
+export const collectStop = (id, details) => request(`/my/stops/${id}/collect`, "POST", details); // GPS position, confirmed, actionId, at
+export const reportProblem = (id, details) => request(`/my/stops/${id}/problem`, "POST", details);
+export const unload = (details) => request("/my/unload", "POST", details);
 export const undoCollect = (id) => request(`/my/stops/${id}/undo`, "POST");
 
 export const saveLocation = (deviceId, place) => request(`/locations/${deviceId}`, "PUT", place);

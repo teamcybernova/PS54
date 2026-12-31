@@ -2,10 +2,13 @@ import { Router } from "express";
 import * as review from "../controllers/reviewController.js";
 import { allow } from "../middleware/auth.js";
 
-const router = Router(); // every address here starts with /api/reviews
+const router = Router(); // every address here starts with /api
+const handler = allow("handler");
 
-router.use(allow("handler"));
-router.get("/", review.all);
-router.post("/:number", review.decide);
+router.get("/reviews", handler, review.all);
+router.post("/reviews/:number", handler, review.decide);
+router.post("/problems/:number", handler, review.decideProblem);
+router.post("/alerts/:number/seen", handler, review.markSeen);
+router.get("/photos/:number", handler, review.photo);
 
 export default router;

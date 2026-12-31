@@ -35,7 +35,12 @@ truckType type_auto type_mini type_tipper type_compactor type_other volume compa
 loadOf loadParts maxStops shiftMinutes shiftLine tripPlan loadLimit stopLimit shiftLimit
 whyNoDriver whyNextTrip whyTooBig whyStops whyShift whyReleased whyVolume whyPlace whyPlanned
 confirmUnloaded unloadedToast unloadAsked newShift resUnloaded
-myLoad goToDepot nextTripStops unloaded unloadDone unloadWaits planRules planRulesNote topUpKm stopMinutes`.split(/\s+/);
+myLoad goToDepot nextTripStops unloaded unloadDone unloadWaits planRules planRulesNote topUpKm stopMinutes
+cantCollect problem_blocked problem_damaged problem_truckFull problem_breakdown photo badPhoto problemNote sendReport reportedToast reportedTitle alreadyReported
+do_keep do_release do_hold do_full do_releaseAll onHold endHold silent whySilent overdue
+pendingToast pendingTitle pendingLine syncedToast
+alerts seen alert_handoverFailed alert_lateCollect alert_lateProblem resHandover reasonOffDuty reasonSilent
+overdueMinutes handoverMinutes handoverKm`.split(/\s+/);
 
 // In alphabetical order of the English name.
 export const LANGUAGES = [

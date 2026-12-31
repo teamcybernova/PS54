@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ArrowDown, ArrowUp, ArrowUpDown, Eye, Pencil, Plus, Search, SearchX, Trash2 } from "lucide-react";
 import BinForm from "../components/BinForm.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
-import { PriorityLabel, SensorState, StatusLabel } from "../components/Labels.jsx";
+import { OverdueLabel, PriorityLabel, SensorState, StatusLabel } from "../components/Labels.jsx";
 import { Empty } from "../components/States.jsx";
 import { formatTime, fullText } from "../services/format.js";
 import { useData } from "../services/DataContext.jsx";
@@ -134,7 +134,7 @@ export default function Bins() {
                       <small className="cell-note">{t("fullAt")}: {fullText(bin)}</small>
                     </span>
                   </td>
-                  <td data-label={t("priority")}><PriorityLabel priority={bin.priority} /></td>
+                  <td data-label={t("priority")}><span><PriorityLabel priority={bin.priority} /> <OverdueLabel bin={bin} /></span></td>
                   <td data-label={t("distance")} className="number">{t("km", { x: bin.distance.toFixed(1) })}</td>
                   <td data-label={t("status")}><StatusLabel status={bin.status} /></td>
                   <td data-label={t("lastUpdated")}>{formatTime(bin.lastUpdated)}</td>

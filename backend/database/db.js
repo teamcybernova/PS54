@@ -152,6 +152,44 @@ db.exec(`
     at             TEXT NOT NULL
   );
 
+  -- "Can't collect". decision is NULL until the handler decides.
+  CREATE TABLE IF NOT EXISTS problems (
+    number         INTEGER PRIMARY KEY AUTOINCREMENT,
+    binId          TEXT NOT NULL REFERENCES bins (id) ON DELETE CASCADE,
+    driverId       TEXT NOT NULL REFERENCES drivers (id) ON DELETE CASCADE,
+    type           TEXT NOT NULL,
+    photoId        INTEGER,
+    actionAt       TEXT NOT NULL,
+    createdAt      TEXT NOT NULL,
+    decision       TEXT,
+    decidedBy      TEXT,
+    decidedAt      TEXT
+  );
+  CREATE TABLE IF NOT EXISTS photos (
+    number         INTEGER PRIMARY KEY AUTOINCREMENT,
+    type           TEXT NOT NULL,
+    data           BLOB NOT NULL,
+    createdAt      TEXT NOT NULL
+  );
+  -- Messages for the handler.
+  CREATE TABLE IF NOT EXISTS alerts (
+    number         INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind           TEXT NOT NULL,
+    binId          TEXT REFERENCES bins (id) ON DELETE CASCADE,
+    driverId       TEXT REFERENCES drivers (id) ON DELETE CASCADE,
+    details        TEXT,
+    createdAt      TEXT NOT NULL,
+    seenAt         TEXT
+  );
+  -- Actions of drivers that were already done, so one that is sent twice counts once.
+  CREATE TABLE IF NOT EXISTS syncedActions (
+    id             TEXT PRIMARY KEY,
+    driverId       TEXT NOT NULL REFERENCES drivers (id) ON DELETE CASCADE,
+    code           INTEGER NOT NULL,
+    answer         TEXT NOT NULL,
+    at             TEXT NOT NULL
+  );
+
   -- What happened after a driver marked a stop as collected (services/verificationService.js).
   CREATE TABLE IF NOT EXISTS verifications (
     number         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -203,6 +241,9 @@ function addColumn(table, name, type) {
 }
 addColumn("assignments", "levelAtStart", "REAL"); // the fill level when the driver got the stop
 addColumn("bins", "sizeL", `REAL NOT NULL DEFAULT ${DEFAULT_BIN_LITRES}`);
+addColumn("bins", "onHold", "INTEGER NOT NULL DEFAULT 0"); // 1: the handler decided that nobody collects it now
+addColumn("bins", "highSince", "TEXT"); // since when it has been High
+addColumn("drivers", "heartbeatAt", "TEXT"); // when the driver's app was last heard
 addColumn("trucks", "type", "TEXT");
 addColumn("trucks", "capacityL", "REAL"); // NULL: the handler has not entered it yet
 addColumn("trucks", "compaction", "REAL NOT NULL DEFAULT 1");
@@ -235,11 +276,16 @@ export function inTransaction(work) {
   }
 }
 
+// High dustbins without a start time, for example from an older version, count from now.
+function startHighTimes() {
+  db.prepare("UPDATE bins SET highSince = CASE WHEN priority = 'High' THEN COALESCE(highSince, ?) END").run(new Date().toISOString());
+}
+
 // Deletes everything and puts the simulated sample bins back. A dustbin with a real sensor stays,
 // with its level and its key: otherwise the ESP32 would need a new program after every reset.
 export function loadSampleData() {
   inTransaction(() => {
-    db.exec("DELETE FROM collections; DELETE FROM decisions; DELETE FROM verifications; DELETE FROM assignments; DELETE FROM bins WHERE id NOT IN (SELECT binId FROM devices);");
+    db.exec("DELETE FROM collections; DELETE FROM decisions; DELETE FROM verifications; DELETE FROM problems; DELETE FROM alerts; DELETE FROM assignments; DELETE FROM bins WHERE id NOT IN (SELECT binId FROM devices);");
     db.prepare("UPDATE bins SET status = CASE WHEN fillPercentage >= ? THEN 'Collection Required' ELSE 'Pending' END").run(COLLECTION_REQUIRED_AT);
     const insert = db.prepare(
       `INSERT INTO bins (id, location, latitude, longitude, fillPercentage, priority, status, lastUpdated)
@@ -252,6 +298,8 @@ export function loadSampleData() {
       const { changes } = insert.run(id, location, latitude, longitude, fill, calculatePriority(fill), status, now);
       if (changes) firstReading.run(id, fill, now);
     }
+    db.exec("UPDATE bins SET onHold = 0, highSince = NULL");
+    startHighTimes();
   });
 }
 
@@ -261,7 +309,7 @@ export function loadSampleFleet() {
   inTransaction(() => {
     const marks = (list) => list.map(() => "?").join(", ");
     const ids = (list) => list.map(([id]) => id);
-    db.exec("UPDATE bins SET status = 'Collection Required' WHERE status IN ('Verifying', 'Partly collected'); DELETE FROM verifications;");
+    db.exec("UPDATE bins SET status = 'Collection Required' WHERE status IN ('Verifying', 'Partly collected'); DELETE FROM verifications; DELETE FROM problems; DELETE FROM alerts; UPDATE bins SET onHold = 0;");
     db.exec("DELETE FROM assignments; DELETE FROM releasedStops; DELETE FROM completedStops; UPDATE drivers SET assignedTruckId = NULL;");
     db.prepare(`DELETE FROM drivers WHERE id NOT IN (${marks(sampleDrivers)})`).run(...ids(sampleDrivers));
     db.exec("DELETE FROM trucks");
@@ -276,7 +324,7 @@ export function loadSampleFleet() {
          ON CONFLICT (id) DO UPDATE SET name = excluded.name, assignedTruckId = excluded.assignedTruckId,
            isOnline = 0, lat = excluded.lat, lng = excluded.lng, area = excluded.area,
            lastSeenAt = excluded.lastSeenAt, gpsAt = NULL,
-           maxStops = ?, shiftMinutes = ?, shiftStartedAt = NULL, offDutyAt = NULL`
+           maxStops = ?, shiftMinutes = ?, shiftStartedAt = NULL, offDutyAt = NULL, heartbeatAt = NULL`
       ).run(id, name, truckId, lat, lng, area, now, DEFAULT_MAX_STOPS, DEFAULT_SHIFT_MINUTES);
     }
   });
@@ -305,3 +353,4 @@ for (const bin of db.prepare("SELECT id, fillPercentage, priority FROM bins").al
     db.prepare("UPDATE bins SET priority = ? WHERE id = ?").run(priority, bin.id);
   }
 }
+startHighTimes();

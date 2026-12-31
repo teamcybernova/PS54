@@ -11,7 +11,7 @@ import roadRoutes from "./routes/roadRoutes.js";
 import systemRoutes from "./routes/systemRoutes.js";
 import { addUser, checkOrigin } from "./middleware/auth.js";
 import { notFound, errorHandler } from "./middleware/errorHandler.js";
-import { ALLOWED_ORIGINS } from "./config.js";
+import { ALLOWED_ORIGINS, PHOTO_BODY_LIMIT } from "./config.js";
 
 const app = express();
 
@@ -20,6 +20,7 @@ const app = express();
 app.set("trust proxy", "loopback");
 app.use(cors({ origin: ALLOWED_ORIGINS, credentials: true })); // no other website may read answers
 app.use(checkOrigin);
+app.use("/api/my/stops/:binId/problem", express.json({ limit: PHOTO_BODY_LIMIT })); // only here is a photo expected
 app.use(express.json());
 
 app.use(addUser);
@@ -31,7 +32,7 @@ app.use("/api/my", myRoutes);
 app.use("/api/fleet", fleetRoutes);
 app.use("/api/bins", binRoutes);
 app.use("/api/locations", locationRoutes);
-app.use("/api/reviews", reviewRoutes);
+app.use("/api", reviewRoutes);
 app.use("/api/roads", roadRoutes);
 app.use("/api", systemRoutes);
 

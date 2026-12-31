@@ -5,6 +5,7 @@
 // driver = { id, isOnline, lat, lng } and these limits. A limit that is left out does not count.
 //   limitL: litres the truck may hold (null: the volume is not known), usedL: litres already in it,
 //   compaction: how many times smaller the waste gets in this truck,
+//   isSilent: not heard from, so nothing is given to them,
 //   maxStops: how many stops may be on the route, minutesLeft: until the shift ends.
 import { distanceKm } from "../../frontend/src/services/collectionOrder.js";
 import { isPoint, orderStops } from "../../frontend/src/services/planRoute.js";
@@ -22,7 +23,7 @@ const mostUrgentFirst = (a, b) =>
   Boolean(b.isOverdue) - Boolean(a.isOverdue) || b.fillPercentage - a.fillPercentage || a.id.localeCompare(b.id);
 
 // The best explanation when several drivers cannot take a dustbin, each for another reason.
-const REASONS = ["nextTrip", "shiftLimit", "stopLimit", "tooBig", "released", "noVolume"];
+const REASONS = ["nextTrip", "shiftLimit", "stopLimit", "tooBig", "released", "noVolume", "silent"];
 
 // Shares out the bins between the drivers who are online.
 //   1. The most urgent bin is given out first.
@@ -113,6 +114,7 @@ const measureDriver = (driver, stops, tools) => measure(stops, { start: pointOf(
 // Why this driver cannot have these stops, or null.
 function problemOf(driver, stops, tools) {
   const { limitL = Infinity, usedL = 0, maxStops = Infinity, minutesLeft = Infinity } = driver;
+  if (driver.isSilent) return "silent";
   if (limitL === null) return "noVolume";
   if (stops.length > maxStops) return "stopLimit";
   const trip = measureDriver(driver, stops, tools);
@@ -150,7 +152,7 @@ function planLaterTrips(bins, { plans, reasons, avoid, cheapestFirst, tools, unl
   const state = new Map([...plans.values()].map((plan) => [plan, { trips: [], count: plan.stops.length, time: measureDriver(plan.driver, plan.stops, tools).minutes }]));
   for (const bin of bins) {
     const problems = [];
-    for (const plan of cheapestFirst([...plans.values()].filter(({ driver }) => avoid[bin.id] !== driver.id && driver.limitL !== null), bin)) {
+    for (const plan of cheapestFirst([...plans.values()].filter(({ driver }) => avoid[bin.id] !== driver.id && driver.limitL !== null && !driver.isSilent), bin)) {
       const { driver } = plan;
       const mine = state.get(plan);
       const { limitL = Infinity, maxStops = Infinity, minutesLeft = Infinity, compaction } = driver;

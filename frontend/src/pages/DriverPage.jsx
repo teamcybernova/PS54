@@ -1,17 +1,20 @@
 // The only screen of a driver: duty switch, their own stops and their own map.
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, CircleCheck, Coffee, Hourglass, Languages, LogOut, MapPin, MapPinOff, Navigation, Truck } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Check, ChevronDown, CircleCheck, Coffee, Hourglass, Languages, LogOut, MapPin, MapPinOff, Navigation, TriangleAlert, WifiOff, Truck } from "lucide-react";
 import logo from "../assets/logo-white.png";
 import CapacityBar from "../components/CapacityBar.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import Countdown from "../components/Countdown.jsx";
-import { PriorityLabel } from "../components/Labels.jsx";
+import { OverdueLabel, PriorityLabel } from "../components/Labels.jsx";
+import ProblemDialog from "../components/ProblemDialog.jsx";
 import RouteMap from "../components/RouteMap.jsx";
 import { Empty, Loading } from "../components/States.jsx";
 import Toast from "../components/Toast.jsx";
 import * as api from "../services/api.js";
+import { formatTime } from "../services/format.js";
 import { useAuth } from "../services/AuthContext.jsx";
 import { useData } from "../services/DataContext.jsx";
+import { usePending } from "../services/usePending.js";
 import { useLocationSharing } from "../services/LocationContext.jsx";
 import { pointOf } from "../fleet/fleet.js";
 import { LANGUAGES, t, tp } from "../i18n/index.js";
@@ -69,7 +72,7 @@ function GpsStatus() {
   );
 }
 
-function StopButtons({ bin, busy, onCollect, primary }) {
+function StopButtons({ bin, busy, onCollect, onProblem, primary }) {
   return (
     <div className="stop-actions">
       <a className="button" href={directions(bin)} target="_blank" rel="noreferrer" aria-label={`${t("navigate")}: ${bin.id}`}>
@@ -81,6 +84,11 @@ function StopButtons({ bin, busy, onCollect, primary }) {
       >
         <Check size={18} aria-hidden="true" /> {t("markCollected")}
       </button>
+      {onProblem && (
+        <button className="button link-like" disabled={busy} aria-label={`${t("cantCollect")}: ${bin.id}`} onClick={() => onProblem(bin)}>
+          <TriangleAlert size={18} aria-hidden="true" /> {t("cantCollect")}
+        </button>
+      )}
     </div>
   );
 }
@@ -98,6 +106,7 @@ function StopName({ bin, number }) {
       <span className="stop-name">
         <strong>{tp(bin.location)}</strong>
         <span>{bin.id} · <span className="number">{bin.fillPercentage}%</span></span>
+        <OverdueLabel bin={bin} />
       </span>
       <PriorityLabel priority={bin.priority} />
     </>
@@ -105,14 +114,22 @@ function StopName({ bin, number }) {
 }
 
 function MyRoute() {
-  const { driver, plate, stops: allStops, checks, rejected, done, depot, load, nextTrip, mustUnload, unloadAskedAt, error, run, refresh, setToast } = useData();
+  const { driver, plate, stops: allStops, checks, rejected, done, depot, load, nextTrip, mustUnload, unloadAskedAt, problems, error, run, refresh, setToast } = useData();
   const { position } = useLocationSharing();
   const [route, setRoute] = useState(null); // filled in by RouteMap
   const [busy, setBusy] = useState(false);
+  const [problemAt, setProblemAt] = useState(null); // the stop of the "Can't collect" window
+  const synced = useCallback((n) => { setToast({ text: t("syncedToast", { n }) }); refresh(); }, [setToast, refresh]);
+  const { pending, act, takeBack } = usePending(driver.id, synced);
   const [far, setFar] = useState(null); // { bin, distanceM } while the driver is asked to confirm
   const { isOnline } = driver;
   // A stop that is being checked stays locked to this driver, but there is nothing left to do there.
-  const stops = useMemo(() => allStops.filter((bin) => bin.status === "Collection Required"), [allStops]);
+  // Neither is there at a stop that waits for a connection or for the handler.
+  const isPending = (id) => pending.some((action) => action.binId === id);
+  const active = allStops.filter((bin) => bin.status === "Collection Required");
+  const reported = active.filter((bin) => problems[bin.id] && !isPending(bin.id));
+  const stopKey = active.filter((bin) => !problems[bin.id] && !isPending(bin.id)).map((bin) => bin.id).join();
+  const stops = useMemo(() => stopKey.split(",").map((id) => allStops.find((bin) => bin.id === id)).filter(Boolean), [allStops, stopKey]);
   const checking = allStops.filter((bin) => bin.status !== "Collection Required");
   const total = done.length + allStops.length;
   const [next, ...later] = stops;
@@ -140,7 +157,7 @@ function MyRoute() {
   // GPS at the depot is the proof. Otherwise the handler confirms.
   async function unload() {
     setBusy(true);
-    await run(() => api.unload(position), ({ unloaded }) => t(unloaded ? "unloadDone" : "unloadWaits"));
+    await run(() => act("unload", null, { ...position }), (answer) => t(answer.unloaded ? "unloadDone" : answer.pending ? "pendingToast" : "unloadWaits"));
     setBusy(false);
   }
 
@@ -148,10 +165,10 @@ function MyRoute() {
     setBusy(true);
     const pause = new Promise((resolve) => setTimeout(resolve, PAUSE_AFTER_COLLECT));
     try {
-      const { undoSeconds } = await api.collectStop(bin.id, position, confirmed);
+      const answer = await act("collect", bin.id, { ...position, confirmed });
       setToast({
-        text: t("checkingToast", { id: bin.id }), seconds: undoSeconds,
-        action: { label: t("undo"), onClick: () => undo(bin) },
+        text: answer.pending ? t("pendingToast") : t("checkingToast", { id: bin.id }), seconds: answer.undoSeconds ?? 10,
+        action: { label: t("undo"), onClick: () => (answer.pending ? takeBack(bin.id) : undo(bin)) },
       });
     } catch (problem) {
       if (problem.code === "farAway") setFar({ bin, distanceM: problem.distanceM });
@@ -159,6 +176,10 @@ function MyRoute() {
     }
     await Promise.all([refresh(), pause]); // also after an error: the handler may have moved this stop
     setBusy(false);
+  }
+
+  async function report(details) {
+    await run(() => act("problem", problemAt.id, details), (answer) => t(answer.pending ? "pendingToast" : "reportedToast"));
   }
 
   async function undo(bin) {
@@ -204,7 +225,7 @@ function MyRoute() {
               <h3>{t("nextStop")}</h3>
               <div className="stop-line"><StopName bin={next} number={1} /></div>
               <Rejected check={rejected[next.id]} />
-              <StopButtons bin={next} busy={busy} onCollect={collect} primary />
+              <StopButtons bin={next} busy={busy} onCollect={collect} onProblem={setProblemAt} primary />
             </section>
           ) : (
             <section className="panel">
@@ -226,11 +247,42 @@ function MyRoute() {
                         <ChevronDown className="chevron" size={18} aria-hidden="true" />
                       </summary>
                       <Rejected check={rejected[bin.id]} />
-                      <StopButtons bin={bin} busy={busy} onCollect={collect} />
+                      <StopButtons bin={bin} busy={busy} onCollect={collect} onProblem={setProblemAt} />
                     </details>
                   </li>
                 ))}
               </ol>
+            </section>
+          )}
+
+          {pending.length > 0 && (
+            <section className="panel" aria-live="polite">
+              <div className="panel-header"><h3>{t("pendingTitle")}</h3><span className="number">{pending.length}</span></div>
+              <ul className="later-stops">
+                {pending.map((action) => (
+                  <li key={action.id} className="checking-line">
+                    <WifiOff size={20} aria-hidden="true" />
+                    <span className="stop-name">
+                      <strong>{action.binId ?? plate} · {t({ collect: "markCollected", problem: "cantCollect", unload: "unloaded" }[action.kind])}</strong>
+                      <span>{t("pendingLine")} · {formatTime(action.at, true)}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {reported.length > 0 && (
+            <section className="panel">
+              <div className="panel-header"><h3>{t("reportedTitle")}</h3><span className="number">{reported.length}</span></div>
+              <ul className="later-stops">
+                {reported.map((bin) => (
+                  <li key={bin.id}>
+                    <p><strong>{tp(bin.location)}</strong> · {bin.id} · {t(`problem_${problems[bin.id].type}`)}</p>
+                    <StopButtons bin={bin} busy={busy} onCollect={collect} />
+                  </li>
+                ))}
+              </ul>
             </section>
           )}
 
@@ -275,6 +327,7 @@ function MyRoute() {
         </section>
       </div>
 
+      {problemAt && <ProblemDialog bin={problemAt} onSend={report} onClose={() => setProblemAt(null)} />}
       {far && (
         <ConfirmDialog
           title={t("farTitle", { id: far.bin.id })}

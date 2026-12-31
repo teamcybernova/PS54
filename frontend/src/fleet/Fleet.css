@@ -52,6 +52,15 @@
 .limit-field { grid-template-columns: minmax(0, 1fr) 120px; align-items: center; }
 .limit-field .field-error { grid-column: 2; }
 
+.photo { display: block; max-width: 220px; max-height: 160px; margin-top: 8px; border: 2px solid var(--line); border-radius: 8px; object-fit: cover; }
+.choices { display: grid; gap: 4px; border: 0; padding: 0; margin: 0 0 14px; }
+.choices label { display: flex; gap: 12px; align-items: center; min-height: 48px; padding: 0 12px; border: 2px solid var(--line); border-radius: 10px; font-weight: 600; }
+.choices label:has(:checked) { border-color: var(--teal); background: var(--mint); }
+.choices input { width: 20px; height: 20px; accent-color: var(--teal); }
+.badge.overdue { background: var(--coral); color: var(--white); white-space: nowrap; }
+.badge.overdue svg { vertical-align: -2px; }
+.stop-actions .link-like { grid-column: 1 / -1; border-color: transparent; text-decoration: underline; }
+
 /* The load of a truck: collected, then assigned, and the line at 90%. */
 .capacity { display: grid; gap: 4px; margin-bottom: 8px; }
 .capacity-text { display: flex; flex-wrap: wrap; gap: 0 12px; justify-content: space-between; font-size: 15px; }

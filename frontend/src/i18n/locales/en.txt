@@ -300,3 +300,40 @@ Planning
 A new route also takes Medium dustbins that are close to it and fit into the truck.
 How close Medium dustbins must be (km, 0 = never)
 Time at each stop (minutes)
+Can't collect
+The road is blocked
+The dustbin is damaged
+The truck is full
+The truck broke down
+Photo (optional)
+Choose a JPEG, PNG or WebP picture of 1 MB at most.
+The stop stays with you until the handler decides.
+Send
+Sent. The handler decides what happens next.
+Reported: the handler decides
+This stop was already reported.
+Driver tries again
+Give to another driver
+Put on hold
+Truck is full: share out its stops
+Off duty: share out all stops
+On hold
+End the hold
+This driver has not been heard from for some minutes.
+The drivers on duty have not been heard from for some minutes.
+Overdue
+No connection. Saved on this phone and sent later.
+Pending
+Waiting for a connection
+Sent now: {n}
+Messages
+Seen
+Its driver is away and nobody nearby has space. Please give it to somebody.
+The driver marked it as collected without a connection, but it was no longer their stop.
+The driver reported a problem without a connection, but it was no longer their stop.
+Given to a driver nearby
+The first driver was off duty
+The first driver was not heard from
+High for longer than this is overdue (minutes)
+Give High stops to others after a driver is away (minutes)
+How close the other driver must be (km)

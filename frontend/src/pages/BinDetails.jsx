@@ -6,7 +6,7 @@ import BinGauge from "../components/BinGauge.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import EmptyingButtons from "../components/EmptyingButtons.jsx";
 import SensorPanel, { ReadingHistory } from "../components/SensorPanel.jsx";
-import { PriorityLabel, StatusLabel } from "../components/Labels.jsx";
+import { OverdueLabel, PriorityLabel, StatusLabel } from "../components/Labels.jsx";
 import { formatTime, fullText } from "../services/format.js";
 import { useData } from "../services/DataContext.jsx";
 import { deleteBin, setStatus } from "../services/api.js";
@@ -38,6 +38,7 @@ export default function BinDetails() {
           <BinGauge fill={bin.fillPercentage} priority={bin.priority} />
           <strong>{bin.fillPercentage}%</strong>
           <PriorityLabel priority={bin.priority} />
+          <OverdueLabel bin={bin} />
         </div>
 
         <div className="panel">

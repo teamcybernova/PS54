@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { AlarmClock, ArrowLeftRight, Check, Clock, KeyRound, ListChecks, Map, MapPin, Pencil, Route, Trash2, Truck, Undo2, UserCheck, Users } from "lucide-react";
 import CapacityBar from "../components/CapacityBar.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
-import { PriorityLabel, StatusLabel } from "../components/Labels.jsx";
+import { OverdueLabel, PriorityLabel, StatusLabel } from "../components/Labels.jsx";
 import Menu from "../components/Menu.jsx";
 import { Empty } from "../components/States.jsx";
 import { useData } from "../services/DataContext.jsx";
@@ -118,6 +118,7 @@ function DriverRow({ driver, busy, onCollect, onDialog }) {
                 <span className="number">{index + 1}.</span>
                 <span>
                   <strong>{id}</strong> {tp(binOf(id)?.location ?? "")}
+                  <OverdueLabel bin={binOf(id) ?? {}} />
                   {isChecked(id) && <small className="cell-note"><StatusLabel status={binOf(id).status} /></small>}
                 </span>
                 <MoveButton id={id} onClick={() => onDialog("move", id)} />
@@ -232,8 +233,10 @@ export default function FleetPage() {
                   <strong>{bin.id}</strong> {tp(bin.location)}
                   <small className="cell-note">{whyWaiting(bin.id)}</small>
                 </span>
-                <span className="number">{bin.fillPercentage}%</span> <PriorityLabel priority={bin.priority} />
-                {!nobody && <MoveButton id={bin.id} onClick={() => open("move", bin.id)} />}
+                <span className="number">{bin.fillPercentage}%</span> <PriorityLabel priority={bin.priority} /> <OverdueLabel bin={bin} />
+                {bin.onHold
+                  ? <button className="button small" aria-label={`${t("endHold")}: ${bin.id}`} onClick={() => run(() => api.endHold(bin.id), t("savedToast", { id: bin.id }))}>{t("endHold")}</button>
+                  : !nobody && <MoveButton id={bin.id} onClick={() => open("move", bin.id)} />}
               </li>
             ))}
           </ul>

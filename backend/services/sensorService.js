@@ -23,7 +23,7 @@ export function runSensorUpdate() {
     // Chosen before the new readings, so these are bins already seen waiting.
     const nobody = !db.prepare("SELECT 1 FROM drivers WHERE isOnline = 1").get();
     const pickups = !nobody ? [] : getAllBins({ status: "Collection Required" })
-      .filter((bin) => !ownerOf(bin.id) && !isReal(bin.id)) // a locked bin is for its driver, and a real bin is never simulated
+      .filter((bin) => !ownerOf(bin.id) && !isReal(bin.id) && !bin.onHold) // a locked bin is for its driver, and a real bin is never simulated
       .sort((a, b) => b.fillPercentage - a.fillPercentage)
       .slice(0, TRUCK_BINS_PER_UPDATE);
     simulateAll(0, SENSOR_MAX_RISE, "simulated");

@@ -11,12 +11,13 @@ import { driverOfTruck } from "../fleet/fleet.js";
 import { t, tp } from "../i18n/index.js";
 
 // One line of a list on this page: what it is about, the facts, and the buttons.
-export function ReviewItem({ title, facts, children }) {
+export function ReviewItem({ title, facts, photoId, children }) {
   return (
     <li>
       <div>
         <strong>{title}</strong>
         <span className="review-facts">{facts.filter(Boolean).map((fact) => <span key={fact}>{fact}</span>)}</span>
+        {photoId && <a href={api.photoAddress(photoId)} target="_blank" rel="noreferrer"><img className="photo" src={api.photoAddress(photoId)} alt={t("photo")} loading="lazy" /></a>}
       </div>
       <div className="button-row">{children}</div>
     </li>
@@ -69,6 +70,53 @@ function Verifications() {
         </section>
       )}
     </>
+  );
+}
+
+// What the handler can do about each kind of problem.
+const CHOICES = {
+  blocked: ["keep", "release", "hold"], damaged: ["keep", "release", "hold"],
+  truckFull: ["full", "release", "keep"], breakdown: ["releaseAll", "release", "keep"],
+};
+
+function Problems() {
+  const { reviews: { problems }, run } = useData();
+  if (problems.length === 0) return null;
+  return (
+    <section className="panel">
+      <h2>{t("cantCollect")}</h2>
+      <ul className="review-list">
+        {problems.map((problem) => (
+          <ReviewItem key={problem.number} title={binTitle(problem)} photoId={problem.photoId} facts={[t(`problem_${problem.type}`), `${problem.fillPercentage}%`, formatTime(problem.actionAt)]}>
+            {CHOICES[problem.type].map((decision, index) => (
+              <button
+                key={decision} className={index === 0 ? "button primary" : "button"} aria-label={`${t(`do_${decision}`)}: ${problem.binId}`}
+                onClick={() => run(() => api.decideProblem(problem.number, decision), `${problem.binId}: ${t(`do_${decision}`)}`)}
+              >
+                {t(`do_${decision}`)}
+              </button>
+            ))}
+          </ReviewItem>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Alerts() {
+  const { reviews: { alerts }, run } = useData();
+  if (alerts.length === 0) return null;
+  return (
+    <section className="panel">
+      <h2>{t("alerts")}</h2>
+      <ul className="review-list">
+        {alerts.map((alert) => (
+          <ReviewItem key={alert.number} title={binTitle(alert)} facts={[t(`alert_${alert.kind}`), formatTime(alert.createdAt)]}>
+            <button className="button" aria-label={`${t("seen")}: ${alert.binId ?? ""}`} onClick={() => run(() => api.markAlertSeen(alert.number), t("seen"))}><Check size={17} aria-hidden="true" /> {t("seen")}</button>
+          </ReviewItem>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -139,6 +187,8 @@ export default function ReviewsPage() {
     <>
       <header className="page-header"><h1>{t("reviews")}</h1></header>
       {nothing && <section className="panel"><Empty Icon={CircleCheck} text={t("nothingToDecide")} /></section>}
+      <Alerts />
+      <Problems />
       <Verifications />
       <Unloadings />
       <DecisionLog />

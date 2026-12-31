@@ -47,7 +47,7 @@ export default function SettingsPage() {
 
         <LimitsForm title={t("checkRules")} note={t("checkRulesNote")} names={["verifiedMax", "partlyMax", "minDrop", "gpsMetres", "verifyMinutes"]} />
 
-        <LimitsForm title={t("planRules")} note={t("planRulesNote")} names={["topUpKm", "stopMinutes"]} />
+        <LimitsForm title={t("planRules")} note={t("planRulesNote")} names={["topUpKm", "stopMinutes", "overdueMinutes", "handoverMinutes", "handoverKm"]} />
 
         <section className="panel">
           <h2>{ft("reset")}</h2>

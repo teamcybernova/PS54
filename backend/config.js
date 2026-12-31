@@ -83,6 +83,9 @@ export const SETTINGS = {
   gpsMetres: { value: 100, min: 10, max: 5000, whole: true }, // how close the driver's GPS must be
   topUpKm: { value: 0.5, min: 0, max: 5 },           // Medium bins this close to a route are taken too. 0: never
   stopMinutes: { value: 5, min: 1, max: 60 },        // time at each stop, for the shift
+  handoverMinutes: { value: 5, min: 1, max: 120, whole: true }, // off duty or silent for longer: High stops move
+  handoverKm: { value: 5, min: 0.5, max: 50 },       // to drivers this close to the dustbin
+  overdueMinutes: { value: 120, min: 5, max: 2880, whole: true }, // High for longer than this: overdue
   verifyMinutes: { value: 5, min: 1, max: 60, whole: true },  // no result after this: the handler decides
 };
 
@@ -109,6 +112,15 @@ export const DEFAULT_SHIFT_MINUTES = 480;
 export const SHIFT_BREAK_HOURS = 6; // off duty for longer than this: a new shift starts
 export const UNLOAD_MINUTES = 15; // time at the depot between two trips
 export const NOISE_POINTS = 3; // a smaller difference of the level is not waste in the truck
+
+// PHOTOS from drivers and citizens
+export const PHOTO_MAX_BYTES = 1_000_000;
+export const PHOTO_BODY_LIMIT = "1600kb"; // the same photo as text, plus the rest of the form
+export const PHOTOS_KEEP_DAYS = 90;
+
+// LATE ACTIONS: buttons that a driver pressed without a connection.
+export const ACTION_LATE_SECONDS = 30; // sent later than this: the GPS position is no longer the current one
+export const ACTION_MAX_HOURS = 24; // an older time is not believed
 
 // SIMULATED TRUCK: how many waiting bins are emptied at each sensor update,
 // while no driver is on duty.

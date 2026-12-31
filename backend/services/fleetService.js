@@ -5,6 +5,8 @@ import { distanceKm } from "../../frontend/src/services/collectionOrder.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { logDecision } from "./decisionLog.js";
 import { nearestArea } from "./dispatch.js";
+import { addAlert } from "./alertService.js";
+import { problemsOf } from "./problemService.js";
 import { getAllBins, getBin } from "./binService.js";
 import { cancelCheck, checksOf, endCheck, openCheck, startCheck } from "./verificationService.js";
 import { getSetting } from "./settingsService.js";
@@ -70,7 +72,7 @@ export function getMyRoute(driverId) {
     driver, plate: truck?.plate ?? null, stops, load, nextTrip: nextTrip.length, unloadAskedAt: truck?.unloadAskedAt ?? null,
     // Nothing more fits, or nothing is left to do before the depot.
     mustUnload: !hasWork && load.collectedL > 0 && (nextTrip.length > 0 || load.collectedL >= load.limitL * NEARLY_FULL),
-    done: completedOf(driverId), ...checksOf(driverId),
+    done: completedOf(driverId), ...checksOf(driverId), problems: problemsOf(driverId),
   };
 }
 
@@ -247,7 +249,10 @@ export function setDuty(id, isOnline, point) {
     if (isOnline && !driver.assignedTruckId) fail(409, "needsTruck", "Assign a truck first.");
     if (isOnline) needsVolume(id);
     db.prepare("UPDATE drivers SET isOnline = ? WHERE id = ?").run(isOnline ? 1 : 0, id);
-    if (isOnline && !driver.isOnline) startShift(driver);
+    if (isOnline && !driver.isOnline) {
+      db.prepare("UPDATE drivers SET heartbeatAt = ? WHERE id = ?").run(now(), id);
+      startShift(driver);
+    }
     if (!isOnline && driver.isOnline) db.prepare("UPDATE drivers SET offDutyAt = ? WHERE id = ?").run(now(), id);
     if (point) savePosition(id, point);
     if (isOnline && !driver.isOnline) forgetReleased(id);
@@ -264,14 +269,16 @@ export function savePosition(id, point) {
 
 // A driver says that one of their own stops is collected. It is then checked (verificationService.js).
 // If GPS shows them far away, they must confirm, and the handler decides.
-export function collectStop(driverId, binId, { point, confirmed }) {
+// A late action was pressed without a connection. Its position is from that moment, not from now.
+export function collectStop(driverId, binId, { point, confirmed, actionAt, isLate }) {
+  if (isLate && tellTooLate("lateCollect", driverId, binId)) return { tooLate: true };
   const { bin, undo } = inTransaction(() => {
     const old = getBin(binId);
     if (ownerOf(old.id) !== driverId) fail(403, "notYourStop", "This dustbin is not on your route.");
     if (openCheck(old.id)) fail(409, "beingChecked", "This stop is already being checked.");
     const driver = getDriver(driverId);
     // A device that sends no position now, but did a moment ago, is measured from there.
-    const here = point ?? (driver.gpsLive ? { latitude: driver.lat, longitude: driver.lng } : null);
+    const here = point ?? (driver.gpsLive && !isLate ? { latitude: driver.lat, longitude: driver.lng } : null);
     const distanceM = here && Math.round(distanceKm(here, old) * 1000);
     const isFar = distanceM > getSetting("gpsMetres");
     if (isFar && confirmed !== true) {
@@ -280,8 +287,11 @@ export function collectStop(driverId, binId, { point, confirmed }) {
       throw error;
     }
 
-    const number = startCheck(old, driverId, { distanceM, problem: here === null ? "noGps" : isFar ? "farAway" : null });
-    if (point) {
+    const number = startCheck(old, driverId, { distanceM, problem: here === null ? "noGps" : isFar ? "farAway" : null, actionAt });
+    db.prepare("UPDATE problems SET decision = 'collected', decidedAt = ? WHERE binId = ? AND driverId = ? AND decision IS NULL").run(now(), old.id, driverId);
+    if (isLate) {
+      // nothing is known about where the driver is now
+    } else if (point) {
       savePosition(driverId, point);
     } else if (!driver.gpsLive) {
       // Without GPS, the last collected dustbin is the best guess of where the driver is.
@@ -292,6 +302,14 @@ export function collectStop(driverId, binId, { point, confirmed }) {
   });
   undos.set(bin.id, { ...undo, until: Date.now() + (UNDO_SECONDS + UNDO_EXTRA_SECONDS) * 1000 });
   return { ...bin, undoSeconds: UNDO_SECONDS };
+}
+
+// Somebody else got the stop, or it was already decided, before this action arrived.
+export function tellTooLate(kind, driverId, binId) {
+  const bin = getBin(binId);
+  if (ownerOf(bin.id) === driverId && !openCheck(bin.id)) return false;
+  if (!openCheck(bin.id)) addAlert(kind, { binId: bin.id, driverId });
+  return true;
 }
 
 // What is needed to undo the latest "Mark as collected" of each dustbin. It is only kept in memory:
