@@ -41,7 +41,7 @@ export const collect = (req, res) =>
 
 export const reportProblem = (req, res) => {
   const { driverId } = req.user;
-  if (req.isLate && fleet.tellTooLate("lateProblem", driverId, req.params.binId)) return res.json({ tooLate: true });
+  if (req.isLate && fleet.tellTooLate("lateProblem", driverId, req.params.binId, req.actionAt)) return res.json({ tooLate: true });
   const { type, photo } = req.body ?? {};
   res.status(201).json(problems.reportProblem(driverId, req.params.binId, { type, photo, actionAt: req.actionAt }));
 };

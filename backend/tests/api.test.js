@@ -38,7 +38,7 @@ test("sample data: 15 bins with every field", async () => {
   assert.equal(code, 200);
   assert.equal(data.length, 15);
   assert.deepEqual(Object.keys(data[0]), [
-    "id", "location", "latitude", "longitude", "fillPercentage", "priority", "status", "lastUpdated", "sizeL", "onHold", "highSince", "isOverdue", "sensor", "fullAt", "fillPerHour",
+    "id", "location", "latitude", "longitude", "fillPercentage", "priority", "status", "lastUpdated", "sizeL", "onHold", "highSince", "wanted", "isOverdue", "sensor", "fullAt", "fillPerHour",
   ]);
 });
 

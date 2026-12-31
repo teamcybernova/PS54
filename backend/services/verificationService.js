@@ -26,7 +26,7 @@ const newLevels = ({ binId, afterReading }) =>
     .all(binId, afterReading).map((row) => row.level);
 
 // The fullest level since the driver got this stop, so emptying it before pressing the button counts.
-function baselineOf(bin) {
+export function baselineOf(bin) {
   const { assignedAt, levelAtStart } = db.prepare("SELECT assignedAt, levelAtStart FROM assignments WHERE binId = ?").get(bin.id);
   const { top } = db.prepare("SELECT MAX(level) AS top FROM readings WHERE binId = ? AND accepted = 1 AND at >= ?").get(bin.id, assignedAt);
   return Math.max(bin.fillPercentage, levelAtStart ?? 0, top ?? 0);
@@ -71,7 +71,7 @@ function finish(check, { state, reason = null, level = check.level }, actor, { k
 
   const changes = { status: STATUS_AFTER[state] };
   // The handler says it is empty. A simulated sensor believes that; a real one keeps measuring.
-  if (state === "approved" && !isReal(check.binId) && getBin(check.binId).fillPercentage > getSetting("partlyMax")) changes.fillPercentage = 0;
+  if (state === "approved" && check.state !== "partly" && !isReal(check.binId) && getBin(check.binId).fillPercentage > getSetting("partlyMax")) changes.fillPercentage = 0;
   updateBin(check.binId, changes, { verdict: true, collectedFrom: check.baseline, distanceM: check.distanceM });
 }
 

@@ -19,31 +19,44 @@ export function checkedLoad(driverId) {
   return { count: rows.length, litres: litres / (truckOf(driverId)?.compaction ?? 1) };
 }
 
-export function addToTruck(truckId, litres) {
-  if (truckId && litres > 0) db.prepare("UPDATE trucks SET collectedL = ROUND(collectedL + ?, 1) WHERE id = ?").run(litres, truckId);
+// The level from which this try removed waste. After a rejected try only what was left then, and what
+// was thrown in since, can still be removed.
+function levelBefore({ binId, driverId, baseline, startedAt }) {
+  const last = db.prepare(
+    `SELECT v.level, v.endedAt FROM verifications v JOIN assignments a ON a.binId = v.binId AND a.driverId = v.driverId
+     WHERE v.binId = ? AND v.driverId = ? AND v.startedAt >= a.assignedAt AND v.state = 'rejected' ORDER BY v.number DESC LIMIT 1`
+  ).get(binId, driverId);
+  if (!last) return baseline;
+  const { top } = db.prepare("SELECT MAX(level) AS top FROM readings WHERE binId = ? AND accepted = 1 AND at > ? AND at <= ?").get(binId, last.endedAt, startedAt);
+  return Math.max(last.level, top ?? 0);
 }
 
-// Adds what a checked stop put into the truck: only the difference between before and after.
+// Adds what a collected stop put into the truck: only the difference between before and after.
 // level: after the pickup, or null if nobody knows; then the dustbin counts as emptied completely.
+// check: a saved check, or the same fields when the handler marked the stop without one.
 export function addRemoved(check, level) {
-  const points = Math.max(0, check.baseline - (level ?? 0));
+  const points = Math.max(0, levelBefore(check) - (level ?? 0));
   const truck = check.truckId && db.prepare("SELECT * FROM trucks WHERE id = ?").get(check.truckId);
   if (!truck || points < NOISE_POINTS) return;
   const { sizeL } = db.prepare("SELECT sizeL FROM bins WHERE id = ?").get(check.binId);
-  const removed = (sizeL * points) / 100 / truck.compaction;
-  // The same stop may be tried twice, and both times count from the same level.
-  const { counted } = db.prepare(
-    `SELECT TOTAL(v.removedL) AS counted FROM verifications v JOIN assignments a ON a.binId = v.binId AND a.driverId = v.driverId
-     WHERE v.binId = ? AND v.driverId = ? AND v.startedAt >= a.assignedAt`
-  ).get(check.binId, check.driverId);
-  const added = removed - counted;
+  // A partly collected stop was already counted before the handler decided.
+  const added = (sizeL * points) / 100 / truck.compaction - (check.removedL ?? 0);
   if (added <= 0) return;
-  db.prepare("UPDATE verifications SET removedL = removedL + ? WHERE number = ?").run(added, check.number);
+  if (check.number) db.prepare("UPDATE verifications SET removedL = removedL + ? WHERE number = ?").run(added, check.number);
   // Collected before the truck was emptied: that waste is already at the depot.
-  if (!truck.unloadedAt || check.startedAt > truck.unloadedAt) addToTruck(truck.id, added);
+  if (truck.unloadedAt && check.startedAt <= truck.unloadedAt) return;
+  const isBeforeAsked = truck.unloadAskedAt && check.startedAt <= truck.unloadAskedAt;
+  db.prepare("UPDATE trucks SET collectedL = ROUND(collectedL + ?, 1), unloadAskedL = unloadAskedL + ? WHERE id = ?").run(added, isBeforeAsked ? added : 0, truck.id);
 }
 
-export const emptyTruck = (truckId) =>
-  db.prepare("UPDATE trucks SET collectedL = 0, unloadedAt = ?, unloadAskedAt = NULL WHERE id = ?").run(now(), truckId);
+// The driver says that it is empty. What is collected until the handler confirms stays in the truck.
+export const askUnload = (truckId) =>
+  db.prepare("UPDATE trucks SET unloadAskedL = collectedL, unloadAskedAt = ? WHERE id = ? AND unloadAskedAt IS NULL").run(now(), truckId);
 
-export const askUnload = (truckId) => db.prepare("UPDATE trucks SET unloadAskedAt = COALESCE(unloadAskedAt, ?) WHERE id = ?").run(now(), truckId);
+// isAsked: empty since the driver said so, and not only since now. Returns the litres that were unloaded.
+export function emptyTruck({ id, collectedL, unloadAskedAt, unloadAskedL }, isAsked) {
+  const unloaded = isAsked && unloadAskedAt ? Math.min(collectedL, unloadAskedL) : collectedL;
+  db.prepare("UPDATE trucks SET collectedL = ROUND(collectedL - ?, 1), unloadedAt = ?, unloadAskedAt = NULL, unloadAskedL = NULL WHERE id = ?")
+    .run(unloaded, isAsked && unloadAskedAt ? unloadAskedAt : now(), id);
+  return round(unloaded);
+}

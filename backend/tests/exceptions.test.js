@@ -23,6 +23,9 @@ const FULL = ["B003", "B004", "B005", "B011", "B014"];
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(500, 7)]);
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
 
+// The driver has had these stops for an hour, so an action from some minutes ago can be true.
+const sinceAnHour = () => db.prepare("UPDATE assignments SET assignedAt = ?").run(ago(60));
+
 beforeEach(async () => {
   await boss("POST", "/reset");
   await boss("POST", "/fleet/reset");
@@ -205,6 +208,7 @@ test("a driver too far away, off duty or silent gets nothing", async () => {
 
 test("the same action sent twice counts once", async () => {
   await duty(D1, true);
+  sinceAnHour();
   const body = { actionId: randomUUID(), at: ago(10), confirmed: true };
   const [first, second] = [await D1("POST", "/my/stops/B005/collect", body), await D1("POST", "/my/stops/B005/collect", body)];
   assert.deepEqual([first.code, second.code, second.data], [200, 200, first.data]);
@@ -217,6 +221,7 @@ test("the same action sent twice counts once", async () => {
 
 test("a late collection keeps its time, but is checked with readings from after it arrived", async () => {
   await duty(D1, true);
+  sinceAnHour();
   const { latitude, longitude } = (await boss("GET", "/bins/B005")).data;
   await boss("POST", "/bins/B005/simulate-empty", { level: 5 });
   for (let i = 0; i < 3; i++) db.prepare("INSERT INTO readings (binId, level, source, at) VALUES ('B005', 5, 'simulated', ?)").run(ago(3 - i));
@@ -256,6 +261,51 @@ test("a late collection of a stop that was given away: the handler is told", asy
   assert.deepEqual([answer.code, answer.data.tooLate], [200, true]);
   assert.deepEqual(await stopsOf("D2"), ["B005"]);
   assert.deepEqual((await reviews()).alerts.map(({ kind, binId, driverName }) => [kind, binId, driverName]), [["lateCollect", "B005", "Asha Patil"]]);
+});
+
+test("a late collection from before the driver got this stop again does not count for it", async () => {
+  await duty(D1, true);
+  await boss("PATCH", "/bins/B005/status", { status: "Collected", emptyBin: true });
+  await boss("PATCH", "/bins/B005/fill", { fillPercentage: 92 }); // full again, and D1 gets it again
+  assert.ok((await stopsOf("D1")).includes("B005"));
+  const answer = await D1("POST", "/my/stops/B005/collect", { actionId: randomUUID(), at: ago(10), confirmed: true });
+  assert.equal(answer.data.tooLate, true);
+  assert.equal((await boss("GET", "/bins/B005")).data.status, "Collection Required");
+  assert.equal((await reviews()).alerts.length, 1);
+});
+
+test("a late collection while the next driver's stop is being checked: the handler is told", async () => {
+  await duty(D1, true);
+  await duty(D2, true);
+  await boss("PUT", "/fleet/stops/B005", { driverId: "D2" });
+  await D2("POST", "/my/stops/B005/collect", {});
+  await D1("POST", "/my/stops/B005/collect", { actionId: randomUUID(), at: ago(10), confirmed: true });
+  assert.deepEqual((await reviews()).alerts.map(({ kind, binId, driverName }) => [kind, binId, driverName]), [["lateCollect", "B005", "Asha Patil"]]);
+});
+
+// ---- What the handler decided stays, also below 76% ----
+
+test("a dustbin that the handler wants collected still waits after the next sensor update", async () => {
+  await boss("PATCH", "/bins/B001/status", { status: "Collection Required" }); // 25% full
+  await boss("POST", "/simulate");
+  assert.equal((await boss("GET", "/bins/B001")).data.status, "Collection Required");
+  await duty(D1, true);
+  assert.ok((await stopsOf("D1")).includes("B001"));
+});
+
+test("a hold stays after the next sensor update", async () => {
+  await boss("PATCH", "/bins/B001/status", { status: "Collection Required" });
+  await duty(D1, true);
+  await settle((await report(D1, "B001", { type: "damaged" })).data.number, "hold");
+  await boss("POST", "/simulate");
+  await boss("PATCH", "/bins/B001/fill", { fillPercentage: 90 });
+  assert.equal(await reason("B001"), "onHold");
+  assert.ok(!(await stopsOf("D1")).includes("B001"));
+});
+
+test("a dustbin that nobody asked for goes back to Pending below 76%", async () => {
+  await boss("PATCH", "/bins/B004/fill", { fillPercentage: 60 });
+  assert.equal((await boss("GET", "/bins/B004")).data.status, "Pending");
 });
 
 // ---- Overdue ----

@@ -279,6 +279,8 @@ addColumn("trucks", "capacityL", "REAL"); // NULL: the handler has not entered i
 addColumn("trucks", "compaction", "REAL NOT NULL DEFAULT 1");
 addColumn("trucks", "collectedL", "REAL NOT NULL DEFAULT 0"); // what is in the truck now
 addColumn("trucks", "unloadedAt", "TEXT");
+addColumn("bins", "wanted", "INTEGER NOT NULL DEFAULT 0"); // 1: the handler chose "Collection Required", so it stays also below 76%
+addColumn("trucks", "unloadAskedL", "REAL"); // what was in it then
 addColumn("trucks", "unloadAskedAt", "TEXT"); // the driver says it is empty, and the handler must confirm
 addColumn("drivers", "maxStops", `INTEGER NOT NULL DEFAULT ${DEFAULT_MAX_STOPS}`);
 addColumn("drivers", "shiftMinutes", `INTEGER NOT NULL DEFAULT ${DEFAULT_SHIFT_MINUTES}`);
@@ -328,7 +330,7 @@ export function loadSampleData() {
       const { changes } = insert.run(id, location, latitude, longitude, fill, calculatePriority(fill), status, now);
       if (changes) firstReading.run(id, fill, now);
     }
-    db.exec("UPDATE bins SET onHold = 0, highSince = NULL");
+    db.exec("UPDATE bins SET onHold = 0, wanted = 0, highSince = NULL");
     startHighTimes();
   });
 }
@@ -339,7 +341,7 @@ export function loadSampleFleet() {
   inTransaction(() => {
     const marks = (list) => list.map(() => "?").join(", ");
     const ids = (list) => list.map(([id]) => id);
-    db.exec("UPDATE bins SET status = 'Collection Required' WHERE status IN ('Verifying', 'Partly collected'); DELETE FROM verifications; DELETE FROM problems; DELETE FROM alerts; UPDATE bins SET onHold = 0;");
+    db.exec("UPDATE bins SET status = 'Collection Required' WHERE status IN ('Verifying', 'Partly collected'); DELETE FROM verifications; DELETE FROM problems; DELETE FROM alerts; UPDATE bins SET onHold = 0, wanted = 0;");
     db.exec("DELETE FROM assignments; DELETE FROM releasedStops; DELETE FROM completedStops; UPDATE drivers SET assignedTruckId = NULL;");
     db.prepare(`DELETE FROM drivers WHERE id NOT IN (${marks(sampleDrivers)})`).run(...ids(sampleDrivers));
     db.exec("DELETE FROM trucks");

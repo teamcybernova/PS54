@@ -121,14 +121,16 @@ test("the size of a dustbin and the compaction change its load", async () => {
   assert.equal((await stopsOf("D1")).length, 5);
 });
 
+// The driver presses the button, empties the dustbin to this level, and the sensor reports it 3 times.
+async function collect(id, level) {
+  await D1("POST", `/my/stops/${id}/collect`, await at(id));
+  await boss("POST", `/bins/${id}/simulate-empty`, { level });
+  for (let i = 0; i < 3; i++) db.prepare("INSERT INTO readings (binId, level, source, at) VALUES (?, ?, 'simulated', ?)").run(id, level, new Date().toISOString());
+  tick();
+}
+
 test("only the amount that was really removed is added", async () => {
   await duty(D1, true);
-  const collect = async (id, level) => {
-    await D1("POST", `/my/stops/${id}/collect`, await at(id));
-    await boss("POST", `/bins/${id}/simulate-empty`, { level });
-    for (let i = 0; i < 3; i++) db.prepare("INSERT INTO readings (binId, level, source, at) VALUES (?, ?, 'simulated', ?)").run(id, level, new Date().toISOString());
-    tick();
-  };
   await collect("B005", 10); // 95 -> 10 of 240 litres
   assert.equal((await loadOf("D1")).collectedL, 204);
   await collect("B003", 25); // partly: 90 -> 25
@@ -280,4 +282,59 @@ test("Medium bins close to a route are collected on the way", async () => {
   assert.deepEqual(await stopsOf("D1"), ["B003", "B004", "B005", "B011", "B014", "B015"]); // B015 is beside B003
   const statuses = db.prepare("SELECT DISTINCT status FROM bins JOIN assignments ON binId = id").all();
   assert.deepEqual(statuses.map((row) => row.status), ["Collection Required"]);
+});
+
+test("a late confirmation keeps what was collected after the unloading", async () => {
+  await volume(500);
+  await duty(D1, true);
+  await collect("B005", 0); // 228 litres
+  await D1("POST", "/my/unload", {});
+  await collect("B003", 0); // 216 litres, after the unloading
+  assert.equal((await loadOf("D1")).collectedL, 444);
+  await boss("POST", "/fleet/trucks/T1/unloaded");
+  const load = await loadOf("D1");
+  assert.equal(load.collectedL, 216);
+  assert.ok(load.collectedL + load.assignedL <= 450);
+});
+
+test("a stop pressed before the unloading and decided before the confirmation is not kept", async () => {
+  await duty(D1, true);
+  await D1("POST", "/my/stops/B005/collect", {});
+  await D1("POST", "/my/unload", {});
+  await decide(boss, "B005");
+  await boss("POST", "/fleet/trucks/T1/unloaded");
+  assert.equal((await loadOf("D1")).collectedL, 0);
+});
+
+test("the handler marks a stop that the driver already emptied: the full amount counts", async () => {
+  await duty(D1, true);
+  await boss("POST", "/bins/B005/simulate-empty", { level: 5 });
+  await boss("PATCH", "/bins/B005/status", { status: "Collected", emptyBin: true });
+  assert.equal((await loadOf("D1")).collectedL, 228); // 95% of 240
+  assert.equal((await boss("GET", "/collections")).data.recent[0].fillPercentage, 95);
+});
+
+test("the handler marks a stop as collected after a rejected try: nothing counts twice", async () => {
+  await duty(D1, true);
+  await collect("B005", 45); // 120 litres
+  await boss("PATCH", "/bins/B005/status", { status: "Collected", emptyBin: true });
+  assert.equal((await loadOf("D1")).collectedL, 228);
+});
+
+test("waste that arrives between two tries counts too", async () => {
+  await duty(D1, true);
+  await collect("B005", 45); // 95 -> 45: 120 litres
+  await boss("PATCH", "/bins/B005/fill", { fillPercentage: 90 });
+  await collect("B005", 0); // 90 -> 0: 216 litres
+  assert.equal((await loadOf("D1")).collectedL, 336);
+});
+
+test("a truck above its limit can still get another plate or more volume, but not less", async () => {
+  await volume(500);
+  await duty(D1, true);
+  for (const id of ["B003", "B005"]) await boss("PATCH", `/bins/${id}/fill`, { fillPercentage: 100 });
+  assert.equal((await loadOf("D1")).assignedL, 480); // the limit is 450
+  assert.equal((await boss("PUT", "/fleet/trucks/T1", { plate: "NEW 9" })).code, 200);
+  assert.equal((await volume(520)).code, 200);
+  assert.equal((await volume(510)).code, 409);
 });

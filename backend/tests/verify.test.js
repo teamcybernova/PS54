@@ -130,6 +130,16 @@ test("Partly collected: locked until the handler approves or rejects", async () 
   assert.deepEqual(log().map((row) => row.result), ["partly", "rejected", "partly", "approved"]);
 });
 
+test("approving a partly collected stop keeps what is left, also when it has risen since", async () => {
+  await collect("B005");
+  await empty("B005", 25);
+  seconds(45);
+  await boss("PATCH", "/bins/B005/fill", { fillPercentage: 34 });
+  await decide("B005", true);
+  const { status: now, fillPercentage } = (await boss("GET", "/bins/B005")).data;
+  assert.deepEqual([now, fillPercentage], ["Collected", 34]);
+});
+
 test("the drop is measured from the fullest level since the driver got the stop", async () => {
   await boss("PUT", "/bins/B001", { fillPercentage: 40, status: "Collection Required" });
   await empty("B001", 28); // only 12 points, and not above 30%

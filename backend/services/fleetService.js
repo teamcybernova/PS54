@@ -107,21 +107,22 @@ export function addTruck({ plate, compaction = 1, ...rest }) {
   return getTruck(id);
 }
 
-// Send only what should change. What is already in the truck, or planned for it, must still fit.
+// Send only what should change. If the truck gets less space, everything planned for it must still fit.
 export function editTruck(id, changes) {
   return inTransaction(() => {
-    const truck = { ...getTruck(id), ...changes };
+    const old = getTruck(id);
+    const truck = { ...old, ...changes };
     db.prepare("UPDATE trucks SET plate = ?, type = ?, capacityL = ?, compaction = ? WHERE id = ?").run(checkPlate(truck.plate, id), ...checkVolume(truck), id);
     const holder = db.prepare("SELECT id FROM drivers WHERE assignedTruckId = ?").get(id);
-    if (holder) mustStillFit(holder.id);
+    if (holder && (truck.capacityL < old.capacityL || truck.compaction < old.compaction)) mustStillFit(holder.id);
     assignWaitingBins(); // there may be more space now
     return getTruck(id);
   });
 }
 
 function logUnloaded(truck, driverId, actor) {
-  emptyTruck(truck.id);
-  logDecision({ driverId, result: "unloaded", actor, details: { plate: truck.plate, litres: truck.collectedL } });
+  const litres = emptyTruck(truck, actor !== "gps");
+  logDecision({ driverId, result: "unloaded", actor, details: { plate: truck.plate, litres } });
   assignWaitingBins(); // the next trip
 }
 
@@ -280,7 +281,7 @@ export function savePosition(id, point) {
 // If GPS shows them far away, they must confirm, and the handler decides.
 // A late action was pressed without a connection. Its position is from that moment, not from now.
 export function collectStop(driverId, binId, { point, confirmed, actionAt, isLate }) {
-  if (isLate && tellTooLate("lateCollect", driverId, binId)) return { tooLate: true };
+  if (isLate && tellTooLate("lateCollect", driverId, binId, actionAt)) return { tooLate: true };
   const { bin, undo } = inTransaction(() => {
     const old = getBin(binId);
     if (ownerOf(old.id) !== driverId) fail(403, "notYourStop", "This dustbin is not on your route.");
@@ -314,10 +315,13 @@ export function collectStop(driverId, binId, { point, confirmed, actionAt, isLat
 }
 
 // Somebody else got the stop, or it was already decided, before this action arrived.
-export function tellTooLate(kind, driverId, binId) {
+// Also when the driver has the same dustbin again since then: that is another pickup.
+export function tellTooLate(kind, driverId, binId, actionAt) {
   const bin = getBin(binId);
-  if (ownerOf(bin.id) === driverId && !openCheck(bin.id)) return false;
-  if (!openCheck(bin.id)) addAlert(kind, { binId: bin.id, driverId });
+  const check = openCheck(bin.id);
+  const stop = db.prepare("SELECT assignedAt FROM assignments WHERE binId = ? AND driverId = ?").get(bin.id, driverId);
+  if (stop && !check && actionAt >= stop.assignedAt) return false;
+  if (check?.driverId !== driverId) addAlert(kind, { binId: bin.id, driverId }); // otherwise it was simply pressed twice
   return true;
 }
 
