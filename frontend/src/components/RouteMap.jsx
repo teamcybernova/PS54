@@ -1,8 +1,7 @@
 // Member 3: map and route. The route logic is in ../services/planRoute.js
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
-import "leaflet/dist/leaflet.css";
-import "./RouteMap.css";
+import { createMap, pin, popup } from "../services/mapTools.js";
 import { planRoute, routeLength } from "../services/planRoute.js";
 import { ft } from "../fleet/text.js";
 import { distanceKm } from "../services/collectionOrder.js";
@@ -33,17 +32,6 @@ const TEXT = {
 
 const NEARBY_KM = 30; // a user further away than this does not change the first view
 
-// kind is "depot", "me", "driver" or a priority in small letters. RouteMap.css has the colours.
-const pin = (label, kind, size) =>
-  L.divIcon({
-    className: "",
-    html: `<span class="route-pin ${kind}" style="width:${size}px;height:${size}px">${label}</span>`,
-    iconSize: [size, size],
-  });
-
-// Built as a text node, so a location name can never run as HTML.
-const popup = (text) => Object.assign(document.createElement("span"), { textContent: text });
-
 // driver: { id, name, latitude, longitude, stops } shows that driver's route instead of the suggested one.
 export default function RouteMap({ bins, depot, me, driver, onRouteReady }) {
   const [includeMedium, setIncludeMedium] = useState(false);
@@ -62,11 +50,7 @@ export default function RouteMap({ bins, depot, me, driver, onRouteReady }) {
 
   // Create the map once.
   useEffect(() => {
-    map.current = L.map(box.current).setView([depot.latitude, depot.longitude], 13);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    }).addTo(map.current);
+    map.current = createMap(box.current, depot);
     layer.current = L.layerGroup().addTo(map.current);
     return () => {
       map.current.remove();

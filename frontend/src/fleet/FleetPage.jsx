@@ -10,10 +10,11 @@ import { Empty } from "../components/States.jsx";
 import { useData } from "../services/DataContext.jsx";
 import * as api from "../services/api.js";
 import { formatTime } from "../services/format.js";
-import { waitingText } from "../services/reasons.js";
+import { whyWaiting } from "../services/reasons.js";
 import { t, tp } from "../i18n/index.js";
 import { useFleet } from "./FleetContext.jsx";
 import FleetForms, { EditDriver, EditTruck, MoveStop } from "./FleetForms.jsx";
+import CallDriver from "./CallDriver.jsx";
 import { driverOfTruck, routeOf } from "./fleet.js";
 import HandoverDialog, { HandoverCountdown } from "./HandoverDialog.jsx";
 import { ft } from "./text.js";
@@ -138,6 +139,7 @@ function DriverRow({ driver, onDialog }) {
             </button>
           )}
           <HandoverCountdown driver={driver} />
+          <CallDriver driver={driver} />
           <Menu
             label={t("manage")} name={driver.name}
             items={[
@@ -164,11 +166,6 @@ export default function FleetPage() {
   const close = () => setDialog(null);
   const nobody = !fleet.drivers.some((driver) => driver.isOnline);
   const onlineFirst = [...fleet.drivers].sort((a, b) => b.isOnline - a.isOnline);
-
-  const whyWaiting = (id) => {
-    const why = fleet.waiting.find((item) => item.binId === id) ?? { reason: "noDriver" };
-    return waitingText(why, fleet.drivers.find((driver) => driver.id === why.driverId)?.name);
-  };
 
   // The dustbins that lose their driver, for the questions before releasing and deleting.
   // Releasing leaves out the ones that are being checked.
@@ -230,7 +227,7 @@ export default function FleetPage() {
               <li key={bin.id}>
                 <span>
                   <strong>{bin.id}</strong> {tp(bin.location)}
-                  <small className="cell-note">{whyWaiting(bin.id)}</small>
+                  <small className="cell-note">{whyWaiting(fleet, bin.id)}</small>
                 </span>
                 <span className="number">{bin.fillPercentage}%</span> <PriorityLabel priority={bin.priority} /> <OverdueLabel bin={bin} />
                 {bin.onHold

@@ -14,6 +14,7 @@ router.get("/route", fleet.myRoute);
 router.put("/duty", readPoint, fleet.setMyDuty);
 router.put("/position", validateLocation, fleet.saveMyPosition);
 router.post("/messages/:number/seen", fleet.closeMyMessage);
+router.post("/cant-continue", readPoint, readAction, fleet.stopWork);
 router.post("/unload", readPoint, readAction, fleet.unload);
 router.post("/stops/:binId/problem", readAction, fleet.reportProblem);
 router.post("/stops/:binId/collect", readPoint, readAction, fleet.collect);

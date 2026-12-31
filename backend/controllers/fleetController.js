@@ -1,5 +1,6 @@
 import * as fleet from "../services/fleetService.js";
 import * as handover from "../services/handoverService.js";
+import { cantContinue } from "../services/helpService.js";
 import { closeMessage } from "../services/messageService.js";
 import * as problems from "../services/problemService.js";
 import { loadSampleFleet } from "../database/db.js";
@@ -50,6 +51,8 @@ export const reportProblem = (req, res) => {
   res.status(201).json(problems.reportProblem(driverId, req.params.binId, { type, photo, actionAt: req.actionAt }));
 };
 export const unload = (req, res) => res.json(fleet.unload(req.user.driverId, req.isLate ? undefined : req.point));
+export const stopWork = (req, res) =>
+  res.status(201).json(cantContinue(req.user.driverId, { type: req.body?.type, point: req.point, actionAt: req.actionAt, isLate: req.isLate }, req.user.username));
 export const closeMyMessage = (req, res) => {
   closeMessage(req.user.driverId, req.params.number);
   res.json({ message: "The message was closed." });

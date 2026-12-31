@@ -7,6 +7,7 @@ import * as api from "../services/api.js";
 import { useData } from "../services/DataContext.jsx";
 import { waitingText } from "../services/reasons.js";
 import { t, tp } from "../i18n/index.js";
+import CallDriver from "./CallDriver.jsx";
 import { useFleet } from "./FleetContext.jsx";
 import { routeOf } from "./fleet.js";
 
@@ -126,6 +127,7 @@ export default function HandoverDialog({ driverId, startReason = "", onClose }) 
         {driver.isOnline && !cannotMove && <p className="muted">{t("offDutyAfter", { name: driver.name })}</p>}
         {error && <p className="field-error" role="alert">{error}</p>}
         <div className="dialog-buttons">
+          <CallDriver driver={driver} />
           <button type="button" className="button" onClick={onClose}>{t("keepWaiting")}</button>
           <button className="button primary" disabled={busy || plan === null || cannotMove || reason.trim().length < MIN_REASON}>{t("assignNow")}</button>
         </div>

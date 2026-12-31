@@ -5,7 +5,7 @@ import { db, inTransaction } from "../database/db.js";
 import { HEARTBEAT_LATE_SECONDS } from "../config.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { distanceKm } from "../../frontend/src/services/collectionOrder.js";
-import { addAlert } from "./alertService.js";
+import { addAlert, closeAlerts } from "./alertService.js";
 import { handTo, isSilent, planHandTo, stopsOf } from "./assignmentService.js";
 import { checkReason, logDecision } from "./decisionLog.js";
 import { getDriver, setDuty } from "./fleetService.js";
@@ -123,6 +123,7 @@ export function handOverNow(driverId, { reason, ...options }, actor) {
     if (found.moves.length === 0) throw new AppError(409, "No driver can take these stops now.", undefined, "nobodyCanTake");
     handTo(found);
     record(driver, found.takers, { reason: "byHandler", actor, note });
+    closeAlerts("cantContinue", driver.id);
     addMessage(driver.id, "handoverOut", { n: found.moves.length });
     if (!driver.isOnline) return;
     setDuty(driver.id, false); // no new stops until they go on duty again

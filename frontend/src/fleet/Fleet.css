@@ -75,6 +75,27 @@
 .driver-message { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 12px 16px; border: 3px solid var(--marigold); border-radius: 12px; background: var(--white); font-weight: 600; }
 .driver-message p { flex: 1 1 200px; }
 
+.cant-continue { color: var(--coral); }
+.help-banners { display: grid; gap: 10px; }
+.help-banners:empty { display: none; }
+.banner p { display: flex; flex: 1 1 280px; gap: 8px; align-items: center; min-width: 0; overflow-wrap: anywhere; }
+.banner p svg { flex: none; }
+
+/* The live map. */
+.map-header .button[aria-pressed="true"] { border-color: var(--teal); background: var(--teal); color: var(--white); }
+.map-header { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; }
+.route-pin.driver.away { border-style: dashed; background: var(--line); }
+.route-pin.waits { outline: 3px dashed var(--high); outline-offset: 2px; }
+.live-list { max-height: 78vh; overflow-y: auto; }
+.live-list > ul > li { display: grid; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); }
+.live-list h2:not(:first-child) { margin-top: 18px; }
+.live-list .route-pin { flex: none; min-width: 30px; height: 30px; padding: 0 4px; font-size: 13px; }
+.live-name, .live-stops li { display: flex; gap: 8px; align-items: center; min-width: 0; overflow-wrap: anywhere; }
+.live-stops { display: grid; gap: 4px; }
+.live-list .number { margin-inline-start: auto; font-weight: 600; }
+.live-waiting li p:first-child { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 1100px) { .live-list { max-height: none; } }
+
 /* The route in Google Maps. */
 .maps-route ol { margin: 0 0 12px; padding-inline-start: 24px; list-style: decimal; }
 .maps-route > .button { width: 100%; min-height: 52px; white-space: normal; }

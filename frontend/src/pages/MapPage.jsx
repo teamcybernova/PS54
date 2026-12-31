@@ -1,14 +1,33 @@
-// Page layout around the map. The map itself is components/RouteMap.jsx.
+// Two maps: where everybody is now (fleet/LiveMap.jsx), and one route (components/RouteMap.jsx).
 import { useMemo, useState } from "react";
 import RouteMap from "../components/RouteMap.jsx";
 import { useData } from "../services/DataContext.jsx";
 import { useLocationSharing } from "../services/LocationContext.jsx";
 import DriverPicker from "../fleet/DriverPicker.jsx";
+import LiveMap from "../fleet/LiveMap.jsx";
 import { useFleet } from "../fleet/FleetContext.jsx";
 import { pointOf, routeOf } from "../fleet/fleet.js";
 import { t, tp } from "../i18n/index.js";
 
 export default function MapPage() {
+  const { settings: { depot } } = useData();
+  const { selected } = useFleet();
+  const [isLive, setLive] = useState(!selected); // somebody who chose a driver wants to see the route
+  return (
+    <>
+      <header className="page-header map-header">
+        <h1>{t(isLive ? "liveMap" : "routeMap")}</h1>
+        <div className="button-row">
+          <button className="button" aria-pressed={isLive} onClick={() => setLive(true)}>{t("liveMap")}</button>
+          <button className="button" aria-pressed={!isLive} onClick={() => setLive(false)}>{t("routeMap")}</button>
+        </div>
+      </header>
+      {isLive ? <LiveMap depot={depot} /> : <RouteView />}
+    </>
+  );
+}
+
+function RouteView() {
   const { bins, settings } = useData();
   const { position } = useLocationSharing();
   const [route, setRoute] = useState(null); // filled in by RouteMap
@@ -26,7 +45,6 @@ export default function MapPage() {
 
   return (
     <>
-      <header className="page-header"><h1>{t("routeMap")}</h1></header>
       <DriverPicker />
       <div className="map-layout">
         <RouteMap bins={bins} depot={depot} me={position} driver={driver} onRouteReady={setRoute} />

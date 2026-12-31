@@ -108,7 +108,8 @@ function Problems() {
 }
 
 function Alerts() {
-  const { reviews: { alerts }, run } = useData();
+  const { reviews, run } = useData();
+  const alerts = reviews.alerts.filter((alert) => alert.kind !== "cantContinue"); // HelpBanner.jsx shows those
   if (alerts.length === 0) return null;
   return (
     <section className="panel">

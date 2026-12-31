@@ -5,7 +5,7 @@ import { distanceKm } from "../../frontend/src/services/collectionOrder.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { logDecision } from "./decisionLog.js";
 import { nearestArea } from "./dispatch.js";
-import { addAlert } from "./alertService.js";
+import { addAlert, closeAlerts } from "./alertService.js";
 import { msToHandover } from "./handoverService.js";
 import { forgetLostStops, messagesOf } from "./messageService.js";
 import { problemsOf } from "./problemService.js";
@@ -277,6 +277,7 @@ export function setDuty(id, isOnline, point) {
     if (isOnline && !driver.isOnline) {
       forgetReleased(id);
       forgetLostStops(id);
+      closeAlerts("cantContinue", id);
     }
     assignWaitingBins();
     return { ...getDriver(id), stops: stopsOf(id).length };

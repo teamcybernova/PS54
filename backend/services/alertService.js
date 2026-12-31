@@ -22,6 +22,13 @@ export const getAlerts = () =>
      ORDER BY number DESC LIMIT 100`
   ).all().map((alert) => ({ ...alert, details: JSON.parse(alert.details) }));
 
+export const closeAlerts = (kind, driverId) =>
+  db.prepare("UPDATE alerts SET seenAt = ? WHERE kind = ? AND driverId = ? AND seenAt IS NULL").run(new Date().toISOString(), kind, driverId);
+
+// The newest message that cannot wait, or 0. The website asks for it every few seconds.
+export const urgentAlert = () =>
+  db.prepare("SELECT COALESCE(MAX(number), 0) AS number FROM alerts WHERE kind = 'cantContinue' AND seenAt IS NULL").get();
+
 export function markSeen(number) {
   const { changes } = db.prepare("UPDATE alerts SET seenAt = ? WHERE number = ? AND seenAt IS NULL").run(new Date().toISOString(), Number(number) || 0);
   if (changes === 0) throw new AppError(404, "This message was not found.");

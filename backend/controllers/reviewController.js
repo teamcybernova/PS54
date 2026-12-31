@@ -20,6 +20,7 @@ export const decideReport = (req, res) => {
   citizens.decideReport(req.params.number, req.body?.decision, req.user.username);
   res.json(everything());
 };
+export const urgent = (req, res) => res.json(alerts.urgentAlert());
 export const markSeen = (req, res) => {
   alerts.markSeen(req.params.number);
   res.json(everything());

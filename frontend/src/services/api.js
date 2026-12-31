@@ -75,6 +75,7 @@ export const simulateEmptying = (id, level) => request(`/bins/${id}/simulate-emp
 export const decideReview = (number, approve, reason) => request(`/reviews/${number}`, "POST", { approve, reason });
 
 export const decideProblem = (number, decision) => request(`/problems/${number}`, "POST", { decision });
+export const getUrgentAlert = () => request("/alerts/urgent"); // { number }, 0 if there is none
 export const markAlertSeen = (number) => request(`/alerts/${number}/seen`, "POST");
 export const decideReport = (number, decision) => request(`/citizen-reports/${number}`, "POST", { decision });
 export const getReports = (days, date) => request(`/reports?days=${days}${date && `&date=${date}`}`);
@@ -113,6 +114,7 @@ export const saveMyPosition = (position) => request("/my/position", "PUT", posit
 export const collectStop = (id, details) => request(`/my/stops/${id}/collect`, "POST", details); // GPS position, confirmed, actionId, at
 export const reportProblem = (id, details) => request(`/my/stops/${id}/problem`, "POST", details);
 export const unload = (details) => request("/my/unload", "POST", details);
+export const cantContinue = (details) => request("/my/cant-continue", "POST", details);
 export const closeMyMessage = (number) => request(`/my/messages/${number}/seen`, "POST");
 export const undoCollect = (id) => request(`/my/stops/${id}/undo`, "POST");
 

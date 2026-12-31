@@ -11,6 +11,7 @@ const send = ({ id: actionId, kind, binId, body, at, isLate }) => {
   const details = { ...body, actionId, at };
   if (kind === "collect") return api.collectStop(binId, { ...details, confirmed: body.confirmed || isLate });
   if (kind === "problem") return api.reportProblem(binId, details);
+  if (kind === "stop") return api.cantContinue(details);
   return api.unload(details);
 };
 

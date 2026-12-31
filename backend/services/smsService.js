@@ -45,6 +45,13 @@ export function tellHandlers(bin, source) {
   }
 }
 
+// A driver cannot continue. Every time is news.
+export function tellHandlersToHelp({ name, phone }, type) {
+  for (const handler of phonesIn(getSetting("handlerPhones"))) {
+    add(handler, `CivicLoop: ${name} cannot continue (${type}). ${phone ? `Call ${phone}.` : "No phone number saved."}`);
+  }
+}
+
 // Called by the clock.
 export function noticeOverflow() {
   if (!getSetting("handlerPhones")) return;

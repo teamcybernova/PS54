@@ -47,7 +47,8 @@ savingsNote savingsRoad savingsStraight daySummary dayCollected dayPartial dayRe
 phoneSms badPhone handlerPhones smsTest smsNote smsTestNote smsWaiting smsSentOk smsLogged smsFailed
 reason reasonNote needsReason notInReview statusNote openInMaps legOf previousLeg nextLeg routeUpdated mapsNote
 offDuty driverChecked alert_offDutyCollect
-handOver handoverOf autoHandover autoHandoverDue onlyHigh allStops whichStops whoGets bestDriver staysWith whyNotHigh whyReported assignNow keepWaiting offDutyAfter nobodyCanTake planChanged handedOver note_handoverIn note_handoverOut chooseOnline`.split(/\s+/);
+handOver handoverOf autoHandover autoHandoverDue onlyHigh allStops whichStops whoGets bestDriver staysWith whyNotHigh whyReported assignNow keepWaiting offDutyAfter nobodyCanTake planChanged handedOver note_handoverIn note_handoverOut chooseOnline
+cantContinue cantContinueText stop_accident stop_health stop_other tellHandler toldHandler notToldYet alert_cantContinue callDriver noPhone liveMap lastSeen waitingHigh`.split(/\s+/);
 
 // In alphabetical order of the English name.
 export const LANGUAGES = [

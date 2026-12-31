@@ -32,7 +32,8 @@ The login is a cookie named `session` (HttpOnly, SameSite=Strict, 12 hours). Pro
 | PUT | `/settings` | `{ "sensorMinutes": 5 }`, a whole number from 1 to 60. The countdown restarts at once. Also every limit in `limits` of the answer, such as `verifiedMax` (see `SETTINGS` in `backend/config.js`) |
 | POST | `/simulate` | Add 3 to 15% waste to every simulated bin |
 | POST | `/reset` | Restore the sample dustbins, trucks and drivers. Logins of added drivers are deleted |
-| GET | `/fleet` | Trucks, drivers, routes and collections to check |
+| GET | `/fleet` | Trucks, drivers, routes and collections to check. `handoverMs` of a driver: milliseconds until the automatic handover, or null |
+| GET | `/alerts/urgent` | `{ "number": 12 }`: the newest message of a driver who cannot continue, or 0 |
 | POST | `/fleet/reset` | Restore only the sample trucks and drivers |
 | POST | `/fleet/trucks` | `{ "plate", "type", "capacityL", "compaction" }`. `type`: auto, mini, tipper, compactor or other |
 | POST | `/fleet/trucks/:id/unloaded` | Confirm that the truck is empty |
@@ -75,6 +76,7 @@ The driver always comes from the login, so nobody can ask for another driver's r
 | POST | `/my/stops/:binId/undo` | Undo that, within `undoSeconds` from the answer of `collect`. Later, or if the dustbin has changed since: 409 with `"code": "undoTooLate"` |
 | POST | `/my/stops/:binId/problem` | `{ "type", "photo" }`. `type`: blocked, damaged, truckFull or breakdown. `photo` is optional: base64, JPEG, PNG or WebP, up to 1 MB |
 | POST | `/my/messages/:number/seen` | Close one of the own `messages` from `/my/route` |
+| POST | `/my/cant-continue` | `{ "type": "breakdown" }`, `accident`, `health` or `other`. The driver goes off duty and the handler is told. Can be sent later with `actionId` and `at` |
 | POST | `/my/unload` | The truck is empty. Counts at once if GPS is at the depot, otherwise the handler confirms |
 
 `collect` starts the check by sensor and GPS: the stop becomes `Verifying`. It never answers "collected" by itself.

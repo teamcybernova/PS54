@@ -8,12 +8,15 @@ const REASONS = {
   offDuty: "reasonOffDuty", noHeartbeat: "reasonSilent",
   partly: "reasonPartly", "citizen-overflow": "report_overflow", "citizen-damage": "report_damage",
 };
+// Why a driver cannot continue.
+export const stopReason = (type) => t(type === "breakdown" ? "problem_breakdown" : `stop_${type}`);
+
 export const reasonText = ({ reason, state, result, distanceM }) =>
-  REASONS[reason] ? t(REASONS[reason], { x: distanceM }) : [state, result].includes("partly") ? t("reasonPartly") : "";
+  result === "cantContinue" ? stopReason(reason) : REASONS[reason] ? t(REASONS[reason], { x: distanceM }) : [state, result].includes("partly") ? t("reasonPartly") : "";
 
 const RESULTS = {
   verified: "resVerified", partly: "partly", rejected: "resRejected", approved: "resApproved", released: "resReleased",
-  cancelled: "resCancelled", review: "resReview", unloaded: "resUnloaded",
+  cancelled: "resCancelled", cantContinue: "cantContinue", review: "resReview", unloaded: "resUnloaded",
   handover: "resHandover", "problem-keep": "do_keep", "problem-release": "do_release", "problem-hold": "do_hold",
   "problem-full": "do_full", "problem-releaseAll": "do_releaseAll",
   overdue: "overdue", "report-collect": "do_collect", "report-done": "do_done",
@@ -27,5 +30,10 @@ const WAITING = {
   released: "whyReleased", noVolume: "whyVolume", badPlace: "whyPlace",
   onHold: "onHold", silent: "whySilent",
 };
+// Why this dustbin still waits, from the fleet that the backend sends.
+export function whyWaiting(fleet, binId) {
+  const why = fleet.waiting.find((item) => item.binId === binId) ?? { reason: "noDriver" };
+  return waitingText(why, fleet.drivers.find((driver) => driver.id === why.driverId)?.name);
+}
 export const waitingText = ({ reason, trip }, driverName) =>
   reason === "nextTrip" && driverName ? t("whyPlanned", { name: driverName, n: trip }) : t(WAITING[reason] ?? "whyNoDriver");

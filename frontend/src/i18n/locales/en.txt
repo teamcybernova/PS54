@@ -418,3 +418,17 @@ Stops handed over: {n}
 New stops from {name}: {n}
 Stops given to other drivers: {n}. Go on duty again when you can continue.
 Choose a driver who is on duty.
+I can't continue
+The handler is told at once and you go off duty. In an emergency, call 112 first.
+There was an accident
+Health problem
+Another reason
+Tell the handler
+The handler was told. You are off duty now.
+No connection. The handler does not know it yet. Please call them.
+{name} can't continue.
+Call driver
+No phone number saved
+Live map
+Last seen: {time}
+Waiting High dustbins

@@ -1,6 +1,6 @@
 // The only screen of a driver: duty switch, their own stops and their own map.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, CircleCheck, Coffee, Hourglass, Languages, LogOut, MapPin, MapPinOff, Navigation, TriangleAlert, WifiOff, Truck } from "lucide-react";
+import { Check, ChevronDown, CircleCheck, Coffee, Hourglass, Languages, LogOut, MapPin, MapPinOff, Navigation, Siren, TriangleAlert, WifiOff, Truck } from "lucide-react";
 import logo from "../assets/logo-white.png";
 import CapacityBar from "../components/CapacityBar.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
@@ -8,6 +8,7 @@ import Countdown from "../components/Countdown.jsx";
 import { OverdueLabel, PriorityLabel } from "../components/Labels.jsx";
 import MapsRoute from "../components/MapsRoute.jsx";
 import ProblemDialog from "../components/ProblemDialog.jsx";
+import StopWorkDialog from "../components/StopWorkDialog.jsx";
 import RouteMap from "../components/RouteMap.jsx";
 import { Empty, Loading } from "../components/States.jsx";
 import Toast from "../components/Toast.jsx";
@@ -131,7 +132,10 @@ function MyRoute() {
   }, [setToast, refresh]);
   const { pending, act, takeBack } = usePending(driver.id, synced);
   const [far, setFar] = useState(null); // { bin, distanceM } while the driver is asked to confirm
-  const { isOnline } = driver;
+  const [stopping, setStopping] = useState(false); // the "I can't continue" window
+  // Said without a connection: the backend does not know it yet, but there is nothing more to collect.
+  const hasStopped = pending.some((action) => action.kind === "stop");
+  const isOnline = driver.isOnline && !hasStopped;
   // A stop that is being checked stays locked to this driver, but there is nothing left to do there.
   // Neither is there at a stop that waits for a connection or for the handler.
   const isPending = (id) => pending.some((action) => action.binId === id);
@@ -198,6 +202,11 @@ function MyRoute() {
     await run(() => act("problem", problemAt.id, details), (answer) => t(answer.pending ? "pendingToast" : "reportedToast"));
   }
 
+  // Without a connection the handler does not know it yet, so the driver should phone them.
+  async function stopWork(type) {
+    await run(() => act("stop", null, { type, ...position }), (answer) => t(answer.pending ? "notToldYet" : "toldHandler"));
+  }
+
   async function undo(bin) {
     setBusy(true);
     await run(() => api.undoCollect(bin.id), t("undone", { id: bin.id }));
@@ -214,13 +223,15 @@ function MyRoute() {
 
       <div className="duty-line">
         <button
-          role="switch" className="duty-switch" aria-checked={isOnline} disabled={busy || (!isOnline && !plate)}
+          role="switch" className="duty-switch" aria-checked={isOnline} disabled={busy || hasStopped || (!isOnline && !plate)}
           onClick={toggleDuty}
         >
           <i aria-hidden="true" /> {t(isOnline ? "dutyOn" : "dutyOff")}
         </button>
         <p>{plate ? <><Truck size={18} aria-hidden="true" /> <span dir="ltr">{plate}</span></> : t("needTruck")}</p>
+        {isOnline && <button className="button cant-continue" onClick={() => setStopping(true)}><Siren size={18} aria-hidden="true" /> {t("cantContinue")}</button>}
       </div>
+      {hasStopped && <p className="banner" role="alert">{t("notToldYet")}</p>}
 
       {messages.map(({ number, kind, details }) => (
         <div key={number} className="driver-message" role="status">
@@ -289,7 +300,7 @@ function MyRoute() {
                   <li key={action.id} className="checking-line">
                     <WifiOff size={20} aria-hidden="true" />
                     <span className="stop-name">
-                      <strong>{action.binId ?? plate} · {t({ collect: "markCollected", problem: "cantCollect", unload: "unloaded" }[action.kind])}</strong>
+                      <strong>{action.binId ?? plate} · {t({ collect: "markCollected", problem: "cantCollect", unload: "unloaded", stop: "cantContinue" }[action.kind])}</strong>
                       <span>{t("pendingLine")} · {formatTime(action.at, true)}</span>
                     </span>
                   </li>
@@ -354,6 +365,7 @@ function MyRoute() {
       </div>
 
       {problemAt && <ProblemDialog bin={problemAt} onSend={report} onClose={() => setProblemAt(null)} />}
+      {stopping && <StopWorkDialog onSend={stopWork} onClose={() => setStopping(false)} />}
       {far && (
         <ConfirmDialog
           title={t("farTitle", { id: far.bin.id })}
