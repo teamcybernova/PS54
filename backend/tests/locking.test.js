@@ -124,11 +124,12 @@ test("the handler can give a stop to a chosen driver, but only sensibly", async 
   assert.equal(owners().B005, "D2");
 });
 
-test("a cancelled, deleted or handler-collected stop leaves the route", async () => {
+test("a cancelled, deleted or approved stop leaves the route", async () => {
   await duty(D1, true);
   await boss("PATCH", "/bins/B003/status", { status: "Pending" });
   await boss("DELETE", "/bins/B014");
-  await boss("PATCH", "/bins/B011/status", { status: "Collected", emptyBin: true });
+  await D1("POST", "/my/stops/B011/collect", {});
+  await decide(boss, "B011");
   const { data } = await D1("GET", "/my/route");
   assert.deepEqual(data.stops.map((bin) => bin.id).sort(), ["B004", "B005"]);
   assert.deepEqual(data.done, ["B011"]);

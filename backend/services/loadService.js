@@ -33,16 +33,15 @@ function levelBefore({ binId, driverId, baseline, startedAt }) {
 
 // Adds what a collected stop put into the truck: only the difference between before and after.
 // level: after the pickup, or null if nobody knows; then the dustbin counts as emptied completely.
-// check: a saved check, or the same fields when the handler marked the stop without one.
 export function addRemoved(check, level) {
   const points = Math.max(0, levelBefore(check) - (level ?? 0));
   const truck = check.truckId && db.prepare("SELECT * FROM trucks WHERE id = ?").get(check.truckId);
   if (!truck || points < NOISE_POINTS) return;
   const { sizeL } = db.prepare("SELECT sizeL FROM bins WHERE id = ?").get(check.binId);
   // A partly collected stop was already counted before the handler decided.
-  const added = (sizeL * points) / 100 / truck.compaction - (check.removedL ?? 0);
+  const added = (sizeL * points) / 100 / truck.compaction - check.removedL;
   if (added <= 0) return;
-  if (check.number) db.prepare("UPDATE verifications SET removedL = removedL + ? WHERE number = ?").run(added, check.number);
+  db.prepare("UPDATE verifications SET removedL = removedL + ? WHERE number = ?").run(added, check.number);
   // Collected before the truck was emptied: that waste is already at the depot.
   if (truck.unloadedAt && check.startedAt <= truck.unloadedAt) return;
   const isBeforeAsked = truck.unloadAskedAt && check.startedAt <= truck.unloadAskedAt;

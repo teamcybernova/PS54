@@ -60,7 +60,11 @@ The depot is in `GET http://localhost:5000/api/settings`, under `depot`.
 
 ## When the truck collects a bin
 
+Nobody can set a bin to `Collected` directly. The driver who has the stop marks it, with the driver's own login:
+
 ```
-PATCH http://localhost:5000/api/bins/B005/status
-{ "status": "Collected", "emptyBin": true }
+POST http://localhost:5000/api/my/stops/B005/collect
+{ "latitude": 19.0176, "longitude": 72.8562 }
 ```
+
+The sensor then checks the bin. If it cannot confirm the pickup, the handler decides with a reason. Send the driver's real position.

@@ -1,5 +1,7 @@
 // "To decide": everything that waits for the handler, and the log of all decisions.
+import { useState } from "react";
 import { Check, CircleCheck, Hourglass, X } from "lucide-react";
+import DecisionDialog from "../components/DecisionDialog.jsx";
 import EmptyingButtons from "../components/EmptyingButtons.jsx";
 import { Empty } from "../components/States.jsx";
 import * as api from "../services/api.js";
@@ -28,10 +30,11 @@ const binTitle = ({ binId, location, driverName }) => [`${binId}, ${tp(location 
 
 function Verifications() {
   const { reviews, run } = useData();
+  const [asked, setAsked] = useState(null); // { check, approve } while the handler types the reason
   const waiting = reviews.verifications.filter((check) => check.state === "waiting");
   const toDecide = reviews.verifications.filter((check) => check.state !== "waiting");
-  const decide = (check, approve) =>
-    run(() => api.decideReview(check.number, approve), `${check.binId}: ${resultText(approve ? "approved" : "rejected")}`);
+  const decide = ({ check, approve }, reason) =>
+    run(() => api.decideReview(check.number, approve, reason), `${check.binId}: ${resultText(approve ? "approved" : "rejected")}`);
 
   return (
     <>
@@ -47,8 +50,8 @@ function Verifications() {
                   formatTime(check.actionAt),
                 ]}
               >
-                <button className="button primary" aria-label={`${t("approve")}: ${check.binId}`} onClick={() => decide(check, true)}><Check size={17} aria-hidden="true" /> {t("approve")}</button>
-                <button className="button" aria-label={`${t("reject")}: ${check.binId}`} onClick={() => decide(check, false)}><X size={17} aria-hidden="true" /> {t("reject")}</button>
+                <button className="button primary" aria-label={`${t("approve")}: ${check.binId}`} onClick={() => setAsked({ check, approve: true })}><Check size={17} aria-hidden="true" /> {t("approve")}</button>
+                <button className="button" aria-label={`${t("reject")}: ${check.binId}`} onClick={() => setAsked({ check, approve: false })}><X size={17} aria-hidden="true" /> {t("reject")}</button>
               </ReviewItem>
             ))}
           </ul>
@@ -69,6 +72,7 @@ function Verifications() {
           </ul>
         </section>
       )}
+      {asked && <DecisionDialog binId={asked.check.binId} approve={asked.approve} onDecide={(reason) => decide(asked, reason)} onClose={() => setAsked(null)} />}
     </>
   );
 }
@@ -191,6 +195,7 @@ function DecisionLog() {
                       <strong>{resultText(row.result)}</strong>
                       {row.baseline !== null && <span className="number"> {row.baseline}%{row.level !== null && ` → ${row.level}%`}</span>}
                       {row.reason && <small className="cell-note">{reasonText(row)}</small>}
+                      {row.note && <small className="cell-note">{t("reason")}: <bdi>{row.note}</bdi></small>}
                     </span>
                   </td>
                   <td data-label={t("decidedBy")}>{{ sensor: t("sensor"), system: "CivicLoop", gps: "GPS" }[row.actor] ?? row.actor}</td>

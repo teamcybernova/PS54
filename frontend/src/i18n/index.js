@@ -7,11 +7,11 @@ const files = import.meta.glob("./locales/*.txt", { query: "?raw", import: "defa
 const KEYS = `app dashboard dustbins analytics routeMap simulatedNote reset resetAsk resetText resetDone
 loading outOfDate tryAgain noPage goDashboard nextRefresh autoNote needCollection highPriority mediumPriority
 lowPriority totalBins locations high medium low pending required collected fullestFirst
-upTo aboveTo above noBins waiting noneWaiting markCollected collectedToast addBin searchBins
+upTo aboveTo above noBins waiting noneWaiting markCollected addBin searchBins
 showing showAll driver depot gps atBin locating sortedFill sortedPriority noMatch
 clearFilters id location fillLevel priority distance status lastUpdated actions view
 edit delete km deleteAsk deleteText deletedToast allBins missingBin latitude longitude
-changeStatus collectedHint statusToast editBin idField startFill collectionStatus setAuto formNote cancel
+changeStatus statusToast editBin idField startFill collectionStatus setAuto formNote cancel
 save savedToast checkValue liveNote fillEach noneToShow byPriority byStatus collections averageNow
 recorded averageCollected noneYet noHistory bin collectedAt routeInfo noRoute startPoint toVisit
 stops dismiss gpsFailed offline welcome username chooseLanguage search
@@ -44,7 +44,8 @@ overdueMinutes handoverMinutes handoverKm
 reportBin whatIsWrong report_overflow report_damage reportThanks reportPrivacy tooManyReports citizenReports reportedTimes do_collect do_done
 qrCodes print qrNote qrLocal publicUrl reports savings estimate period lastDays dynamicRoutes fixedRoute saved fuel cost
 savingsNote savingsRoad savingsStraight daySummary dayCollected dayPartial dayRejected dayMissed missedNote fuelTitle kmPerLitre fuelPrice
-phoneSms badPhone handlerPhones smsTest smsNote smsTestNote smsWaiting smsSentOk smsLogged smsFailed`.split(/\s+/);
+phoneSms badPhone handlerPhones smsTest smsNote smsTestNote smsWaiting smsSentOk smsLogged smsFailed
+reason reasonNote needsReason notInReview statusNote openInMaps legOf previousLeg nextLeg routeUpdated mapsNote`.split(/\s+/);
 
 // In alphabetical order of the English name.
 export const LANGUAGES = [

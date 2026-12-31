@@ -35,7 +35,7 @@ export async function loginAs(username, role = "driver", password = PASSWORD) {
 }
 
 // The handler (boss) decides about a stop that a driver marked as collected.
-export async function decide(boss, binId, approve = true) {
+export async function decide(boss, binId, approve = true, reason = "Checked by phone") {
   const { verifications } = (await boss("GET", "/reviews")).data;
-  return boss("POST", `/reviews/${verifications.find((check) => check.binId === binId).number}`, { approve });
+  return boss("POST", `/reviews/${verifications.find((check) => check.binId === binId).number}`, { approve, reason });
 }

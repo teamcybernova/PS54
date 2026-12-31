@@ -6,6 +6,7 @@ import CapacityBar from "../components/CapacityBar.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import Countdown from "../components/Countdown.jsx";
 import { OverdueLabel, PriorityLabel } from "../components/Labels.jsx";
+import MapsRoute from "../components/MapsRoute.jsx";
 import ProblemDialog from "../components/ProblemDialog.jsx";
 import RouteMap from "../components/RouteMap.jsx";
 import { Empty, Loading } from "../components/States.jsx";
@@ -14,6 +15,7 @@ import * as api from "../services/api.js";
 import { formatTime } from "../services/format.js";
 import { useAuth } from "../services/AuthContext.jsx";
 import { useData } from "../services/DataContext.jsx";
+import { placesOf } from "../services/mapsRoute.js";
 import { usePending } from "../services/usePending.js";
 import { useLocationSharing } from "../services/LocationContext.jsx";
 import { pointOf } from "../fleet/fleet.js";
@@ -96,7 +98,8 @@ function StopButtons({ bin, busy, onCollect, onProblem, primary }) {
 // Why the last "Mark as collected" of this stop did not count.
 function Rejected({ check }) {
   if (!check) return null;
-  return <p className="field-error" role="status">{check.reason === "stillFull" ? t("rejectedNote", { x: check.level }) : t("rejectedByHandler")}</p>;
+  if (!check.note && check.reason === "stillFull") return <p className="field-error" role="status">{t("rejectedNote", { x: check.level })}</p>;
+  return <p className="field-error" role="status">{t("rejectedByHandler")}{check.note && <><br />{t("reason")}: <bdi>{check.note}</bdi></>}</p>;
 }
 
 function StopName({ bin, number }) {
@@ -114,7 +117,7 @@ function StopName({ bin, number }) {
 }
 
 function MyRoute() {
-  const { driver, plate, stops: allStops, checks, rejected, done, depot, load, nextTrip, mustUnload, unloadAskedAt, problems, error, run, refresh, setToast } = useData();
+  const { driver, plate, stops: allStops, checks, rejected, done, depot, load, nextTrip, laterTrips, mustUnload, unloadAskedAt, problems, error, run, refresh, setToast } = useData();
   const { position } = useLocationSharing();
   const [route, setRoute] = useState(null); // filled in by RouteMap
   const [busy, setBusy] = useState(false);
@@ -133,6 +136,11 @@ function MyRoute() {
   const checking = allStops.filter((bin) => bin.status !== "Collection Required");
   const total = done.length + allStops.length;
   const [next, ...later] = stops;
+
+  // The route for Google Maps. Waste that is not checked or not sent yet is in the truck too.
+  const isWaiting = (kind) => pending.some((action) => action.kind === kind);
+  const places = placesOf({ stops, laterTrips, depot, hasLoad: load.collectedL > 0 || checking.length > 0 || isWaiting("collect") });
+  const away = new Set([...checking, ...reported].map((bin) => bin.id).concat(pending.map((action) => action.binId)));
 
   // While on duty, this device's position goes to the backend: at once, then every 30 seconds.
   const latest = useRef(position);
@@ -234,6 +242,8 @@ function MyRoute() {
                 : <Empty Icon={CircleCheck} text={done.length > 0 ? `${t("allDone")} ${t("noStopsOn")}` : t("noStopsOn")} />}
             </section>
           )}
+
+          <MapsRoute driverId={driver.id} places={places} away={away} done={new Set(done)} />
 
           {later.length > 0 && (
             <section className="panel">

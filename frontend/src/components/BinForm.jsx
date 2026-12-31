@@ -78,8 +78,10 @@ export default function BinForm({ bin, onClose }) {
           {!bin && field("fillPercentage", t("startFill"), { ...number, min: 0, max: 100 })}
           <label className="field">
             {t("collectionStatus")}
-            <select name="status" value={form.status} onChange={change}>
+            <select name="status" value={form.status} onChange={change} disabled={["Verifying", "Partly collected"].includes(bin?.status)}>
               {!bin && <option value="">{t("setAuto")}</option>}
+              {/* The handler cannot choose this one, but the dustbin has it. */}
+              {bin && !settings.statuses.includes(bin.status) && <option value={bin.status}>{tv(bin.status)}</option>}
               {settings.statuses.map((status) => <option key={status} value={status}>{tv(status)}</option>)}
             </select>
             {errors.status && <span className="field-error">{t("checkValue")}</span>}

@@ -114,7 +114,7 @@ The status changes by itself when the fill level changes:
 - At 76% or more it becomes **Collection Required**. This limit is `COLLECTION_REQUIRED_AT` in `config.js`.
 - When a collected bin starts filling again, it goes back to **Pending**.
 
-The handler can also choose any status, or press **Mark as collected**, which sets the bin to 0% and saves the pickup. When a **driver** presses it, the sensor checks it first (see below).
+The handler can choose **Pending** or **Collection Required**, but cannot mark a bin as collected. Only a driver can do that, and the sensor checks it first (see below).
 
 Collection is also detected automatically for bins that no driver has. When a level falls by 20% or more and ends at 10% or lower, the bin becomes **Collected** and the pickup is saved in the history. Change these limits with `PICKUP_MIN_DROP` and `PICKUP_MAX_LEFT` in `config.js`.
 
@@ -137,7 +137,6 @@ The **Fleet & Duty** page registers trucks and drivers and switches drivers Onli
 - The handler can release or move one stop (**Reassign** beside it) or press **Manage > Release all stops**, for example after a breakdown. A released stop goes to another online driver, or waits. It does not go back to the same driver until they go Offline and Online again.
 - A driver completes a stop with **Mark as collected**. The sensor and GPS check it first (next section).
 - **Undo** appears for 10 seconds after collecting (`UNDO_SECONDS`). It puts back the waste, the lock, the place in the route and the history. It is refused if the bin has changed hands or was collected again, or after a restart of the backend.
-- The handler can also mark a bin as collected, for example when a driver's phone is broken.
 
 The sample drivers start Offline, because a bin given to somebody who cannot log in would stay locked.
 
@@ -152,7 +151,7 @@ The stop becomes **Verifying** and stays locked. The backend waits for 3 new rea
 | Above 30% | **Rejected**: the stop stays with the driver |
 | GPS missing or more than 100 m away, too few new readings within 5 minutes, sensor offline, or a smaller drop | The handler approves or rejects on **To decide** |
 
-Nothing is ever approved because time ran out. The handler changes all limits on **Settings**, and every decision is in the log on **To decide**. A simulated bin has no real waste, so the handler has **Demo: empty to ...%** buttons on **To decide** and on the page of the dustbin. A real sensor has no such buttons.
+The handler can decide only about stops that reached the review, must give a reason (3 to 200 characters), and cannot decide while the sensor is still checking. The driver sees the reason for a rejection. Nothing is ever approved because time ran out. The handler changes all limits on **Settings**, and every decision is in the log on **To decide**. A simulated bin has no real waste, so the handler has **Demo: empty to ...%** buttons on **To decide** and on the page of the dustbin. A real sensor has no such buttons.
 
 A phone that opens `http://<laptop IP>:5173` cannot share GPS, so there every collection goes to the handler. Use `https` for the automatic check.
 
@@ -163,6 +162,15 @@ The handler enters the volume of each truck in litres (a truck type fills in a v
 What does not fit is planned for a later trip. At the depot the driver presses **Unloaded**; GPS or the handler confirms it, and the truck is empty again. Fleet & Duty shows a bar for each truck, and for every waiting bin the reason why nobody has it.
 
 These rules are checked inside the same database transaction as every assignment, so two people pressing at once cannot break them.
+
+### The route in Google Maps
+
+On the driver's screen, **Open route in Google Maps** opens the stops in the order of the app, starting from where the phone is. It is a normal link and needs no API key.
+
+- Google allows only a few stops in one link on a phone, so the route is split into **legs** of at most 4 places. **Next leg** shows the next one. When all stops of a leg are done, the app goes on to the next leg by itself.
+- The depot is included after every trip, for unloading and at the end. Stops of later trips are only planned, so they can still change.
+- When stops are added, taken away or put in another order, the links are made again and the driver sees "The route was updated". Google Maps itself keeps the old route until the driver opens it again.
+- Opening Google Maps never marks a stop as collected.
 
 ### When something goes wrong
 

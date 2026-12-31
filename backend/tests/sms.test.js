@@ -14,7 +14,7 @@ const twilio = http.createServer((req, res) => {
   });
 });
 await new Promise((done) => twilio.listen(0, done));
-const { db, loginAs, stop, PASSWORD } = await import("./helpers.js");
+const { db, decide, loginAs, stop, PASSWORD } = await import("./helpers.js");
 const { sendWaitingSms } = await import("../services/smsService.js");
 const { createTwilio } = await import("../services/sms/twilio.js");
 const { tick } = await import("../services/watchService.js");
@@ -51,7 +51,8 @@ test("new stops: one message with all of them, and nothing for the same stop aga
 
 test("after a collection the same dustbin is a new stop", async () => {
   await duty(true);
-  await boss("PATCH", "/bins/B005/status", { status: "Collected", emptyBin: true });
+  await D1("POST", "/my/stops/B005/collect", {});
+  await decide(boss, "B005");
   await boss("PATCH", "/bins/B005/fill", { fillPercentage: 90 });
   assert.deepEqual(messages().map((row) => /B005/.test(row.text)), [true, true]);
 });

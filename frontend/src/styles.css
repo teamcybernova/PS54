@@ -36,7 +36,7 @@ h1, h2 { overflow-wrap: anywhere; }
 a { color: var(--teal); }
 ::selection { background: var(--teal); color: var(--white); }
 ::placeholder { color: var(--soft); opacity: 1; }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
 .sidebar :focus-visible { outline-color: var(--marigold); }
@@ -144,8 +144,8 @@ main { padding: 36px 40px; max-width: 1360px; width: 100%; margin-inline: auto; 
 .search { position: relative; flex: 1 1 240px; max-width: 400px; }
 .search svg { position: absolute; inset-inline-start: 13px; top: 13px; }
 .search input { padding-inline-start: 42px; }
-input, select { min-width: 0; width: 100%; min-height: 44px; padding: 7px 13px; border: 2px solid var(--edge); border-radius: 10px; background: var(--white); color: var(--teal); }
-:is(input, select):focus-visible { border-color: var(--teal); outline-width: 2px; outline-offset: 1px; }
+input, select, textarea { min-width: 0; width: 100%; min-height: 44px; padding: 7px 13px; border: 2px solid var(--edge); border-radius: 10px; background: var(--white); color: var(--teal); }
+:is(input, select, textarea):focus-visible { border-color: var(--teal); outline-width: 2px; outline-offset: 1px; }
 input:-webkit-autofill { box-shadow: inset 0 0 0 100px var(--white); -webkit-text-fill-color: var(--teal); }
 [type="search"]::-webkit-search-cancel-button { appearance: none; width: 12px; height: 12px; background: var(--teal); cursor: pointer; clip-path: polygon(15% 0, 50% 35%, 85% 0, 100% 15%, 65% 50%, 100% 85%, 85% 100%, 50% 65%, 15% 100%, 0 85%, 35% 50%, 0 15%); }
 
@@ -211,7 +211,7 @@ dialog::backdrop { background: var(--teal); opacity: 0.7; }
 dialog h2 { font-size: 26px; margin-bottom: 14px; }
 form { display: grid; gap: 14px; }
 .field { display: grid; gap: 6px; align-content: start; font-weight: 600; }
-.field input, .field select { font-weight: 400; }
+.field input, .field select, .field textarea { font-weight: 400; }
 .field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .field-error { color: var(--coral); font-size: 15px; font-weight: 600; }
 [aria-invalid="true"] { border-color: var(--coral) !important; }

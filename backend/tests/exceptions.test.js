@@ -2,7 +2,7 @@
 import { test, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { base, db, loginAs, stop, PASSWORD } from "./helpers.js";
+import { base, db, decide, loginAs, stop, PASSWORD } from "./helpers.js";
 import { tick } from "../services/watchService.js";
 
 after(stop);
@@ -265,7 +265,8 @@ test("a late collection of a stop that was given away: the handler is told", asy
 
 test("a late collection from before the driver got this stop again does not count for it", async () => {
   await duty(D1, true);
-  await boss("PATCH", "/bins/B005/status", { status: "Collected", emptyBin: true });
+  await D1("POST", "/my/stops/B005/collect", {});
+  await decide(boss, "B005");
   await boss("PATCH", "/bins/B005/fill", { fillPercentage: 92 }); // full again, and D1 gets it again
   assert.ok((await stopsOf("D1")).includes("B005"));
   const answer = await D1("POST", "/my/stops/B005/collect", { actionId: randomUUID(), at: ago(10), confirmed: true });

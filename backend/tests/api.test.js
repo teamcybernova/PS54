@@ -105,29 +105,37 @@ test("bad bins are rejected with a message for each field", async () => {
   assert.equal((await call("PUT", "/bins/B001", {})).code, 400);
 });
 
-test("status is separate from priority, and collecting is recorded", async () => {
+test("status is separate from priority", async () => {
   const pending = await call("PATCH", "/bins/B003/status", { status: "Pending" });
   assert.equal(pending.data.priority, "High");
   assert.equal(pending.data.status, "Pending");
   assert.equal((await call("PATCH", "/bins/B003/status", { status: "Lost" })).code, 400);
+});
 
+test("the handler cannot mark a dustbin as collected, in any way", async () => {
+  await call("PATCH", "/bins/B003/fill", { fillPercentage: 90 });
   const before = (await call("GET", "/collections")).data.totalCollections;
-  const done = await call("PATCH", "/bins/B003/status", { status: "Collected", emptyBin: true });
-  assert.equal(done.data.fillPercentage, 0);
-  assert.equal(done.data.priority, "Low");
-  const history = (await call("GET", "/collections")).data;
-  assert.equal(history.totalCollections, before + 1);
-  assert.equal(history.recent[0].fillPercentage, 90);
+  const tries = [
+    ["PATCH", "/bins/B003/status", { status: "Collected" }], ["PATCH", "/bins/B003/status", { status: "Collected", emptyBin: true }],
+    ["PUT", "/bins/B003", { status: "Collected" }], ["PUT", "/bins/B003", { status: "Collected", fillPercentage: 0 }],
+    ["POST", "/bins", { location: "X", latitude: 19, longitude: 72.8, fillPercentage: 0, status: "Collected" }],
+  ];
+  for (const [method, path, body] of tries) assert.equal((await call(method, path, body)).code, 400, `${method} ${JSON.stringify(body)}`);
+  assert.equal((await call("GET", "/bins/B003")).data.fillPercentage, 90);
+  assert.ok(!(await call("GET", "/settings")).data.statuses.includes("Collected"));
 
-  // New waste starts a new cycle.
-  assert.equal((await call("PATCH", "/bins/B003/fill", { fillPercentage: 20 })).data.status, "Pending");
+  // A level typed in by the handler is not a sensor that saw the waste go.
+  assert.equal((await call("PATCH", "/bins/B003/fill", { fillPercentage: 2 })).data.status, "Pending");
+  await call("PATCH", "/bins/B003/fill", { fillPercentage: 90 });
+  assert.equal((await call("PUT", "/bins/B003", { fillPercentage: 0 })).data.status, "Pending");
+  assert.equal((await call("GET", "/collections")).data.totalCollections, before);
 });
 
 test("a sensor's sudden drop is detected as a collection", async () => {
   const before = (await call("GET", "/collections")).data.totalCollections;
   await call("PATCH", "/bins/B005/fill", { fillPercentage: 80 });
   assert.equal((await call("PATCH", "/bins/B005/fill", { fillPercentage: 70 })).data.status, "Pending");
-  assert.equal((await call("PATCH", "/bins/B005/fill", { fillPercentage: 2 })).data.status, "Collected");
+  assert.equal((await call("POST", "/bins/B005/simulate-empty", { level: 2 })).data.status, "Collected");
   const history = (await call("GET", "/collections")).data;
   assert.equal(history.totalCollections, before + 1);
   assert.equal(history.recent[0].fillPercentage, 70);

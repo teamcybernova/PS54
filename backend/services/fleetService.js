@@ -66,10 +66,13 @@ export function getMyRoute(driverId) {
   const truck = truckOf(driverId);
   const stops = stopsOf(driverId);
   const load = describeLoad(driver);
-  const nextTrip = explainWaiting().nextTrips[driverId]?.[0] ?? [];
+  // Only planned: another driver may still get these stops.
+  const laterTrips = (explainWaiting().nextTrips[driverId] ?? []).map((trip) =>
+    trip.map((id) => db.prepare("SELECT id, location, latitude, longitude FROM bins WHERE id = ?").get(id)));
+  const nextTrip = laterTrips[0] ?? [];
   const hasWork = stops.some((bin) => bin.status === "Collection Required");
   return {
-    driver, plate: truck?.plate ?? null, stops, load, nextTrip: nextTrip.length, unloadAskedAt: truck?.unloadAskedAt ?? null,
+    driver, plate: truck?.plate ?? null, stops, load, nextTrip: nextTrip.length, laterTrips, unloadAskedAt: truck?.unloadAskedAt ?? null,
     // Nothing more fits, or nothing is left to do before the depot.
     mustUnload: !hasWork && load.collectedL > 0 && (nextTrip.length > 0 || load.collectedL >= load.limitL * NEARLY_FULL),
     done: completedOf(driverId), ...checksOf(driverId), problems: problemsOf(driverId),

@@ -7,7 +7,7 @@ const IN_APP = ["wrongLogin", "tooManyTries", "loginNeeded", "notYourStop", "bad
   "realSensor", "badDistances", "beingChecked", "alreadyDecided",
   "loadLimit", "stopLimit", "shiftLimit", "needsVolume", "badCompaction",
   "alreadyReported", "onHold", "silent", "badPhoto",
-  "badPhone", "tooManyReports"];
+  "badPhone", "tooManyReports", "needsReason", "notInReview"];
 const IN_FLEET = ["needsPlate", "plateUsed", "needsName", "needsPlace", "needsTruck", "needsDriver", "truckUsed", "onDuty"];
 const errorText = ({ error, code }) => (code === "badMinutes" ? t("sensorNote") : code === "badSetting" ? t("checkValue") : IN_APP.includes(code) ? t(code) : IN_FLEET.includes(code) ? ft(code) : error);
 
@@ -68,11 +68,10 @@ export const addBin = (bin) => request("/bins", "POST", bin);
 export const editBin = (id, changes) => request(`/bins/${id}`, "PUT", changes);
 export const deleteBin = (id) => request(`/bins/${id}`, "DELETE");
 export const setFill = (id, fillPercentage) => request(`/bins/${id}/fill`, "PATCH", { fillPercentage });
-export const setStatus = (id, status) =>
-  request(`/bins/${id}/status`, "PATCH", { status, emptyBin: status === "Collected" });
+export const setStatus = (id, status) => request(`/bins/${id}/status`, "PATCH", { status });
 
 export const simulateEmptying = (id, level) => request(`/bins/${id}/simulate-empty`, "POST", { level });
-export const decideReview = (number, approve) => request(`/reviews/${number}`, "POST", { approve });
+export const decideReview = (number, approve, reason) => request(`/reviews/${number}`, "POST", { approve, reason });
 
 export const decideProblem = (number, decision) => request(`/problems/${number}`, "POST", { decision });
 export const markAlertSeen = (number) => request(`/alerts/${number}/seen`, "POST");

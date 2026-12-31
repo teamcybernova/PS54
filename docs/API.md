@@ -25,7 +25,7 @@ The login is a cookie named `session` (HttpOnly, SameSite=Strict, 12 hours). Pro
 | PUT | `/bins/:id` | Change a dustbin |
 | DELETE | `/bins/:id` | Delete a dustbin |
 | PATCH | `/bins/:id/fill` | Change only the fill level (like a sensor would) |
-| PATCH | `/bins/:id/status` | Change only the status |
+| PATCH | `/bins/:id/status` | Change only the status: Pending or Collection Required. Refused (409, `beingChecked`) while the stop is being checked |
 | GET | `/dashboard/stats` | Numbers for the dashboard |
 | GET | `/collections` | Collection totals, how many today (`collectedToday`) and the last 10 collections |
 | GET | `/settings` | Priority limits, status names, the depot, the sensor time and the time left |
@@ -52,7 +52,7 @@ The login is a cookie named `session` (HttpOnly, SameSite=Strict, 12 hours). Pro
 | POST | `/bins/:id/simulate-empty` | Demo: empty a simulated dustbin to a level |
 | POST | `/bins/:id/end-hold` | End a hold after a reported problem |
 | GET | `/reviews` | Everything to decide: `verifications`, `problems`, `reports`, `alerts`, and the decision `log` |
-| POST | `/reviews/:number` | `{ "approve": true }` or false, for a collection being checked |
+| POST | `/reviews/:number` | `{ "approve": true, "reason": "Called the driver" }`, or false. Only for a stop in review: 409 `notInReview` while the sensor is checking. Without a reason of 3 to 200 characters: 400 `needsReason` |
 | POST | `/problems/:number` | `{ "decision" }`: keep, release, hold, full or releaseAll |
 | POST | `/citizen-reports/:number` | `{ "decision" }`: collect or done |
 | POST | `/alerts/:number/seen` | Remove a message |
@@ -66,7 +66,7 @@ The driver always comes from the login, so nobody can ask for another driver's r
 
 | Method | Address | What it does |
 |---|---|---|
-| GET | `/my/route` | Own details, stops in visit order, finished stops, depot and time to the next update |
+| GET | `/my/route` | Own details, stops in visit order, planned later trips (`laterTrips`), finished stops, depot and time to the next update |
 | PUT | `/my/duty` | `{ "isOnline": true }`, with `latitude` and `longitude` if known |
 | PUT | `/my/position` | `{ "latitude", "longitude" }` from the device |
 | POST | `/my/stops/:binId/collect` | Mark an own stop as collected. Send `latitude` and `longitude` if known |
@@ -145,10 +145,10 @@ Answer: code 201 and the full record, with `"priority": "Medium"`.
 
 ## Change the status
 
-`PATCH /bins/B003/status`. `emptyBin` is optional. With `"Collected"` it also sets the fill level to 0.
+`PATCH /bins/B003/status`. Only `Pending` and `Collection Required` can be chosen. `Collected` comes only from the sensor or from an approved review.
 
 ```json
-{ "status": "Collected", "emptyBin": true }
+{ "status": "Collection Required" }
 ```
 
 ## Save a shared location

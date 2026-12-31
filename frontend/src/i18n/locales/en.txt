@@ -35,7 +35,6 @@ There are no dustbins yet.
 Waiting for collection
 No dustbins need collection right now.
 Mark as collected
-{id} collected and set to 0%
 Add dustbin
 Search by ID or location
 Showing {shown} of {total}
@@ -69,7 +68,6 @@ Dustbin {id} does not exist. It may have been deleted.
 Latitude
 Longitude
 Change collection status
-Choosing “Collected” also empties the dustbin to 0%.
 {id} status changed to {status}
 Edit dustbin {id}
 Dustbin ID (leave empty to number it automatically)
@@ -385,3 +383,14 @@ Waiting
 Sent
 Not sent (test mode)
 Failed
+Reason
+Say how you know, for example a call with the driver. It is saved in the decision log.
+Enter a reason (3 to 200 characters).
+The sensor is still checking this stop. Please wait for the result.
+A dustbin becomes “Collected” only through the sensor or your decision in the review.
+Open route in Google Maps
+Leg {n} of {x}
+Previous leg
+Next leg
+The route was updated. Open it again in Google Maps.
+Google Maps does not mark a stop as collected. Do that here.

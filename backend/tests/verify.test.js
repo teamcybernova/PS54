@@ -34,7 +34,7 @@ const seconds = (n) => { for (let i = 0; i < n; i += 5) { mock.timers.tick(5000)
 const status = async (id) => (await boss("GET", `/bins/${id}`)).data.status;
 const owner = (id) => db.prepare("SELECT driverId FROM assignments WHERE binId = ?").get(id)?.driverId;
 const reviews = async () => (await boss("GET", "/reviews")).data;
-const decide = async (id, approve) => boss("POST", `/reviews/${(await reviews()).verifications.find((v) => v.binId === id).number}`, { approve });
+const decide = async (id, approve, reason = "Looked at the photo") => boss("POST", `/reviews/${(await reviews()).verifications.find((v) => v.binId === id).number}`, { approve, reason });
 const log = () => db.prepare("SELECT binId, result, reason, actor FROM decisions ORDER BY number").all().map((row) => ({ ...row }));
 
 // ---- The rules alone ----
@@ -229,15 +229,16 @@ test("the handler can change every limit, and only to sensible values", async ()
   assert.equal(await status("B003"), "Collected");
 });
 
-test("releasing or cancelling also ends the check", async () => {
+test("releasing also ends the check", async () => {
   await collect("B005");
   await boss("POST", "/fleet/stops/B005/release");
   assert.deepEqual([await status("B005"), owner("B005")], ["Collection Required", undefined]);
   await collect("B003");
-  await boss("PATCH", "/bins/B003/status", { status: "Pending" });
+  assert.equal((await boss("PATCH", "/bins/B003/status", { status: "Pending" })).data.code, "beingChecked");
+  await boss("POST", "/fleet/stops/B003/release");
   await collect("B004");
   await boss("DELETE", "/fleet/drivers/D1"); // D1 is a sample driver: the reset brings it back
-  assert.deepEqual([await status("B003"), await status("B004")], ["Pending", "Collection Required"]);
+  assert.deepEqual([await status("B003"), await status("B004")], ["Collection Required", "Collection Required"]);
   assert.deepEqual((await reviews()).verifications, []);
   assert.deepEqual(log().map((row) => [row.binId, row.result]), [["B005", "released"], ["B003", "released"], ["B004", "released"]]);
   seconds(400); // nothing left to finish
@@ -246,15 +247,48 @@ test("releasing or cancelling also ends the check", async () => {
   drivers.D1 = null;
 });
 
+test("the handler must give a reason, and the log and the driver show it", async () => {
+  const mine = await loginAs("driver-D1");
+  await mine("PUT", "/my/duty", { isOnline: true });
+  await collect("B005", {}, mine);
+  const [{ number }] = (await reviews()).verifications;
+  for (const reason of [undefined, "", "  ", "ok", 5, "x".repeat(201)]) {
+    assert.equal((await boss("POST", `/reviews/${number}`, { approve: false, reason })).data.code, "needsReason", String(reason));
+  }
+  assert.equal(await status("B005"), "Verifying");
+  await boss("POST", `/reviews/${number}`, { approve: false, reason: "  Photo shows a full bin " });
+  const [latest] = (await reviews()).log;
+  assert.deepEqual([latest.result, latest.reason, latest.note, latest.actor], ["rejected", "noGps", "Photo shows a full bin", "boss"]);
+  assert.equal((await mine("GET", "/my/route")).data.rejected.B005.note, "Photo shows a full bin");
+});
+
+test("a stop that still waits for the sensor cannot be approved or rejected", async () => {
+  const mine = await loginAs("driver-D1");
+  await mine("PUT", "/my/duty", { isOnline: true });
+  await collect("B005", at("B005"), mine);
+  const [{ number, state }] = (await reviews()).verifications;
+  assert.equal(state, "waiting");
+  for (const approve of [true, false]) {
+    const answer = await boss("POST", `/reviews/${number}`, { approve, reason: "I am in a hurry" });
+    assert.deepEqual([answer.code, answer.data.code], [409, "notInReview"]);
+  }
+  for (const choice of ["Pending", "Collection Required"]) {
+    assert.equal((await boss("PATCH", "/bins/B005/status", { status: choice })).data.code, "beingChecked");
+    assert.equal((await boss("PUT", "/bins/B005", { status: choice })).data.code, "beingChecked");
+  }
+  assert.deepEqual([await status("B005"), owner("B005")], ["Verifying", "D1"]);
+  assert.equal((await boss("PUT", "/bins/B005", { location: "Dadar" })).code, 200); // other changes are fine
+});
+
 test("only the handler decides, once, and sees the log", async () => {
   const mine = await loginAs("driver-D1");
   await mine("PUT", "/my/duty", { isOnline: true });
   await collect("B005", {}, mine);
   const [{ number }] = (await reviews()).verifications;
-  assert.equal((await mine("POST", `/reviews/${number}`, { approve: true })).code, 403);
+  assert.equal((await mine("POST", `/reviews/${number}`, { approve: true, reason: "me" })).code, 403);
   assert.equal((await mine("POST", "/bins/B005/simulate-empty", { level: 5 })).code, 403);
-  assert.equal((await boss("POST", `/reviews/${number}`, { approve: "yes" })).code, 400);
-  const codes = (await Promise.all([1, 2].map(() => boss("POST", `/reviews/${number}`, { approve: true })))).map((res) => res.code).sort();
+  assert.equal((await boss("POST", `/reviews/${number}`, { approve: "yes", reason: "Fine" })).code, 400);
+  const codes = (await Promise.all([1, 2].map(() => boss("POST", `/reviews/${number}`, { approve: true, reason: "Fine" })))).map((res) => res.code).sort();
   assert.deepEqual(codes, [200, 409]);
   const [latest] = (await reviews()).log;
   assert.deepEqual([latest.result, latest.actor, latest.binId, latest.driverName], ["approved", "boss", "B005", "Asha Patil"]);

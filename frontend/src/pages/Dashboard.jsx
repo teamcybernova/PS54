@@ -4,7 +4,6 @@ import BinGauge from "../components/BinGauge.jsx";
 import { PriorityLabel, PriorityLegend } from "../components/Labels.jsx";
 import { Empty } from "../components/States.jsx";
 import { useData } from "../services/DataContext.jsx";
-import { setStatus } from "../services/api.js";
 import DriverPicker from "../fleet/DriverPicker.jsx";
 import { useFleet } from "../fleet/FleetContext.jsx";
 import { routeOf } from "../fleet/fleet.js";
@@ -12,7 +11,7 @@ import { ft } from "../fleet/text.js";
 import { t, tv, tp } from "../i18n/index.js";
 
 export default function Dashboard() {
-  const { bins, stats, settings, run } = useData();
+  const { bins, stats, settings } = useData();
 
   const { fleet, selected } = useFleet();
   const driverStops = selected && routeOf(fleet, selected.id).stops; // null: no driver is highlighted
@@ -99,13 +98,6 @@ export default function Dashboard() {
                 <span className="queue-place">{tp(bin.location)}</span>
                 <span className="number">{bin.fillPercentage}%</span>
                 <PriorityLabel priority={bin.priority} />
-                <button
-                  className="button"
-                  aria-label={`${t("markCollected")}: ${bin.id}`}
-                  onClick={() => run(() => setStatus(bin.id, "Collected"), t("collectedToast", { id: bin.id }))}
-                >
-                  {t("markCollected")}
-                </button>
               </li>
             ))}
           </ul>

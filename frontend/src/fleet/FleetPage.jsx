@@ -50,7 +50,7 @@ function Summary() {
   );
 }
 
-function DriverRow({ driver, busy, onCollect, onDialog }) {
+function DriverRow({ driver, onDialog }) {
   const { bins, run } = useData();
   const { fleet, select } = useFleet();
   const navigate = useNavigate();
@@ -60,7 +60,6 @@ function DriverRow({ driver, busy, onCollect, onDialog }) {
   const binOf = (id) => bins.find((bin) => bin.id === id);
   const isChecked = (id) => ["Verifying", "Partly collected"].includes(binOf(id)?.status);
   const checked = stops.filter(isChecked).length;
-  const [first] = stops.filter((id) => !isChecked(id));
   const blocked = !driver.isOnline && !truck;
 
   const toggle = () => run(() => api.setDuty(driver.id, !driver.isOnline), (result) =>
@@ -134,7 +133,6 @@ function DriverRow({ driver, busy, onCollect, onDialog }) {
         <Menu
           label={t("manage")} name={driver.name}
           items={[
-            first && { label: ft("mark", { id: first }), Icon: Check, disabled: busy, onClick: () => onCollect(first) },
             driver.isOnline && { label: t("routeMap"), Icon: Map, onClick: () => { select(driver.id); navigate("/map"); } },
             { label: t("edit"), Icon: Pencil, onClick: () => onDialog("editDriver", driver) },
             driver.load.collectedL > 0 && { label: t("confirmUnloaded"), Icon: Truck, onClick: () => run(() => api.confirmUnloaded(truck.id), t("unloadedToast", { id: truck.plate })) },
@@ -151,7 +149,6 @@ function DriverRow({ driver, busy, onCollect, onDialog }) {
 export default function FleetPage() {
   const { bins, run } = useData();
   const { fleet, waiting } = useFleet();
-  const [busy, setBusy] = useState(false);
   // { type: "createLogin", "editDriver", "deleteDriver", "editTruck", "deleteTruck", "move" or "release", item }
   const [dialog, setDialog] = useState(null);
   const open = (type, item) => setDialog({ type, item });
@@ -171,13 +168,6 @@ export default function FleetPage() {
     return stops.length > 0 && `${t("assignedStops")}: ${stops.join(", ")}`;
   };
 
-  // The handler can do this for a driver, for example when a phone is broken.
-  async function collect(id) {
-    setBusy(true);
-    await run(() => api.setStatus(id, "Collected"), t("collectedToast", { id }));
-    setBusy(false);
-  }
-
   return (
     <>
       <header className="page-header"><h1>{ft("fleet")}</h1></header>
@@ -194,7 +184,7 @@ export default function FleetPage() {
                 <tr>{["driver", "duty", "lastGps", "route", "action"].map((key) => <th key={key}>{ft(key)}</th>)}</tr>
               </thead>
               <tbody>
-                {onlineFirst.map((driver) => <DriverRow key={driver.id} driver={driver} busy={busy} onCollect={collect} onDialog={open} />)}
+                {onlineFirst.map((driver) => <DriverRow key={driver.id} driver={driver} onDialog={open} />)}
               </tbody>
             </table>
           </div>

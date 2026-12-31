@@ -61,6 +61,16 @@
 .badge.overdue svg { vertical-align: -2px; }
 .stop-actions .link-like { grid-column: 1 / -1; border-color: transparent; text-decoration: underline; }
 
+/* The route in Google Maps. */
+.maps-route ol { margin: 0 0 12px; padding-inline-start: 24px; list-style: decimal; }
+.maps-route > .button { width: 100%; min-height: 52px; white-space: normal; }
+.maps-route > .muted { margin: 10px 0 0; }
+.leg-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.leg-buttons .button { min-height: 48px; padding-inline: 8px; white-space: normal; }
+.route-updated { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border: 2px solid var(--marigold); border-radius: 12px; font-weight: 600; }
+.route-updated svg { flex: none; }
+[dir="rtl"] .leg-buttons svg { transform: scaleX(-1); }
+
 /* Reports, QR codes and the page for citizens. */
 .day-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 8px 24px; }
 .day-groups h3 svg { vertical-align: -3px; }

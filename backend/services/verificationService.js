@@ -26,7 +26,7 @@ const newLevels = ({ binId, afterReading }) =>
     .all(binId, afterReading).map((row) => row.level);
 
 // The fullest level since the driver got this stop, so emptying it before pressing the button counts.
-export function baselineOf(bin) {
+function baselineOf(bin) {
   const { assignedAt, levelAtStart } = db.prepare("SELECT assignedAt, levelAtStart FROM assignments WHERE binId = ?").get(bin.id);
   const { top } = db.prepare("SELECT MAX(level) AS top FROM readings WHERE binId = ? AND accepted = 1 AND at >= ?").get(bin.id, assignedAt);
   return Math.max(bin.fillPercentage, levelAtStart ?? 0, top ?? 0);
@@ -60,14 +60,14 @@ function levelAfter(check, state) {
 }
 
 // Saves the new state, changes the dustbin and writes the log.
-function finish(check, { state, reason = null, level = check.level }, actor, { keepStatus } = {}) {
+function finish(check, { state, reason = null, level = check.level, note = null }, actor) {
   const isOpen = state === "review" || state === "partly";
   if (state !== "review" && state !== "cancelled") addRemoved(check, level);
-  db.prepare("UPDATE verifications SET state = ?, reason = ?, level = ?, endedAt = ?, decidedBy = ? WHERE number = ?")
-    .run(state, reason, level, isOpen ? null : now(), actor, check.number);
+  db.prepare("UPDATE verifications SET state = ?, reason = ?, level = ?, note = ?, endedAt = ?, decidedBy = ? WHERE number = ?")
+    .run(state, reason, level, note, isOpen ? null : now(), actor, check.number);
   const limits = Object.fromEntries(["verifiedMax", "partlyMax", "minDrop", "gpsMetres"].map((name) => [name, getSetting(name)]));
-  logDecision({ binId: check.binId, driverId: check.driverId, result: state, reason, level, baseline: check.baseline, distanceM: check.distanceM, actor, details: limits });
-  if (keepStatus || !STATUS_AFTER[state]) return;
+  logDecision({ binId: check.binId, driverId: check.driverId, result: state, reason, level, baseline: check.baseline, distanceM: check.distanceM, actor, note, details: limits });
+  if (!STATUS_AFTER[state]) return;
 
   const changes = { status: STATUS_AFTER[state] };
   // The handler says it is empty. A simulated sensor believes that; a real one keeps measuring.
@@ -102,20 +102,28 @@ export function reportForChecks() {
 
 const reasonOf = (check) => (check.state === "partly" ? "partly" : check.reason);
 
-export function decide(number, approve, actor) {
+const REASON_LENGTH = { min: 3, max: 200 };
+
+// Only for a stop that is in review: the sensor or GPS could not prove it.
+export function decide(number, approve, reason, actor) {
   if (typeof approve !== "boolean") throw new AppError(400, "approve must be true or false.");
+  const note = typeof reason === "string" ? reason.trim() : "";
+  if (note.length < REASON_LENGTH.min || note.length > REASON_LENGTH.max) {
+    throw new AppError(400, `Enter a reason (${REASON_LENGTH.min} to ${REASON_LENGTH.max} characters).`, undefined, "needsReason");
+  }
   inTransaction(() => {
     const check = db.prepare(`SELECT * FROM verifications WHERE number = ? AND state IN ${OPEN}`).get(Number(number) || 0);
     if (!check) throw new AppError(409, "This was already decided.", undefined, "alreadyDecided");
+    if (check.state === "waiting") throw new AppError(409, "The sensor is still checking this stop.", undefined, "notInReview");
     const state = approve ? "approved" : "rejected";
-    finish(check, { state, reason: reasonOf(check), level: levelAfter(check, state) }, actor);
+    finish(check, { state, reason: reasonOf(check), level: levelAfter(check, state), note }, actor);
   });
 }
 
-// The handler changed the status in another way, or took the stop away. keepStatus: the caller sets it.
-export function endCheck(binId, state, actor = "handler", options) {
+// The handler took the stop away.
+export function endCheck(binId, state, actor = "handler") {
   const check = openCheck(binId);
-  if (check) finish(check, { state, reason: reasonOf(check), level: levelAfter(check, state) }, actor, options);
+  if (check) finish(check, { state, reason: reasonOf(check), level: levelAfter(check, state) }, actor);
 }
 
 export function cancelCheck(number, driverId, actor) {
@@ -146,7 +154,7 @@ export function getReviews() {
 // For the driver's screen: what happens with each stop that was marked, and which were rejected.
 export function checksOf(driverId) {
   const latest = db.prepare(
-    `SELECT binId, state, reason, level, startedAt FROM verifications
+    `SELECT binId, state, reason, note, level, startedAt FROM verifications
      WHERE number IN (SELECT MAX(v.number) FROM verifications v JOIN assignments a ON a.binId = v.binId AND a.driverId = v.driverId
                       WHERE v.driverId = ? AND v.startedAt >= a.assignedAt GROUP BY v.binId)`
   ).all(driverId);

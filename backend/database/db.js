@@ -271,6 +271,8 @@ addColumn("bins", "sizeL", `REAL NOT NULL DEFAULT ${DEFAULT_BIN_LITRES}`);
 addColumn("bins", "onHold", "INTEGER NOT NULL DEFAULT 0"); // 1: the handler decided that nobody collects it now
 addColumn("bins", "highSince", "TEXT"); // since when it has been High
 addColumn("drivers", "heartbeatAt", "TEXT"); // when the driver's app was last heard
+addColumn("verifications", "note", "TEXT"); // the reason that the handler typed in
+addColumn("decisions", "note", "TEXT");
 addColumn("drivers", "phone", "TEXT"); // for SMS
 addColumn("completedStops", "lat", "REAL");
 addColumn("completedStops", "lng", "REAL");

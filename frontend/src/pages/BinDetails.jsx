@@ -19,6 +19,7 @@ export default function BinDetails() {
   const [dialog, setDialog] = useState(null); // "edit" or "delete"
 
   const bin = bins.find((item) => item.id === id.toUpperCase());
+  const isChecked = ["Verifying", "Partly collected"].includes(bin?.status); // then only the review decides
   const back = <Link to="/bins" className="back"><ArrowLeft size={18} aria-hidden="true" /> {t("allBins")}</Link>;
   if (!bin) return <>{back}<p>{t("missingBin", { id })}</p></>;
 
@@ -58,14 +59,14 @@ export default function BinDetails() {
           <div className="button-row">
             {settings.statuses.map((status) => (
               <button
-                key={status} className="button" disabled={status === bin.status}
+                key={status} className="button" disabled={status === bin.status || isChecked}
                 onClick={() => run(() => setStatus(bin.id, status), t("statusToast", { id: bin.id, status: tv(status) }))}
               >
                 {tv(status)}
               </button>
             ))}
           </div>
-          <p className="muted">{t("collectedHint")}</p>
+          <p className="muted">{t(isChecked ? "beingChecked" : "statusNote")}</p>
           {bin.sensor.type !== "real" && <div className="button-row"><EmptyingButtons id={bin.id} /></div>}
         </div>
         <SensorPanel bin={bin} />

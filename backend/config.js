@@ -155,9 +155,9 @@ export const UNDO_EXTRA_SECONDS = 20;
 // A driver's GPS position counts as live for this long.
 export const GPS_FRESH_MINUTES = 2;
 
-// The statuses that the handler can choose. The last two come only from marking a stop as collected.
-export const STATUSES = ["Pending", "Collection Required", "Collected"];
-export const ALL_STATUSES = [...STATUSES, "Verifying", "Partly collected"];
+// The statuses that the handler can choose. The others come only from a driver, a sensor or a review.
+export const STATUSES = ["Pending", "Collection Required"];
+export const ALL_STATUSES = [...STATUSES, "Collected", "Verifying", "Partly collected"];
 export const PRIORITIES = ["Low", "Medium", "High"];
 
 // Where the collection trucks start. SIMULATED.

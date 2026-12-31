@@ -2,11 +2,7 @@
 import { db, inTransaction } from "../database/db.js";
 import { assignWaitingBins, completeStop, mustStillFit, ownerOf, unlock } from "./assignmentService.js";
 import { calculatePriority } from "./priorityService.js";
-import { logDecision } from "./decisionLog.js";
-import { addRemoved, truckOf } from "./loadService.js";
 import { addReading } from "./readingService.js";
-import { getSetting } from "./settingsService.js";
-import { baselineOf, endCheck } from "./verificationService.js";
 import { COLLECTION_REQUIRED_AT, DEFAULT_BIN_LITRES, PICKUP_MIN_DROP, PICKUP_MAX_LEFT } from "../config.js";
 import { AppError } from "../middleware/errorHandler.js";
 
@@ -42,7 +38,7 @@ export function createBin(input) {
     longitude: input.longitude,
     fillPercentage: input.fillPercentage,
     priority: calculatePriority(input.fillPercentage),
-    status: input.status ?? statusAfterFillChange("Pending", 0, input.fillPercentage),
+    status: input.status ?? statusAfterFillChange({ status: "Pending", fillPercentage: 0 }, input.fillPercentage, "manual"),
     lastUpdated: new Date().toISOString(),
     sizeL: input.sizeL ?? DEFAULT_BIN_LITRES,
   };
@@ -57,7 +53,7 @@ export function createBin(input) {
 }
 
 // details: { source, distanceCm } of a reading, { distanceM, collectedFrom } of a driver's collection,
-// { verdict: true } when verificationService.js decided, or { actor }: the handler who did it.
+// { verdict: true }: verificationService.js decided about a stop.
 export function updateBin(id, changes, details) {
   return inTransaction(() => {
     const bin = changeBin(id, changes, details);
@@ -67,36 +63,25 @@ export function updateBin(id, changes, details) {
 }
 
 const BEING_CHECKED = ["Verifying", "Partly collected"]; // locked, until the sensor or the handler decides
-const lastBaseline = (id) => db.prepare("SELECT baseline FROM verifications WHERE binId = ? ORDER BY number DESC LIMIT 1").get(id)?.baseline ?? 0;
 
 // Every change to a bin goes through here, so the priority, the timestamp
 // and the driver's route can never be forgotten.
-function changeBin(id, changes, { source = "manual", distanceCm, verdict, actor, collectedFrom, ...stop } = {}) {
+function changeBin(id, changes, { source = "manual", distanceCm, verdict, collectedFrom, ...stop } = {}) {
   const old = getBin(id);
   if (isReal(old.id) && source !== "sensor" && "fillPercentage" in changes) {
     throw new AppError(409, `Dustbin ${old.id} has a real sensor. Only the sensor can change its level.`, undefined, "realSensor");
   }
   const driverId = ownerOf(old.id);
-  // The handler chose a status while the stop was being checked: that is the decision.
+  // Only the sensor or a review decides about a stop that is being checked (verificationService.js).
   if (changes.status && !verdict && BEING_CHECKED.includes(old.status)) {
-    const result = { Collected: "approved", "Collection Required": "rejected", Pending: "released" }[changes.status];
-    endCheck(old.id, result, actor, { keepStatus: true });
-    collectedFrom = driverId ? Math.max(old.fillPercentage, lastBaseline(old.id)) : undefined;
-  }
-  // The handler marked the stop of a driver as collected: its waste is in that truck.
-  else if (driverId && changes.status === "Collected" && !verdict) {
-    collectedFrom = baselineOf(old);
-    // Without a lower reading nobody knows what is left, and it counts as empty.
-    const left = changes.fillPercentage ?? (collectedFrom - old.fillPercentage >= getSetting("minDrop") ? old.fillPercentage : null);
-    logDecision({ binId: old.id, driverId, result: "approved", level: left, baseline: collectedFrom, actor: actor ?? "handler" });
-    addRemoved({ binId: old.id, driverId, truckId: truckOf(driverId)?.id, baseline: collectedFrom, startedAt: new Date().toISOString() }, left);
+    throw new AppError(409, "This stop is being checked. Decide about it in the review.", undefined, "beingChecked");
   }
   const bin = { ...old, ...changes, id: old.id };
 
   bin.priority = calculatePriority(bin.fillPercentage);
   if (!changes.status) {
     // A bin on a driver's route stays there until somebody says it was collected.
-    bin.status = driverId ? old.status : statusAfterFillChange(old, bin.fillPercentage);
+    bin.status = driverId ? old.status : statusAfterFillChange(old, bin.fillPercentage, source);
   }
   bin.lastUpdated = new Date().toISOString();
 
@@ -150,10 +135,11 @@ export function simulateAll(min = 3, max = 15, source = "demo") {
 }
 
 // Chooses the status when the fill level changes and nobody picked one.
-function statusAfterFillChange({ status: oldStatus, fillPercentage: oldFill, wanted, onHold }, newFill) {
+function statusAfterFillChange({ status: oldStatus, fillPercentage: oldFill, wanted, onHold }, newFill, source) {
   if (newFill === oldFill) return oldStatus;
-  // A sudden drop to nearly empty means the driver picked the waste up.
-  if (newFill <= PICKUP_MAX_LEFT && oldFill - newFill >= PICKUP_MIN_DROP) return "Collected";
+  // A sensor that sees a sudden drop to nearly empty: somebody picked the waste up.
+  // A level that was typed in proves nothing.
+  if (source !== "manual" && newFill <= PICKUP_MAX_LEFT && oldFill - newFill >= PICKUP_MIN_DROP) return "Collected";
   if (newFill >= COLLECTION_REQUIRED_AT || wanted || onHold) return "Collection Required";
   if (oldStatus === "Collected" && newFill < oldFill) return "Collected";
   return "Pending";

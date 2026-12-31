@@ -15,7 +15,7 @@ export const list = (req, res) => {
 };
 export const getOne = (req, res) => res.json(describe(bins.getBin(req.params.id)));
 export const create = (req, res) => res.status(201).json(describe(bins.createBin(req.cleanBody)));
-export const update = (req, res) => res.json(describe(bins.updateBin(req.params.id, req.cleanBody, { actor: req.user.username })));
+export const update = (req, res) => res.json(describe(bins.updateBin(req.params.id, req.cleanBody)));
 
 export const simulateEmpty = (req, res) => res.json(describe(simulateEmptying(req.params.id, req.body?.level)));
 
@@ -29,10 +29,4 @@ export const remove = (req, res) => {
   res.json({ message: `Dustbin ${bin.id} was deleted.` });
 };
 
-// Marking a bin as collected with emptyBin: true also sets its fill to 0%.
-export const updateStatus = (req, res) => {
-  const changes = { status: req.cleanBody.status };
-  // A real sensor reports by itself that the bin is empty.
-  if (changes.status === "Collected" && req.body.emptyBin === true && !bins.isReal(req.params.id.toUpperCase())) changes.fillPercentage = 0;
-  res.json(describe(bins.updateBin(req.params.id, changes, { actor: req.user.username })));
-};
+export const updateStatus = (req, res) => res.json(describe(bins.updateBin(req.params.id, { status: req.cleanBody.status })));

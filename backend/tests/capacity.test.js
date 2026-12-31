@@ -306,21 +306,6 @@ test("a stop pressed before the unloading and decided before the confirmation is
   assert.equal((await loadOf("D1")).collectedL, 0);
 });
 
-test("the handler marks a stop that the driver already emptied: the full amount counts", async () => {
-  await duty(D1, true);
-  await boss("POST", "/bins/B005/simulate-empty", { level: 5 });
-  await boss("PATCH", "/bins/B005/status", { status: "Collected", emptyBin: true });
-  assert.equal((await loadOf("D1")).collectedL, 228); // 95% of 240
-  assert.equal((await boss("GET", "/collections")).data.recent[0].fillPercentage, 95);
-});
-
-test("the handler marks a stop as collected after a rejected try: nothing counts twice", async () => {
-  await duty(D1, true);
-  await collect("B005", 45); // 120 litres
-  await boss("PATCH", "/bins/B005/status", { status: "Collected", emptyBin: true });
-  assert.equal((await loadOf("D1")).collectedL, 228);
-});
-
 test("waste that arrives between two tries counts too", async () => {
   await duty(D1, true);
   await collect("B005", 45); // 95 -> 45: 120 litres
@@ -337,4 +322,18 @@ test("a truck above its limit can still get another plate or more volume, but no
   assert.equal((await boss("PUT", "/fleet/trucks/T1", { plate: "NEW 9" })).code, 200);
   assert.equal((await volume(520)).code, 200);
   assert.equal((await volume(510)).code, 409);
+});
+
+test("the driver sees every later trip with its places, for the links to the map", async () => {
+  await volume(300); // one full dustbin for each trip
+  await duty(D1, true);
+  const { stops, laterTrips, nextTrip } = (await D1("GET", "/my/route")).data;
+  assert.equal(stops.length, 1);
+  assert.equal(laterTrips.length, 4);
+  assert.equal(nextTrip, laterTrips[0].length);
+  const ids = [stops, ...laterTrips].flat().map((bin) => bin.id).sort();
+  assert.deepEqual(ids, ["B003", "B004", "B005", "B011", "B014"]);
+  const [[first]] = laterTrips;
+  assert.deepEqual(Object.keys(first).sort(), ["id", "latitude", "location", "longitude"]);
+  assert.deepEqual(laterTrips.map((trip) => trip.map((bin) => bin.id)), (await fleet()).nextTrips.D1); // in the planned order
 });

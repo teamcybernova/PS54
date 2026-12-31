@@ -48,6 +48,6 @@ export function decideReport(number, decision, actor) {
     db.prepare("UPDATE citizenReports SET decision = ?, decidedBy = ?, decidedAt = ? WHERE number = ?").run(decision, actor, now(), report.number);
     logDecision({ binId: report.binId, result: `report-${decision}`, reason: `citizen-${report.kind}`, actor });
     const { status } = getBin(report.binId);
-    if (decision === "collect" && ["Pending", "Collected"].includes(status)) updateBin(report.binId, { status: "Collection Required" }, { actor });
+    if (decision === "collect" && ["Pending", "Collected"].includes(status)) updateBin(report.binId, { status: "Collection Required" });
   });
 }

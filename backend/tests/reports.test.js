@@ -102,12 +102,6 @@ test("overdue but collected later the same day is not missed", async () => {
   assert.deepEqual((await report()).day.missed, []);
 });
 
-test("a stop that the handler marks as collected for the driver counts", async () => {
-  await duty(true);
-  await boss("PATCH", "/bins/B005/status", { status: "Collected", emptyBin: true });
-  assert.deepEqual((await report()).day.collected.map((item) => item.binId), ["B005"]);
-});
-
 // ---- Citizens ----
 
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(300, 7)]).toString("base64");

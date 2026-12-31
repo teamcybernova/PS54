@@ -9,7 +9,7 @@ const everything = () => ({ ...verifications.getReviews(), problems: problems.ge
 export const all = (req, res) => res.json(everything());
 
 export const decide = (req, res) => {
-  verifications.decide(req.params.number, req.body?.approve, req.user.username);
+  verifications.decide(req.params.number, req.body?.approve, req.body?.reason, req.user.username);
   res.json(everything());
 };
 export const decideProblem = (req, res) => {
