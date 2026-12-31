@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { sampleBins } from "./sampleBins.js";
+import { sampleTrucks, sampleDrivers } from "./sampleFleet.js";
 import { calculatePriority } from "../services/priorityService.js";
 import { COLLECTION_REQUIRED_AT } from "../config.js";
 
@@ -11,6 +12,9 @@ const folder = path.dirname(fileURLToPath(import.meta.url));
 const dbFile = process.env.DB_FILE || path.join(folder, "waste.db");
 
 export const db = new DatabaseSync(dbFile);
+
+// Wait for the setup script instead of failing when both use the file at once.
+db.exec("PRAGMA busy_timeout = 3000");
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS bins (
@@ -41,11 +45,70 @@ db.exec(`
     accuracy       REAL,
     updatedAt      TEXT NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS trucks (
+    id             TEXT PRIMARY KEY,
+    plate          TEXT NOT NULL UNIQUE
+  );
+
+  -- UNIQUE on assignedTruckId: one truck can have only one driver.
+  CREATE TABLE IF NOT EXISTS drivers (
+    id              TEXT PRIMARY KEY,
+    name            TEXT NOT NULL,
+    assignedTruckId TEXT UNIQUE REFERENCES trucks (id) ON DELETE SET NULL,
+    isOnline        INTEGER NOT NULL DEFAULT 0 CHECK (isOnline IN (0, 1)),
+    lat             REAL NOT NULL,
+    lng             REAL NOT NULL,
+    area            TEXT,
+    lastSeenAt      TEXT NOT NULL,
+    gpsAt           TEXT -- when the driver's own device last sent its position
+  );
+
+  -- Who must collect which dustbin. binId is the primary key, so the database itself
+  -- refuses to give one dustbin to two drivers.
+  CREATE TABLE IF NOT EXISTS assignments (
+    binId          TEXT PRIMARY KEY REFERENCES bins (id) ON DELETE CASCADE,
+    driverId       TEXT NOT NULL REFERENCES drivers (id) ON DELETE CASCADE,
+    position       INTEGER NOT NULL, -- place in the driver's visit order
+    assignedAt     TEXT NOT NULL
+  );
+
+  -- Stops that drivers finished. thisTrip = 1 counts in the driver's progress.
+  CREATE TABLE IF NOT EXISTS completedStops (
+    number         INTEGER PRIMARY KEY AUTOINCREMENT,
+    binId          TEXT NOT NULL,
+    location       TEXT NOT NULL,
+    driverId       TEXT NOT NULL REFERENCES drivers (id) ON DELETE CASCADE,
+    completedAt    TEXT NOT NULL,
+    thisTrip       INTEGER NOT NULL DEFAULT 1
+  );
+
+  -- A driver account belongs to one driver. A handler (admin) has no driver.
+  CREATE TABLE IF NOT EXISTS users (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    username       TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    passwordHash   TEXT NOT NULL,
+    role           TEXT NOT NULL CHECK (role IN ('handler', 'driver')),
+    driverId       TEXT UNIQUE REFERENCES drivers (id) ON DELETE CASCADE,
+    createdAt      TEXT NOT NULL,
+    CHECK ((role = 'driver') = (driverId IS NOT NULL))
+  );
+
+  -- Only a hash of the cookie is saved, so a copy of this file cannot be used to log in.
+  CREATE TABLE IF NOT EXISTS sessions (
+    tokenHash      TEXT PRIMARY KEY,
+    userId         INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    expiresAt      TEXT NOT NULL
+  );
 `);
 
 // Runs several database changes together: either all succeed or none do.
+// Inside another inTransaction it simply joins the outer one.
+let open = false;
 export function inTransaction(work) {
-  db.exec("BEGIN");
+  if (open) return work();
+  db.exec("BEGIN IMMEDIATE");
+  open = true;
   try {
     const result = work();
     db.exec("COMMIT");
@@ -53,6 +116,8 @@ export function inTransaction(work) {
   } catch (error) {
     db.exec("ROLLBACK");
     throw error;
+  } finally {
+    open = false;
   }
 }
 
@@ -72,11 +137,39 @@ export function loadSampleData() {
   });
 }
 
-// First run only: fill the empty database with sample bins.
-// (user_version stops the samples coming back if you delete every bin yourself.)
-if (db.prepare("PRAGMA user_version").get().user_version === 0) {
-  loadSampleData();
-  db.exec("PRAGMA user_version = 1");
+// Puts the sample trucks and drivers back. Drivers the handler added are deleted together
+// with their logins; the logins of the sample drivers stay.
+export function loadSampleFleet() {
+  inTransaction(() => {
+    const marks = (list) => list.map(() => "?").join(", ");
+    const ids = (list) => list.map(([id]) => id);
+    db.exec("DELETE FROM assignments; DELETE FROM completedStops; UPDATE drivers SET assignedTruckId = NULL;");
+    db.prepare(`DELETE FROM drivers WHERE id NOT IN (${marks(sampleDrivers)})`).run(...ids(sampleDrivers));
+    db.exec("DELETE FROM trucks");
+    for (const truck of sampleTrucks) db.prepare("INSERT INTO trucks (id, plate) VALUES (?, ?)").run(...truck);
+
+    const now = new Date().toISOString();
+    for (const [id, name, truckId, binId] of sampleDrivers) {
+      const [, area, lat, lng] = sampleBins.find(([sampleId]) => sampleId === binId);
+      db.prepare(
+        `INSERT INTO drivers (id, name, assignedTruckId, isOnline, lat, lng, area, lastSeenAt, gpsAt)
+         VALUES (?, ?, ?, 0, ?, ?, ?, ?, NULL)
+         ON CONFLICT (id) DO UPDATE SET name = excluded.name, assignedTruckId = excluded.assignedTruckId,
+           isOnline = 0, lat = excluded.lat, lng = excluded.lng, area = excluded.area,
+           lastSeenAt = excluded.lastSeenAt, gpsAt = NULL`
+      ).run(id, name, truckId, lat, lng, area, now);
+    }
+  });
+}
+
+// First run only: fill the empty database with sample data.
+// (user_version stops the samples coming back if you delete everything yourself.
+// 0 = new file, 1 = a file from before the fleet was stored here.)
+const { user_version: version } = db.prepare("PRAGMA user_version").get();
+if (version < 1) loadSampleData();
+if (version < 2) {
+  loadSampleFleet();
+  db.exec("PRAGMA user_version = 2");
 }
 
 // If the thresholds in config.js were changed, correct the saved priorities.

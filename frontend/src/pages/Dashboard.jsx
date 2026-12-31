@@ -6,7 +6,7 @@ import { useData } from "../services/DataContext.jsx";
 import { setStatus } from "../services/api.js";
 import DriverPicker from "../fleet/DriverPicker.jsx";
 import { useFleet } from "../fleet/FleetContext.jsx";
-import { routeOf } from "../fleet/dispatch.js";
+import { routeOf } from "../fleet/fleet.js";
 import { ft } from "../fleet/text.js";
 import { t, tv, tp } from "../i18n/index.js";
 

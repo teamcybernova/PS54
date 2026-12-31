@@ -1,9 +1,12 @@
 import { Router } from "express";
 import * as system from "../controllers/systemController.js";
+import { allow } from "../middleware/auth.js";
 
 const router = Router(); // every address here starts with /api
 
-router.get("/health", system.health);
+router.get("/health", system.health); // the only one here that works without a login
+
+router.use(allow("handler"));
 router.get("/settings", system.settings);
 router.get("/dashboard/stats", system.stats);
 router.get("/collections", system.collections);

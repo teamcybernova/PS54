@@ -1,5 +1,6 @@
 // Everything that reads or changes bins in the database.
 import { db, inTransaction } from "../database/db.js";
+import { assignWaitingBins, completeStop, ownerOf, unlock } from "./assignmentService.js";
 import { calculatePriority } from "./priorityService.js";
 import { COLLECTION_REQUIRED_AT, PICKUP_MIN_DROP, PICKUP_MAX_LEFT } from "../config.js";
 import { AppError } from "../middleware/errorHandler.js";
@@ -40,18 +41,29 @@ export function createBin(input) {
     `INSERT INTO bins VALUES
      (:id, :location, :latitude, :longitude, :fillPercentage, :priority, :status, :lastUpdated)`
   ).run(bin);
+  assignWaitingBins();
   return getBin(id);
 }
 
-// Every change to a bin goes through here, so the priority and the
-// timestamp can never be forgotten.
 export function updateBin(id, changes) {
+  return inTransaction(() => {
+    const bin = changeBin(id, changes);
+    assignWaitingBins(); // it may be full now
+    return bin;
+  });
+}
+
+// Every change to a bin goes through here, so the priority, the timestamp
+// and the driver's route can never be forgotten.
+function changeBin(id, changes) {
   const old = getBin(id);
+  const driverId = ownerOf(old.id);
   const bin = { ...old, ...changes, id: old.id };
 
   bin.priority = calculatePriority(bin.fillPercentage);
   if (!changes.status) {
-    bin.status = statusAfterFillChange(old.status, old.fillPercentage, bin.fillPercentage);
+    // A bin on a driver's route stays there until somebody says it was collected.
+    bin.status = driverId ? old.status : statusAfterFillChange(old.status, old.fillPercentage, bin.fillPercentage);
   }
   bin.lastUpdated = new Date().toISOString();
 
@@ -62,6 +74,9 @@ export function updateBin(id, changes) {
        lastUpdated = :lastUpdated
      WHERE id = :binId`
   ).run({ ...rest, binId });
+
+  if (driverId && bin.status === "Collected") completeStop(bin, driverId);
+  else if (driverId && bin.status !== "Collection Required") unlock(bin.id); // the handler cancelled it
 
   // Keep a history of collections for the analytics page.
   if (bin.status === "Collected" && old.status !== "Collected") {
@@ -80,14 +95,16 @@ export function deleteBin(id) {
 
 // Pretends time has passed: every bin gains between min% and max% waste.
 export function simulateAll(min = 3, max = 15) {
-  return inTransaction(() =>
-    getAllBins().map((bin) => {
+  return inTransaction(() => {
+    const changed = getAllBins().map((bin) => {
       if (bin.fillPercentage >= 100) return bin;
       const added = min + Math.floor(Math.random() * (max - min + 1));
       if (added === 0) return bin;
-      return updateBin(bin.id, { fillPercentage: Math.min(100, bin.fillPercentage + added) });
-    })
-  );
+      return changeBin(bin.id, { fillPercentage: Math.min(100, bin.fillPercentage + added) });
+    });
+    assignWaitingBins(); // once, so the fullest of all new bins is given out first
+    return changed;
+  });
 }
 
 // Chooses the status when the fill level changes and nobody picked one.

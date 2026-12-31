@@ -4,7 +4,8 @@ import react from "@vitejs/plugin-react";
 // The website calls "/api/..." and Vite passes those calls to the backend.
 // If you change the backend port, change it here too.
 const backendTarget = process.env.BACKEND_URL || "http://127.0.0.1:5000";
-const backend = { "/api": backendTarget };
+// xfwd tells the backend the visitor's real address, for the limit on wrong passwords.
+const backend = { "/api": { target: backendTarget, changeOrigin: true, xfwd: true } };
 
 export default defineConfig({
   plugins: [react()],

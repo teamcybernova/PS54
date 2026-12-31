@@ -1,7 +1,8 @@
 import { getDashboardStats, getCollectionHistory } from "../services/statsService.js";
 import { simulateAll } from "../services/binService.js";
 import { msToNextUpdate } from "../services/sensorService.js";
-import { loadSampleData } from "../database/db.js";
+import { assignWaitingBins } from "../services/assignmentService.js";
+import { inTransaction, loadSampleData, loadSampleFleet } from "../database/db.js";
 import { PRIORITY_THRESHOLDS, COLLECTION_REQUIRED_AT, STATUSES, PRIORITIES, DEPOT } from "../config.js";
 
 export const health = (req, res) => res.json({ status: "ok" });
@@ -10,7 +11,11 @@ export const collections = (req, res) => res.json(getCollectionHistory());
 export const simulate = (req, res) => res.json(simulateAll());
 
 export const reset = (req, res) => {
-  loadSampleData();
+  inTransaction(() => {
+    loadSampleData();
+    loadSampleFleet();
+    assignWaitingBins();
+  });
   res.json({ message: "The sample data was restored." });
 };
 

@@ -1,7 +1,7 @@
 // Chooses whose route is highlighted. Used on the Dashboard and the Route map.
 import { Link } from "react-router-dom";
 import { useFleet } from "./FleetContext.jsx";
-import { routeOf } from "./dispatch.js";
+import { routeOf } from "./fleet.js";
 import { ft } from "./text.js";
 
 export default function DriverPicker() {

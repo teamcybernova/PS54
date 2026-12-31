@@ -1,9 +1,11 @@
-// Registers trucks and drivers, and gives a truck to a driver.
+// Registers trucks and drivers, gives a truck to a driver, and edits both.
 import { useState } from "react";
+import Dialog from "../components/Dialog.jsx";
+import * as api from "../services/api.js";
 import { useData } from "../services/DataContext.jsx";
 import { useFleet } from "./FleetContext.jsx";
-import { driverOfTruck } from "./dispatch.js";
-import { tp } from "../i18n/index.js";
+import { driverOfTruck } from "./fleet.js";
+import { t, tp } from "../i18n/index.js";
 import { ft } from "./text.js";
 
 // The trucks for a drop-down. A truck that another driver has cannot be chosen.
@@ -20,53 +22,130 @@ function TruckOptions({ driverId }) {
   });
 }
 
-// One form: shows the error, or a message and empty boxes after saving.
-function FleetForm({ title, action, empty, save, message, children }) {
-  const { setToast } = useData();
-  const [values, setValues] = useState(empty);
+// The values of a form, its error message, and saving.
+function useForm(start, save, onSaved) {
+  const { attempt } = useFleet();
+  const [values, setValues] = useState(start);
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
-    const problem = save(values);
-    setError(problem ?? "");
-    if (problem) return;
-    setToast({ text: message(values) });
-    setValues(empty);
+    setBusy(true);
+    const problem = await attempt(() => save(values));
+    setBusy(false);
+    setError(problem);
+    if (!problem) onSaved(values, setValues);
   }
   const bind = (name) => ({
     value: values[name],
     onChange: (event) => { setValues({ ...values, [name]: event.target.value }); setError(""); },
   });
+  return { values, setValues, bind, submit, busy, error: error && <p className="field-error" role="alert">{error}</p> };
+}
 
+// One form: shows the error, or a message and empty boxes after saving.
+function FleetForm({ title, action, empty, save, message, children }) {
+  const { setToast } = useData();
+  const form = useForm(empty, save, (values, setValues) => {
+    setToast({ text: message(values) });
+    setValues(empty);
+  });
   return (
-    <form className="panel" onSubmit={submit} noValidate>
+    <form className="panel" onSubmit={form.submit} noValidate>
       <h2>{title}</h2>
-      {children(bind, values, setValues)}
-      {error && <p className="field-error" role="alert">{ft(error)}</p>}
-      <button className="button primary">{action}</button>
+      {children(form.bind, form.values, form.setValues)}
+      {form.error}
+      <button className="button primary" disabled={form.busy}>{action}</button>
     </form>
+  );
+}
+
+// The username and password of a driver.
+function LoginFields({ bind, hint }) {
+  return (
+    <>
+      <label className="field">{t("username")}<input maxLength={30} autoComplete="off" autoCapitalize="none" spellCheck={false} dir="ltr" {...bind("username")} /></label>
+      <label className="field">
+        {t("password")}
+        <input type="password" maxLength={128} autoComplete="new-password" dir="ltr" {...bind("password")} />
+        {hint && <small className="cell-note">{hint}</small>}
+      </label>
+    </>
+  );
+}
+
+export function EditDriver({ driver, onClose }) {
+  const { setToast } = useData();
+  const form = useForm(
+    { name: driver.name, truckId: driver.assignedTruckId ?? "", username: driver.username ?? "", password: "" },
+    // Only what was changed: an unchanged username must not look like a new login.
+    ({ name, truckId, username, password }) => api.editDriver(driver.id, {
+      name, truckId: truckId || null, password: password || undefined,
+      username: username.trim() === (driver.username ?? "") ? undefined : username.trim(),
+    }),
+    ({ name }) => { setToast({ text: t("savedToast", { id: name.trim() }) }); onClose(); }
+  );
+  return (
+    <Dialog title={`${t("edit")}: ${driver.name}`} onClose={onClose}>
+      <form onSubmit={form.submit} noValidate>
+        <label className="field">{ft("name")}<input maxLength={40} {...form.bind("name")} /></label>
+        <label className="field">
+          {ft("truck")}
+          <select {...form.bind("truckId")}><option value="">{ft("noTruck")}</option><TruckOptions driverId={driver.id} /></select>
+        </label>
+        <LoginFields bind={form.bind} hint={driver.username && t("passwordHint")} />
+        {form.error}
+        <DialogButtons busy={form.busy} onClose={onClose} />
+      </form>
+    </Dialog>
+  );
+}
+
+export function EditTruck({ truck, onClose }) {
+  const { setToast } = useData();
+  const form = useForm(
+    { plate: truck.plate },
+    ({ plate }) => api.editTruck(truck.id, { plate }),
+    ({ plate }) => { setToast({ text: t("savedToast", { id: plate.trim().toUpperCase() }) }); onClose(); }
+  );
+  return (
+    <Dialog title={`${t("edit")}: ${truck.plate}`} onClose={onClose}>
+      <form onSubmit={form.submit} noValidate>
+        <label className="field">{ft("plate")}<input maxLength={20} {...form.bind("plate")} /></label>
+        {form.error}
+        <DialogButtons busy={form.busy} onClose={onClose} />
+      </form>
+    </Dialog>
+  );
+}
+
+function DialogButtons({ busy, onClose }) {
+  return (
+    <div className="dialog-buttons">
+      <button type="button" className="button" onClick={onClose}>{t("cancel")}</button>
+      <button className="button primary" disabled={busy}>{t("save")}</button>
+    </div>
   );
 }
 
 export default function FleetForms() {
   const { bins } = useData();
-  const { fleet, addTruck, addDriver, assignTruck } = useFleet();
+  const { fleet } = useFleet();
   const places = [...new Map(bins.map((bin) => [bin.location, bin])).values()];
 
   return (
     <div className="fleet-forms">
       <FleetForm
         title={ft("addTruck")} action={ft("saveTruck")} empty={{ plate: "" }}
-        save={({ plate }) => addTruck(plate)} message={() => ft("truckAdded")}
+        save={api.addTruck} message={() => ft("truckAdded")}
       >
         {(bind) => <label className="field">{ft("plate")}<input maxLength={20} placeholder="MH-01-AB-1234" {...bind("plate")} /></label>}
       </FleetForm>
 
       <FleetForm
-        title={ft("addDriver")} action={ft("saveDriver")} empty={{ name: "", placeId: "", truckId: "" }}
-        save={({ name, placeId, truckId }) => addDriver({ name, place: bins.find((bin) => bin.id === placeId), truckId: truckId || null })}
-        message={({ name }) => ft("driverAdded", { name: name.trim() })}
+        title={ft("addDriver")} action={ft("saveDriver")} empty={{ name: "", placeId: "", truckId: "", username: "", password: "" }}
+        save={api.addDriver} message={({ name }) => ft("driverAdded", { name: name.trim() })}
       >
         {(bind) => (
           <>
@@ -82,13 +161,18 @@ export default function FleetForms() {
               {ft("truck")}
               <select {...bind("truckId")}><option value="">{ft("noTruck")}</option><TruckOptions /></select>
             </label>
+            <LoginFields bind={bind} />
           </>
         )}
       </FleetForm>
 
       <FleetForm
         title={ft("assign")} action={ft("saveAssign")} empty={{ driverId: "", truckId: "" }}
-        save={({ driverId, truckId }) => assignTruck(driverId, truckId || null)} message={() => ft("assigned")}
+        save={({ driverId, truckId }) => {
+          if (!driverId) throw new Error(ft("needsDriver"));
+          return api.editDriver(driverId, { truckId: truckId || null });
+        }}
+        message={() => ft("assigned")}
       >
         {(bind, values, setValues) => (
           <>

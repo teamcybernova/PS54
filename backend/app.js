@@ -1,15 +1,30 @@
 import express from "express";
 import cors from "cors";
+import authRoutes from "./routes/authRoutes.js";
 import binRoutes from "./routes/binRoutes.js";
+import fleetRoutes from "./routes/fleetRoutes.js";
 import locationRoutes from "./routes/locationRoutes.js";
+import myRoutes from "./routes/myRoutes.js";
 import systemRoutes from "./routes/systemRoutes.js";
+import { addUser, checkOrigin } from "./middleware/auth.js";
 import { notFound, errorHandler } from "./middleware/errorHandler.js";
+import { ALLOWED_ORIGINS } from "./config.js";
 
 const app = express();
 
-app.use(cors()); // lets Member 3's code call this API from another address
+// The website reaches this API through Vite on the same computer. Trust only that proxy to
+// say who the visitor really is.
+app.set("trust proxy", "loopback");
+app.use(cors({ origin: ALLOWED_ORIGINS, credentials: true })); // no other website may read answers
+app.use(checkOrigin);
 app.use(express.json());
 
+app.use(addUser);
+
+// Each route file says which logins may use it.
+app.use("/api/auth", authRoutes);
+app.use("/api/my", myRoutes);
+app.use("/api/fleet", fleetRoutes);
 app.use("/api/bins", binRoutes);
 app.use("/api/locations", locationRoutes);
 app.use("/api", systemRoutes);

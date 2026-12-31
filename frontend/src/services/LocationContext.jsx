@@ -2,6 +2,7 @@
 // The browser shows the permission pop-up; a website cannot change its words or skip it.
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { saveLocation, deleteLocation } from "./api.js";
+import { useAuth } from "./AuthContext.jsx";
 
 const LocationContext = createContext(null);
 export const useLocationSharing = () => useContext(LocationContext);
@@ -13,6 +14,7 @@ export function LocationProvider({ children }) {
   // "asking", "shared", "denied", "unavailable" or "insecure"
   const [status, setStatus] = useState("asking");
   const [position, setPosition] = useState(null);
+  const loggedIn = Boolean(useAuth().user);
   const watch = useRef(null);
   const latest = useRef(null);
 
@@ -58,9 +60,9 @@ export function LocationProvider({ children }) {
     };
   }, [share]);
 
-  // Save it in the backend at once, then every minute. A failed save is tried again next time.
+  // After login, save it in the backend at once, then every minute. A failed save is tried again next time.
   useEffect(() => {
-    if (status !== "shared") return;
+    if (status !== "shared" || !loggedIn) return;
     const save = () => {
       let id = localStorage.getItem(ID_KEY);
       if (!id) localStorage.setItem(ID_KEY, (id = crypto.randomUUID()));
@@ -69,7 +71,7 @@ export function LocationProvider({ children }) {
     save();
     const timer = setInterval(save, SAVE_EVERY);
     return () => clearInterval(timer);
-  }, [status]);
+  }, [status, loggedIn]);
 
   return <LocationContext.Provider value={{ status, position, share }}>{children}</LocationContext.Provider>;
 }

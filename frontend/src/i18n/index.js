@@ -14,8 +14,13 @@ edit delete km deleteAsk deleteText deletedToast allBins missingBin latitude lon
 changeStatus collectedHint statusToast editBin idField startFill collectionStatus setAuto formNote cancel
 save savedToast checkValue liveNote fillEach noneToShow byPriority byStatus collections averageNow
 recorded averageCollected noneYet noHistory bin collectedAt routeInfo noRoute startPoint toVisit
-stops dismiss gpsFailed offline welcome yourName chooseLanguage search
-noLanguage continue enterName hello changeUser`.split(/\s+/);
+stops dismiss gpsFailed offline welcome username chooseLanguage search
+noLanguage continue enterLogin hello changeLanguage
+loginType roleDriver roleHandler password logIn logOut wrongLogin tooManyTries loginNeeded
+dutyOn dutyOff myStops noStopsOn noStopsOff needTruck gpsOn gpsOff farTitle farText notYourStop
+passwordHint badUsername badPassword usernameUsed noLogin deleteItem deleteDriverText trucks wentOffline
+moveStop anyDriver releaseAll releaseAllText toCheck checked
+settings sensorInterval sensorNote simulateNow simulateDone resetNote`.split(/\s+/);
 
 // In alphabetical order of the English name.
 export const LANGUAGES = [

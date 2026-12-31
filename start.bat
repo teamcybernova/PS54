@@ -25,9 +25,20 @@ if not exist "frontend\node_modules" (
   popd
 )
 
+rem First run: create the handler (admin) login. Nothing is asked if there already is one.
+pushd backend
+call npm run --silent setup -- --if-missing
+if errorlevel 1 goto nologin
+popd
+
 start "PS54 backend" /d "%~dp0backend" cmd /k npm start
 start "PS54 frontend" /d "%~dp0frontend" cmd /k npm run dev -- --open
 exit /b 0
+
+:nologin
+echo The handler login was not created. Double-click start.bat to try again.
+pause
+exit /b 1
 
 :failed
 echo The installation failed. Check your internet connection and try again.

@@ -103,11 +103,52 @@ Dismiss message
 Could not get your location. Using the depot instead.
 Cannot reach the backend.
 Welcome
-Your name
+Username
 Choose your language
 Search
 No language found.
 Continue
-Please enter your name.
+Enter your username and password.
 Hello, {name}
-Change name or language
+Change language
+Log in as
+Driver
+Handler (admin)
+Password
+Log in
+Log out
+Wrong username, password or login type.
+Too many wrong passwords. Try again in 15 minutes.
+Your login has ended. Please log in again.
+On duty
+Off duty
+My stops
+No stops yet. New stops appear here by themselves.
+Go on duty to get stops.
+You have no truck yet. Ask the handler.
+The handler can see your GPS position while you are on duty.
+GPS is off. Your last known position is used.
+Are you at dustbin {id}?
+GPS shows you {x} away. If you continue, the handler is told.
+This dustbin is not on your route any more.
+Leave empty to keep the old password.
+Username: 3 to 30 letters (A–Z), numbers, dots or dashes.
+Password: 8 to 128 characters.
+This username is already used.
+No login
+Delete {x}?
+The driver's login is also deleted. Their unfinished stops go to other drivers.
+Trucks
+{name} is off duty. Stops kept: {n}.
+Release or move {id}
+Release (any other driver on duty)
+Release all stops
+The unfinished stops of {name} go to other drivers on duty, or wait for one.
+Collected more than 100 m away: please check
+Checked
+Settings
+Minutes between sensor updates
+Whole number from 1 to 60. The countdown restarts for everyone.
+Add waste now (demo)
+Waste added.
+Drivers you added are deleted with their logins.

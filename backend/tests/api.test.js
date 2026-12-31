@@ -4,19 +4,28 @@ import assert from "node:assert/strict";
 
 process.env.DB_FILE = ":memory:";
 const { default: app } = await import("../app.js");
-let server, base;
+const { saveHandler } = await import("../services/authService.js");
+let server, base, cookie;
 
 before(async () => {
   server = app.listen(0);
   await new Promise((done) => server.once("listening", done));
   base = `http://127.0.0.1:${server.address().port}/api`;
+  // These tests use the handler's login. All sample drivers are Offline, so no bin is locked.
+  await saveHandler("boss", "test-password");
+  const res = await fetch(base + "/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username: "boss", password: "test-password", role: "handler" }),
+  });
+  cookie = res.headers.get("set-cookie").split(";")[0];
 });
 after(() => server.close());
 
 async function call(method, path, body) {
   const res = await fetch(base + path, {
     method,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", Cookie: cookie },
     body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
   });
   return { code: res.status, data: await res.json() };

@@ -5,7 +5,7 @@ import { useData } from "../services/DataContext.jsx";
 import { useLocationSharing } from "../services/LocationContext.jsx";
 import DriverPicker from "../fleet/DriverPicker.jsx";
 import { useFleet } from "../fleet/FleetContext.jsx";
-import { pointOf, routeOf } from "../fleet/dispatch.js";
+import { pointOf, routeOf } from "../fleet/fleet.js";
 import { t, tp } from "../i18n/index.js";
 
 export default function MapPage() {

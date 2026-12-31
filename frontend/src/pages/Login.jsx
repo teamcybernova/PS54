@@ -1,17 +1,20 @@
-// Asks for a name and a language. There is no password: it only personalises the site.
+// Logs in as a driver or as the handler. The language can also be changed here after login.
 import { useState } from "react";
-import { Search } from "lucide-react";
+import { ClipboardList, Search, Truck } from "lucide-react";
 import LocationStatus from "../components/LocationStatus.jsx";
+import { useAuth } from "../services/AuthContext.jsx";
 import logo from "../assets/logo.png";
-import { LANGUAGES, setLanguage, t } from "../i18n/index.js";
+import { LANGUAGES, t } from "../i18n/index.js";
 
-export default function Login({ initial, onLogin }) {
-  const [name, setName] = useState(initial?.name ?? "");
-  const [code, setCode] = useState(initial?.code ?? "en");
+export default function Login({ language: code, onLanguage, onDone }) {
+  const { user, message, login } = useAuth();
+  const [role, setRole] = useState("driver");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
   const [applied, setApplied] = useState("");
-  const [error, setError] = useState(false);
-  setLanguage(code); // the page changes as soon as a language is picked
+  const [error, setError] = useState("");
 
   const words = applied.trim().toLowerCase();
   const shown = LANGUAGES.filter((l) => l.name.toLowerCase().includes(words) || l.native.toLowerCase().includes(words));
@@ -28,10 +31,17 @@ export default function Login({ initial, onLogin }) {
     requestAnimationFrame(() => option.closest("label")?.scrollIntoView({ block: "nearest" }));
   }
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
-    if (!name.trim()) return setError(true);
-    onLogin({ name: name.trim(), code });
+    if (user) return onDone(); // only the language was changed
+    if (!username.trim() || !password) return setError(t("enterLogin"));
+    setBusy(true);
+    try {
+      await login({ username: username.trim(), password, role });
+    } catch (problem) {
+      setError(problem.message);
+      setBusy(false);
+    }
   }
 
   return (
@@ -42,11 +52,33 @@ export default function Login({ initial, onLogin }) {
         <p className="muted">{t("app")}</p>
 
         <form id="login" onSubmit={submit} noValidate>
-          <label className="field">
-            {t("yourName")}
-            <input value={name} maxLength={40} autoFocus aria-invalid={error} onChange={(e) => { setName(e.target.value); setError(false); }} />
-            {error && <span className="field-error">{t("enterName")}</span>}
-          </label>
+          {!user && (
+            <>
+              <div className="language-list role-list" role="radiogroup" aria-label={t("loginType")}>
+                {[["driver", "roleDriver", Truck], ["handler", "roleHandler", ClipboardList]].map(([value, label, Icon]) => (
+                  <label key={value} className={value === role ? "selected" : ""}>
+                    <input type="radio" name="role" checked={value === role} onChange={() => { setRole(value); setError(""); }} />
+                    <span><Icon size={22} aria-hidden="true" /> {t(label)}</span>
+                  </label>
+                ))}
+              </div>
+              <label className="field">
+                {t("username")}
+                <input
+                  value={username} maxLength={30} autoFocus autoComplete="username" autoCapitalize="none" spellCheck={false} dir="ltr"
+                  onChange={(e) => { setUsername(e.target.value); setError(""); }}
+                />
+              </label>
+              <label className="field">
+                {t("password")}
+                <input
+                  type="password" value={password} maxLength={128} autoComplete="current-password" dir="ltr"
+                  onChange={(e) => { setPassword(e.target.value); setError(""); }}
+                />
+              </label>
+              {(error || message) && <p className="field-error" role="alert">{error || message}</p>}
+            </>
+          )}
         </form>
 
         <h2>{t("chooseLanguage")}</h2>
@@ -61,7 +93,7 @@ export default function Login({ initial, onLogin }) {
         <div className="language-list" role="radiogroup" aria-label={t("chooseLanguage")}>
           {shown.map((l) => (
             <label key={l.code} className={l.code === code ? "selected" : ""}>
-              <input type="radio" name="language" value={l.code} checked={l.code === code} onChange={() => setCode(l.code)} onClick={clearSearch} />
+              <input type="radio" name="language" value={l.code} checked={l.code === code} onChange={() => onLanguage(l.code)} onClick={clearSearch} />
               <span lang={l.code}>{l.native}</span>
               <small>{l.name}</small>
             </label>
@@ -71,7 +103,7 @@ export default function Login({ initial, onLogin }) {
 
         <LocationStatus />
 
-        <button className="button primary" form="login">{t("continue")}</button>
+        <button className="button primary" form="login" disabled={busy}>{t(user ? "continue" : "logIn")}</button>
       </div>
     </div>
   );

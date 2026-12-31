@@ -1,0 +1,18 @@
+import { Router } from "express";
+import * as fleet from "../controllers/fleetController.js";
+import { allow } from "../middleware/auth.js";
+
+const router = Router(); // every address here starts with /api/fleet
+
+router.use(allow("handler"));
+router.get("/", fleet.all);
+router.post("/reset", fleet.reset);
+router.post("/trucks", fleet.addTruck);
+router.put("/trucks/:id", fleet.editTruck);
+router.delete("/trucks/:id", fleet.deleteTruck);
+router.post("/drivers", fleet.addDriver);
+router.put("/drivers/:id", fleet.editDriver);
+router.delete("/drivers/:id", fleet.deleteDriver);
+router.put("/drivers/:id/duty", fleet.setDuty);
+
+export default router;

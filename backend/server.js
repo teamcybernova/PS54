@@ -10,14 +10,19 @@ if (major < 22 || (major === 22 && minor < 13)) {
 const { default: app } = await import("./app.js");
 
 const { startSensors } = await import("./services/sensorService.js");
+const { assignWaitingBins } = await import("./services/assignmentService.js");
+const { hasHandler, removeOldLogins } = await import("./services/authService.js");
 const { removeOldLocations } = await import("./services/locationService.js");
 
 const server = app.listen(PORT);
 server.on("listening", () => {
   console.log(`Backend is running at http://localhost:${PORT}/api/bins`);
+  if (!hasHandler()) console.log("Nobody can log in yet. Run this in the backend folder: npm run setup");
   startSensors();
-  removeOldLocations();
-  setInterval(removeOldLocations, 3_600_000); // every hour
+  assignWaitingBins();
+  const cleanUp = () => { removeOldLocations(); removeOldLogins(); };
+  cleanUp();
+  setInterval(cleanUp, 3_600_000); // every hour
 });
 server.on("error", (error) => {
   if (error.code === "EADDRINUSE") {

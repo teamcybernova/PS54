@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
-import { LayoutDashboard, Trash2, ChartColumn, Map, RotateCcw, Languages, Truck } from "lucide-react";
+import { LayoutDashboard, Trash2, ChartColumn, Map, RotateCcw, Languages, LogOut, Truck } from "lucide-react";
 import logo from "../assets/logo-white.png";
 import ConfirmDialog from "./ConfirmDialog.jsx";
 import { useData } from "../services/DataContext.jsx";
 import { resetData } from "../services/api.js";
+import { useAuth } from "../services/AuthContext.jsx";
 import { t } from "../i18n/index.js";
-import { useFleet } from "../fleet/FleetContext.jsx";
 import { ft } from "../fleet/text.js";
 
 const links = [
@@ -17,9 +17,9 @@ const links = [
   { to: "/fleet", label: "fleet", Icon: Truck, text: ft },
 ];
 
-export default function Sidebar({ onChangeUser }) {
+export default function Sidebar({ onChangeLanguage }) {
   const { run } = useData();
-  const fleet = useFleet();
+  const { logout } = useAuth();
   const [asking, setAsking] = useState(false);
 
   return (
@@ -41,22 +41,22 @@ export default function Sidebar({ onChangeUser }) {
       </nav>
       <div className="sidebar-note">
         <p>{t("simulatedNote")}</p>
-        <button onClick={onChangeUser} title={t("changeUser")}>
-          <Languages size={16} aria-hidden="true" /> {t("changeUser")}
+        <button onClick={onChangeLanguage} title={t("changeLanguage")}>
+          <Languages size={16} aria-hidden="true" /> {t("changeLanguage")}
         </button>
         <button onClick={() => setAsking(true)}>
           <RotateCcw size={16} aria-hidden="true" /> {t("reset")}
+        </button>
+        <button onClick={logout}>
+          <LogOut size={16} aria-hidden="true" /> {t("logOut")}
         </button>
       </div>
       {asking && (
         <ConfirmDialog
           title={t("resetAsk")}
-          text={`${t("resetText")} ${ft("resetAlso")}`}
+          text={`${t("resetText")} ${ft("resetAlso")} ${t("resetNote")}`}
           action={t("reset")}
-          onConfirm={() => run(async () => {
-            await resetData();
-            fleet.reset({ binsChange: true });
-          }, t("resetDone"))}
+          onConfirm={() => run(resetData, t("resetDone"))}
           onClose={() => setAsking(false)}
         />
       )}

@@ -8,45 +8,55 @@ import Bins from "./pages/Bins.jsx";
 import BinDetails from "./pages/BinDetails.jsx";
 import Analytics from "./pages/Analytics.jsx";
 import MapPage from "./pages/MapPage.jsx";
+import DriverPage from "./pages/DriverPage.jsx";
 import Login from "./pages/Login.jsx";
 import FleetPage from "./fleet/FleetPage.jsx";
 import { FleetProvider } from "./fleet/FleetContext.jsx";
 import "./fleet/Fleet.css";
 import { setLanguage, t } from "./i18n/index.js";
-import { useData } from "./services/DataContext.jsx";
+import { loadForDriver, loadForHandler } from "./services/api.js";
+import { useAuth } from "./services/AuthContext.jsx";
+import { DataProvider, useData } from "./services/DataContext.jsx";
 
-const USER_KEY = "user";
-const savedUser = () => {
-  try {
-    return JSON.parse(localStorage.getItem(USER_KEY));
-  } catch {
-    return null;
-  }
-};
+const LANGUAGE_KEY = "language";
 
 export default function App() {
-  const { ready, error, refresh } = useData();
-  const [user, setUser] = useState(savedUser);
+  const { user } = useAuth();
+  const [language, chooseLanguage] = useState(() => localStorage.getItem(LANGUAGE_KEY) ?? "en");
   const [choosing, setChoosing] = useState(false);
 
+  setLanguage(language);
+  if (user === undefined) return <p className="muted loading">{t("loading")}</p>;
   if (!user || choosing) {
     return (
       <Login
-        initial={user}
-        onLogin={(next) => {
-          localStorage.setItem(USER_KEY, JSON.stringify(next));
-          setUser(next);
-          setChoosing(false);
+        language={language}
+        onLanguage={(code) => {
+          localStorage.setItem(LANGUAGE_KEY, code);
+          chooseLanguage(code);
         }}
+        onDone={() => setChoosing(false)}
       />
     );
   }
-  setLanguage(user.code);
 
+  // The backend checks the role again on every call, so this only chooses what to show.
+  const isDriver = user.role === "driver";
+  return (
+    <DataProvider key={user.username} load={isDriver ? loadForDriver : loadForHandler}>
+      {isDriver
+        ? <DriverPage onChangeLanguage={() => setChoosing(true)} />
+        : <HandlerPages user={user} onChangeLanguage={() => setChoosing(true)} />}
+    </DataProvider>
+  );
+}
+
+function HandlerPages({ user, onChangeLanguage }) {
+  const { ready, error, refresh } = useData();
   return (
     <FleetProvider>
       <div className="layout">
-        <Sidebar onChangeUser={() => setChoosing(true)} />
+        <Sidebar onChangeLanguage={onChangeLanguage} />
         <main>
           {error && (
             <div className="banner" role="alert">

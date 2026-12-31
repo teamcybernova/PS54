@@ -1,5 +1,14 @@
 // Every call to the backend is in this file.
+import { ft } from "../fleet/text.js";
 import { t } from "../i18n/index.js";
+
+// The backend sends a short code with these errors, so they can be shown in the user's language.
+const IN_APP = ["wrongLogin", "tooManyTries", "loginNeeded", "notYourStop", "badUsername", "badPassword", "usernameUsed"];
+const IN_FLEET = ["needsPlate", "plateUsed", "needsName", "needsPlace", "needsTruck", "needsDriver", "truckUsed", "onDuty"];
+const errorText = ({ error, code }) => (IN_APP.includes(code) ? t(code) : IN_FLEET.includes(code) ? ft(code) : error);
+
+let loginEnded = () => {};
+export const onLoginEnded = (action) => { loginEnded = action; };
 
 async function request(path, method = "GET", body) {
   let response;
@@ -16,12 +25,27 @@ async function request(path, method = "GET", body) {
   const data = await response.json().catch(() => null);
   if (!data) throw new Error(t("offline")); // Vite answers without JSON when the backend is off
   if (!response.ok) {
-    const error = new Error(data.error);
+    const error = new Error(errorText(data));
     error.fields = data.fields; // messages for individual form fields
+    error.code = data.code;
+    if (data.code === "loginNeeded") loginEnded();
     throw error;
   }
   return data;
 }
+
+export const getMe = () => request("/auth/me");
+export const login = (details) => request("/auth/login", "POST", details);
+export const logout = () => request("/auth/logout", "POST");
+
+// Everything that the pages of each role show.
+export async function loadForHandler() {
+  const [bins, stats, settings, collections, fleet] = await Promise.all([
+    getBins(), getStats(), getSettings(), getCollections(), request("/fleet"),
+  ]);
+  return { bins, stats, settings, collections, fleet, msToNextUpdate: settings.msToNextUpdate };
+}
+export const loadForDriver = () => request("/my/route");
 
 export const getBins = () => request("/bins");
 export const getStats = () => request("/dashboard/stats");
@@ -34,6 +58,20 @@ export const deleteBin = (id) => request(`/bins/${id}`, "DELETE");
 export const setFill = (id, fillPercentage) => request(`/bins/${id}/fill`, "PATCH", { fillPercentage });
 export const setStatus = (id, status) =>
   request(`/bins/${id}/status`, "PATCH", { status, emptyBin: status === "Collected" });
+
+export const addTruck = (truck) => request("/fleet/trucks", "POST", truck);
+export const editTruck = (id, changes) => request(`/fleet/trucks/${id}`, "PUT", changes);
+export const deleteTruck = (id) => request(`/fleet/trucks/${id}`, "DELETE");
+export const addDriver = (driver) => request("/fleet/drivers", "POST", driver);
+export const editDriver = (id, changes) => request(`/fleet/drivers/${id}`, "PUT", changes);
+export const deleteDriver = (id) => request(`/fleet/drivers/${id}`, "DELETE");
+export const setDuty = (id, isOnline) => request(`/fleet/drivers/${id}/duty`, "PUT", { isOnline });
+export const resetFleet = () => request("/fleet/reset", "POST");
+
+// For the driver's own screen. position can be null.
+export const setMyDuty = (isOnline, position) => request("/my/duty", "PUT", { isOnline, ...position });
+export const saveMyPosition = (position) => request("/my/position", "PUT", position);
+export const collectStop = (id, position) => request(`/my/stops/${id}/collect`, "POST", { ...position });
 
 export const saveLocation = (deviceId, place) => request(`/locations/${deviceId}`, "PUT", place);
 export const deleteLocation = (deviceId) => request(`/locations/${deviceId}`, "DELETE");

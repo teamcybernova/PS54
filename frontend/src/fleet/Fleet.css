@@ -3,10 +3,9 @@
 .fleet-table td { vertical-align: top; }
 .fleet-table .plate { white-space: nowrap; }
 .fleet-table .fill-cell { flex-direction: column; gap: 6px; align-items: flex-start; }
-.driver-name { display: inline-flex; gap: 4px; align-items: center; min-height: 40px; }
+.driver-tools { display: flex; margin-inline-start: -11px; }
 .cell-note { display: block; color: var(--soft); font-size: 14px; line-height: 1.35; }
 .cell-note svg { vertical-align: -2px; }
-.link-button { padding: 2px 0; border: 0; background: none; font-size: 14px; text-align: start; text-decoration: underline; text-underline-offset: 3px; }
 .route-stops { display: grid; gap: 3px; padding-inline-start: 22px; list-style: decimal; }
 .route-done { background: var(--teal); }
 
@@ -26,6 +25,33 @@
 .route-pin.driver { border-color: var(--teal); border-radius: 8px; outline-color: var(--white); background: var(--white); color: var(--teal); font-size: 14px; }
 .route-pin.off-route { opacity: 0.35; }
 
+.truck-list li { align-items: center; padding: 2px 0; }
+.truck-list .actions { margin-inline-start: auto; }
+
+/* The driver's own screen, made for a phone first. */
+.driver-bar { position: sticky; top: 0; z-index: 2; display: flex; gap: 10px; align-items: center; padding: 8px 16px; background: var(--teal); color: var(--white); }
+.driver-bar strong { margin-inline-end: auto; font-size: 20px; }
+.driver-bar button { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: inherit; font-weight: 600; }
+.driver-bar button:hover { color: var(--marigold); }
+.driver-bar :focus-visible { outline-color: var(--marigold); }
+.driver-page main { max-width: 1200px; margin: 0 auto; }
+.driver-page .top-bar { margin-bottom: 0; }
+.driver-page h1 { font-size: 28px; overflow-wrap: anywhere; }
+.driver-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.duty-panel { gap: 8px; }
+.duty-panel p svg { vertical-align: -3px; }
+.duty-panel .duty-switch { gap: 14px; min-height: 56px; font-size: 22px; font-weight: 700; }
+.duty-panel .duty-switch i { width: 68px; height: 38px; }
+.duty-panel .duty-switch i::after { top: 5px; inset-inline-start: 5px; width: 24px; height: 24px; }
+.duty-panel .duty-switch[aria-checked="true"] i::after { inset-inline-start: 35px; }
+.my-stops { display: grid; }
+.my-stops li { display: grid; grid-template-columns: 36px 1fr auto; gap: 10px 12px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
+.my-stops .route-pin { width: 36px; height: 36px; }
+.my-stops div { display: grid; }
+.my-stops strong { overflow-wrap: anywhere; font-size: 18px; line-height: 1.35; }
+.my-stops .button { grid-column: 1 / -1; min-height: 50px; white-space: normal; }
+
+@media (max-width: 900px) { .driver-layout { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 1100px) { .fleet-forms { grid-template-columns: 1fr; } }
 @media (max-width: 720px) {
   .fleet-table td > :not(.fill-cell, button) { text-align: end; }

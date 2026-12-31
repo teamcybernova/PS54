@@ -1,9 +1,11 @@
-// An error with an HTTP status code and an optional message for each field.
+// An error with an HTTP status code, an optional message for each field and an optional
+// short code that the website translates.
 export class AppError extends Error {
-  constructor(statusCode, message, fields) {
+  constructor(statusCode, message, fields, code) {
     super(message);
     this.statusCode = statusCode;
     this.fields = fields;
+    this.code = code;
   }
 }
 
@@ -21,5 +23,6 @@ export function errorHandler(error, req, res, next) {
   res.status(statusCode).json({
     error: statusCode >= 500 ? "Something went wrong on the server." : error.message,
     ...(error.fields && { fields: error.fields }),
+    ...(error instanceof AppError && error.code && { code: error.code }),
   });
 }

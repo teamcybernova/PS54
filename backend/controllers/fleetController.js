@@ -1,0 +1,32 @@
+import * as fleet from "../services/fleetService.js";
+import { loadSampleFleet } from "../database/db.js";
+import { assignWaitingBins } from "../services/assignmentService.js";
+import { msToNextUpdate } from "../services/sensorService.js";
+import { DEPOT } from "../config.js";
+
+// For the handler
+export const all = (req, res) => res.json(fleet.getFleet());
+export const addTruck = (req, res) => res.status(201).json(fleet.addTruck(req.body ?? {}));
+export const editTruck = (req, res) => res.json(fleet.editTruck(req.params.id, req.body ?? {}));
+export const deleteTruck = (req, res) => res.json(fleet.deleteTruck(req.params.id));
+export const addDriver = async (req, res) => res.status(201).json(await fleet.addDriver(req.body ?? {}));
+export const editDriver = async (req, res) => res.json(await fleet.editDriver(req.params.id, req.body ?? {}));
+export const deleteDriver = (req, res) => res.json(fleet.deleteDriver(req.params.id));
+export const setDuty = (req, res) => res.json(fleet.setDuty(req.params.id, req.body?.isOnline));
+
+export const reset = (req, res) => {
+  loadSampleFleet();
+  assignWaitingBins();
+  res.json({ message: "The sample fleet was restored." });
+};
+
+// For a driver. The driver always comes from the login, never from the request.
+export const myRoute = (req, res) =>
+  res.json({ ...fleet.getMyRoute(req.user.driverId), depot: DEPOT, msToNextUpdate: msToNextUpdate() });
+export const setMyDuty = (req, res) => res.json(fleet.setDuty(req.user.driverId, req.body?.isOnline, req.point));
+export const collect = (req, res) => res.json(fleet.collectStop(req.user.driverId, req.params.binId, req.point));
+
+export const saveMyPosition = (req, res) => {
+  fleet.savePosition(req.user.driverId, req.cleanBody);
+  res.json({ message: "The position was saved." });
+};

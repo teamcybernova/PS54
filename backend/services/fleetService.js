@@ -1,0 +1,187 @@
+// Trucks, drivers, duty and what a driver does with a stop.
+import { db, inTransaction } from "../database/db.js";
+import { GPS_FRESH_MINUTES } from "../config.js";
+import { AppError } from "../middleware/errorHandler.js";
+import { nearestArea } from "./dispatch.js";
+import { getAllBins, updateBin } from "./binService.js";
+import { assignWaitingBins, completedOf, ownerOf, stopsOf } from "./assignmentService.js";
+import { checkNewPassword, checkUsername, hashPassword, saveDriverAccount } from "./authService.js";
+
+const fail = (statusCode, code, message) => { throw new AppError(statusCode, message, undefined, code); };
+const now = () => new Date().toISOString();
+
+// T1, T2 ... the next free number.
+const nextId = (letter, table) =>
+  letter + (Math.max(0, ...db.prepare(`SELECT id FROM ${table}`).all().map((row) => Number(row.id.slice(1)) || 0)) + 1);
+
+// ---- Reading ----
+
+export function getDriver(id) {
+  const driver = db.prepare("SELECT * FROM drivers WHERE id = ?").get(id);
+  if (!driver) fail(404, "needsDriver", `Driver ${id} was not found.`);
+  return describe(driver);
+}
+
+const describe = (driver) => ({
+  ...driver,
+  isOnline: driver.isOnline === 1,
+  gpsLive: driver.gpsAt !== null && Date.now() - Date.parse(driver.gpsAt) < GPS_FRESH_MINUTES * 60_000,
+});
+
+// Everything the handler sees about the fleet.
+export function getFleet() {
+  const drivers = db.prepare(
+    `SELECT drivers.*, users.username FROM drivers LEFT JOIN users ON users.driverId = drivers.id
+     ORDER BY LENGTH(drivers.id), drivers.id`
+  ).all().map(describe);
+  return {
+    trucks: db.prepare("SELECT * FROM trucks ORDER BY LENGTH(id), id").all(),
+    drivers,
+    routes: Object.fromEntries(
+      drivers.map(({ id }) => [id, { stops: stopsOf(id).map((bin) => bin.id), done: completedOf(id) }])
+    ),
+  };
+}
+
+// Everything one driver sees: only their own truck and stops.
+export function getMyRoute(driverId) {
+  const driver = getDriver(driverId);
+  const truck = db.prepare("SELECT plate FROM trucks WHERE id = ?").get(driver.assignedTruckId);
+  return { driver, plate: truck?.plate ?? null, stops: stopsOf(driverId), done: completedOf(driverId) };
+}
+
+// ---- Trucks ----
+
+function checkPlate(text, ownId) {
+  const plate = typeof text === "string" ? text.trim().toUpperCase() : "";
+  if (!plate || plate.length > 20) fail(400, "needsPlate", "Enter a number plate (20 characters at most).");
+  const plain = (value) => value.replace(/[^\p{L}\p{N}]/gu, "");
+  const used = db.prepare("SELECT * FROM trucks").all().some((truck) => truck.id !== ownId && plain(truck.plate) === plain(plate));
+  if (used) fail(409, "plateUsed", "This truck is already registered.");
+  return plate;
+}
+
+function getTruck(id) {
+  return db.prepare("SELECT * FROM trucks WHERE id = ?").get(id) ?? fail(404, "needsTruck", `Truck ${id} was not found.`);
+}
+
+export function addTruck({ plate }) {
+  const id = nextId("T", "trucks");
+  db.prepare("INSERT INTO trucks (id, plate) VALUES (?, ?)").run(id, checkPlate(plate));
+  return getTruck(id);
+}
+
+export function editTruck(id, { plate }) {
+  getTruck(id);
+  db.prepare("UPDATE trucks SET plate = ? WHERE id = ?").run(checkPlate(plate, id), id);
+  return getTruck(id);
+}
+
+export function deleteTruck(id) {
+  const truck = getTruck(id);
+  const holder = db.prepare("SELECT isOnline FROM drivers WHERE assignedTruckId = ?").get(id);
+  if (holder?.isOnline) fail(409, "onDuty", "Switch the driver to Offline before taking the truck away.");
+  db.prepare("DELETE FROM trucks WHERE id = ?").run(id);
+  return truck;
+}
+
+// ---- Drivers and their logins ----
+
+function checkName(text) {
+  const name = typeof text === "string" ? text.trim() : "";
+  if (!name || name.length > 40) fail(400, "needsName", "Enter the driver's name (40 characters at most).");
+  return name;
+}
+
+function checkTruck(truckId, driverId) {
+  if (truckId === null) return null;
+  getTruck(truckId);
+  const holder = db.prepare("SELECT id FROM drivers WHERE assignedTruckId = ?").get(truckId);
+  if (holder && holder.id !== driverId) fail(409, "truckUsed", "Another driver already has this truck.");
+  return truckId;
+}
+
+// Checks the login fields and hashes the password. Empty means: not filled in.
+async function readAccount({ username, password }) {
+  const account = {};
+  if (username) account.username = checkUsername(username);
+  if (password) account.passwordHash = await hashPassword(checkNewPassword(password));
+  return account.username || account.passwordHash ? account : null;
+}
+
+// placeId is the dustbin where the driver starts. A login is optional and can be added later.
+export async function addDriver({ name, placeId, truckId, ...login }) {
+  const account = await readAccount(login);
+  return inTransaction(() => {
+    const cleanName = checkName(name);
+    const place = db.prepare("SELECT * FROM bins WHERE id = ?").get(String(placeId ?? ""));
+    if (!place) fail(400, "needsPlace", "Choose a starting area.");
+    const id = nextId("D", "drivers");
+    db.prepare("INSERT INTO drivers (id, name, assignedTruckId, lat, lng, area, lastSeenAt) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .run(id, cleanName, checkTruck(truckId || null, id), place.latitude, place.longitude, place.location, now());
+    if (account) saveDriverAccount(id, account);
+    return getDriver(id);
+  });
+}
+
+// Send only what should change. truckId null takes the truck away.
+export async function editDriver(id, { name, truckId, ...login }) {
+  const account = await readAccount(login);
+  return inTransaction(() => {
+    const driver = getDriver(id);
+    if (name !== undefined) db.prepare("UPDATE drivers SET name = ? WHERE id = ?").run(checkName(name), id);
+    if (truckId !== undefined && (truckId || null) !== driver.assignedTruckId) {
+      const next = checkTruck(truckId || null, id);
+      if (next === null && driver.isOnline) fail(409, "onDuty", "Switch the driver to Offline before taking the truck away.");
+      db.prepare("UPDATE drivers SET assignedTruckId = ? WHERE id = ?").run(next, id);
+    }
+    if (account) saveDriverAccount(id, account);
+    return getDriver(id);
+  });
+}
+
+// The login goes too, and the driver's unfinished dustbins are shared out again.
+export function deleteDriver(id) {
+  return inTransaction(() => {
+    const driver = getDriver(id);
+    db.prepare("DELETE FROM drivers WHERE id = ?").run(id);
+    assignWaitingBins();
+    return driver;
+  });
+}
+
+// ---- Duty, position and collecting ----
+
+// Online: the driver gets waiting dustbins only. Offline: the driver's stops stay locked to them.
+export function setDuty(id, isOnline, point) {
+  if (typeof isOnline !== "boolean") throw new AppError(400, "isOnline must be true or false.");
+  return inTransaction(() => {
+    const driver = getDriver(id);
+    if (isOnline && !driver.assignedTruckId) fail(409, "needsTruck", "Assign a truck first.");
+    db.prepare("UPDATE drivers SET isOnline = ? WHERE id = ?").run(isOnline ? 1 : 0, id);
+    if (point) savePosition(id, point);
+    assignWaitingBins();
+    return { ...getDriver(id), stops: stopsOf(id).length };
+  });
+}
+
+// Sent by the driver's own device.
+export function savePosition(id, point) {
+  db.prepare("UPDATE drivers SET lat = ?, lng = ?, area = ?, lastSeenAt = ?, gpsAt = ? WHERE id = ?")
+    .run(point.latitude, point.longitude, nearestArea(point, getAllBins()), now(), now(), id);
+}
+
+// A driver collects one of their own stops.
+export function collectStop(driverId, binId, point) {
+  return inTransaction(() => {
+    if (ownerOf(binId.toUpperCase()) !== driverId) fail(403, "notYourStop", "This dustbin is not on your route.");
+    if (point) savePosition(driverId, point);
+    const bin = updateBin(binId, { status: "Collected", fillPercentage: 0 });
+    // Without GPS, the last collected dustbin is the best guess of where the driver is.
+    if (!getDriver(driverId).gpsLive) {
+      db.prepare("UPDATE drivers SET lat = ?, lng = ?, area = ?, lastSeenAt = ? WHERE id = ?")
+        .run(bin.latitude, bin.longitude, bin.location, now(), driverId);
+    }
+    return bin;
+  });
+}

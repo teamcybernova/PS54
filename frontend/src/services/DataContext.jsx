@@ -1,6 +1,5 @@
 // Loads the backend data once and shares it with every page.
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import * as api from "./api.js";
 
 const DataContext = createContext(null);
 export const useData = () => useContext(DataContext);
@@ -8,8 +7,9 @@ export const useData = () => useContext(DataContext);
 // Catches changes made elsewhere and notices if the backend stops.
 const REFRESH_EVERY = 10_000; // milliseconds
 
-export function DataProvider({ children }) {
-  const [data, setData] = useState(null); // { bins, stats, settings, collections }
+// load comes from api.js: loadForHandler or loadForDriver.
+export function DataProvider({ load, children }) {
+  const [data, setData] = useState(null); // what load returned
   const [error, setError] = useState("");
   const [toast, setToast] = useState(null); // { text, isError }
   const latest = useRef(0);
@@ -17,18 +17,15 @@ export function DataProvider({ children }) {
   const refresh = useCallback(async () => {
     const number = ++latest.current;
     try {
-      const [bins, stats, settings, collections] = await Promise.all([
-        api.getBins(), api.getStats(), api.getSettings(), api.getCollections(),
-      ]);
+      const { msToNextUpdate, ...next } = await load();
       if (number !== latest.current) return; // a newer refresh has started
-      const { msToNextUpdate } = settings;
       const nextUpdateAt = msToNextUpdate == null ? null : Date.now() + msToNextUpdate;
-      setData({ bins, stats, settings, collections, nextUpdateAt });
+      setData({ ...next, nextUpdateAt });
       setError("");
     } catch (problem) {
       if (number === latest.current) setError(problem.message);
     }
-  }, []);
+  }, [load]);
 
   useEffect(() => {
     refresh();

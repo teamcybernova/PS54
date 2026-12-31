@@ -1,55 +1,51 @@
 // The "Fleet & Duty" page: who is on duty, their routes, and registering trucks and drivers.
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Check, Map, MapPin, RotateCcw } from "lucide-react";
+import { Check, KeyRound, Map, MapPin, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import { PriorityLabel } from "../components/Labels.jsx";
 import { useData } from "../services/DataContext.jsx";
-import { setStatus } from "../services/api.js";
+import * as api from "../services/api.js";
 import { formatTime } from "../services/format.js";
 import { t, tp } from "../i18n/index.js";
 import { useFleet } from "./FleetContext.jsx";
-import FleetForms from "./FleetForms.jsx";
-import { routeOf } from "./dispatch.js";
+import FleetForms, { EditDriver, EditTruck } from "./FleetForms.jsx";
+import { driverOfTruck, routeOf } from "./fleet.js";
 import { ft } from "./text.js";
 
-const GPS_TEXT = { shared: "gpsLive", asking: "gpsFinding" };
-
-function DriverRow({ driver, busy, onCollect }) {
-  const { bins, setToast } = useData();
-  const { fleet, gpsStatus, setDuty, followGps, select } = useFleet();
+function DriverRow({ driver, busy, onCollect, onEdit, onDelete }) {
+  const { bins, run } = useData();
+  const { fleet, select } = useFleet();
   const navigate = useNavigate();
   const truck = fleet.trucks.find((item) => item.id === driver.assignedTruckId);
   const { stops, done } = routeOf(fleet, driver.id);
   const total = done.length + stops.length;
-  const hasGps = fleet.gpsDriverId === driver.id;
   const blocked = !driver.isOnline && !truck;
 
-  function toggle() {
-    const othersOnline = fleet.drivers.some((item) => item.isOnline && item.id !== driver.id);
-    const result = setDuty(driver.id, !driver.isOnline);
-    if (result.error) return setToast({ text: ft(result.error), isError: true });
-    setToast({
-      text: driver.isOnline
-        ? ft(othersOnline ? "wentOffline" : "wentOfflineWaiting", { name: driver.name, n: stops.length })
-        : ft("wentOnline", { name: driver.name, n: result.stops }),
-    });
-  }
+  const toggle = () => run(() => api.setDuty(driver.id, !driver.isOnline), (result) =>
+    result.isOnline
+      ? ft("wentOnline", { name: driver.name, n: result.stops })
+      : t("wentOffline", { name: driver.name, n: result.stops }));
 
   return (
     <tr>
       <td data-label={ft("driver")}>
-        <span className="driver-name">
+        <div>
           <strong>{driver.name}</strong>
-          {driver.isOnline && (
-            <button
-              className="icon-button" aria-label={ft("showOnMap", { name: driver.name })} title={ft("showOnMap", { name: driver.name })}
-              onClick={() => { select(driver.id); navigate("/map"); }}
-            >
-              <Map size={18} />
-            </button>
-          )}
-        </span>
+          <small className="cell-note"><KeyRound size={14} aria-hidden="true" /> {driver.username ?? t("noLogin")}</small>
+          <span className="driver-tools">
+            {driver.isOnline && (
+              <button
+                className="icon-button" aria-label={ft("showOnMap", { name: driver.name })} title={ft("showOnMap", { name: driver.name })}
+                onClick={() => { select(driver.id); navigate("/map"); }}
+              >
+                <Map size={18} />
+              </button>
+            )}
+            <button className="icon-button" aria-label={`${t("edit")}: ${driver.name}`} title={t("edit")} onClick={onEdit}><Pencil size={18} /></button>
+            <button className="icon-button" aria-label={`${t("delete")}: ${driver.name}`} title={t("delete")} onClick={onDelete}><Trash2 size={18} /></button>
+          </span>
+        </div>
       </td>
       <td data-label={ft("assignedTruck")} className="plate">{truck?.plate ?? <span className="muted">{ft("noTruck")}</span>}</td>
       <td data-label={ft("duty")}>
@@ -65,9 +61,7 @@ function DriverRow({ driver, busy, onCollect }) {
         <div>
           {driver.area ? tp(driver.area) : `${driver.lat.toFixed(4)}, ${driver.lng.toFixed(4)}`}
           <small className="cell-note">{formatTime(driver.lastSeenAt)}</small>
-          {driver.isOnline && (hasGps
-            ? <small className="cell-note"><MapPin size={14} aria-hidden="true" /> {ft(GPS_TEXT[gpsStatus] ?? "gpsOff")}</small>
-            : <button className="link-button" onClick={() => followGps(driver.id)}>{ft("useGps")}</button>)}
+          {driver.isOnline && <small className="cell-note"><MapPin size={14} aria-hidden="true" /> {ft(driver.gpsLive ? "gpsLive" : "gpsOff")}</small>}
         </div>
       </td>
       <td data-label={ft("route")} className="route-cell">
@@ -93,16 +87,17 @@ function DriverRow({ driver, busy, onCollect }) {
 }
 
 export default function FleetPage() {
-  const { run, setToast } = useData();
-  const { fleet, waiting, reset } = useFleet();
+  const { run } = useData();
+  const { fleet, waiting } = useFleet();
   const [busy, setBusy] = useState(false);
-  const [asking, setAsking] = useState(false);
+  const [dialog, setDialog] = useState(null); // { type: "reset", "editDriver", "deleteDriver", "editTruck" or "deleteTruck", item }
+  const close = () => setDialog(null);
   const nobody = !fleet.drivers.some((driver) => driver.isOnline);
 
-  // The backend empties the dustbin. The new dustbin data then moves the stop to "done".
+  // The handler can do this for a driver, for example when a phone is broken.
   async function collect(id) {
     setBusy(true);
-    await run(() => setStatus(id, "Collected"), t("collectedToast", { id }));
+    await run(() => api.setStatus(id, "Collected"), t("collectedToast", { id }));
     setBusy(false);
   }
 
@@ -110,7 +105,7 @@ export default function FleetPage() {
     <>
       <header className="page-header">
         <h1>{ft("fleet")}</h1>
-        <button className="button" onClick={() => setAsking(true)}><RotateCcw size={17} aria-hidden="true" /> {ft("reset")}</button>
+        <button className="button" onClick={() => setDialog({ type: "reset" })}><RotateCcw size={17} aria-hidden="true" /> {ft("reset")}</button>
       </header>
       <p className="muted">{ft("intro")}<br />{ft("sample")}</p>
 
@@ -121,7 +116,15 @@ export default function FleetPage() {
             <thead>
               <tr>{["driver", "assignedTruck", "duty", "lastGps", "route", "progress", "action"].map((key) => <th key={key}>{ft(key)}</th>)}</tr>
             </thead>
-            <tbody>{fleet.drivers.map((driver) => <DriverRow key={driver.id} driver={driver} busy={busy} onCollect={collect} />)}</tbody>
+            <tbody>
+              {fleet.drivers.map((driver) => (
+                <DriverRow
+                  key={driver.id} driver={driver} busy={busy} onCollect={collect}
+                  onEdit={() => setDialog({ type: "editDriver", item: driver })}
+                  onDelete={() => setDialog({ type: "deleteDriver", item: driver })}
+                />
+              ))}
+            </tbody>
           </table>
         </div>
       </section>
@@ -138,13 +141,44 @@ export default function FleetPage() {
         )}
       </section>
 
+      <section className="panel">
+        <h2>{t("trucks")}</h2>
+        <ul className="visit-list truck-list">
+          {fleet.trucks.map((truck) => (
+            <li key={truck.id}>
+              <strong dir="ltr">{truck.plate}</strong> <span className="muted">{driverOfTruck(fleet, truck.id)?.name}</span>
+              <span className="actions">
+                <button className="icon-button" aria-label={`${t("edit")}: ${truck.plate}`} title={t("edit")} onClick={() => setDialog({ type: "editTruck", item: truck })}><Pencil size={18} /></button>
+                <button className="icon-button" aria-label={`${t("delete")}: ${truck.plate}`} title={t("delete")} onClick={() => setDialog({ type: "deleteTruck", item: truck })}><Trash2 size={18} /></button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       <FleetForms />
 
-      {asking && (
+      {dialog?.type === "editDriver" && <EditDriver driver={dialog.item} onClose={close} />}
+      {dialog?.type === "editTruck" && <EditTruck truck={dialog.item} onClose={close} />}
+      {dialog?.type === "deleteDriver" && (
         <ConfirmDialog
-          title={ft("resetAsk")} text={ft("resetText")} action={ft("reset")}
-          onConfirm={() => { reset(); setToast({ text: ft("resetDone") }); }}
-          onClose={() => setAsking(false)}
+          title={t("deleteItem", { x: dialog.item.name })} text={t("deleteDriverText")} action={t("delete")}
+          onConfirm={() => run(() => api.deleteDriver(dialog.item.id), t("deletedToast", { id: dialog.item.name }))}
+          onClose={close}
+        />
+      )}
+      {dialog?.type === "deleteTruck" && (
+        <ConfirmDialog
+          title={t("deleteItem", { x: dialog.item.plate })} text={t("deleteText", { id: dialog.item.plate })} action={t("delete")}
+          onConfirm={() => run(() => api.deleteTruck(dialog.item.id), t("deletedToast", { id: dialog.item.plate }))}
+          onClose={close}
+        />
+      )}
+      {dialog?.type === "reset" && (
+        <ConfirmDialog
+          title={ft("resetAsk")} text={`${ft("resetText")} ${t("resetNote")}`} action={ft("reset")}
+          onConfirm={() => run(api.resetFleet, ft("resetDone"))}
+          onClose={close}
         />
       )}
     </>

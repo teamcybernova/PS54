@@ -63,6 +63,15 @@ export const validateFill = validateBody(["fillPercentage"]);
 export const validateStatus = validateBody(["status"]);
 export const validateLocation = validateBody(["latitude", "longitude"], ["accuracy"]);
 
+// The GPS position is optional here: a device without GPS can still be used.
+export function readPoint(req, res, next) {
+  const { latitude, longitude } = req.body ?? {};
+  if (latitude === undefined && longitude === undefined) return next();
+  if (rules.latitude(latitude) || rules.longitude(longitude)) throw new AppError(400, "The position is not valid.");
+  req.point = { latitude, longitude };
+  next();
+}
+
 export function validateDeviceId(req, res, next) {
   if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(req.params.deviceId)) {
     throw new AppError(400, "The device ID must be a UUID.");

@@ -3,6 +3,21 @@
 
 export const PORT = Number(process.env.PORT) || 5000;
 
+// LOGIN
+// Other websites that may use this API. Add more with the ALLOWED_ORIGINS environment
+// variable, separated by commas.
+export const ALLOWED_ORIGINS = [
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  ...(process.env.ALLOWED_ORIGINS ?? "").split(",").map((text) => text.trim()).filter(Boolean),
+];
+export const SESSION_HOURS = 12;
+// After this many wrong passwords, wait LOGIN_WAIT_MINUTES. The first limit is for one
+// username from one address, the second for all usernames from one address.
+export const LOGIN_MAX_TRIES = 5;
+export const LOGIN_MAX_TRIES_PER_ADDRESS = 30;
+export const LOGIN_WAIT_MINUTES = 15;
+
 // PRIORITY RULES
 //   0  to lowMax            -> Low
 //   above lowMax to mediumMax -> Medium
@@ -34,6 +49,9 @@ export const TRUCK_BINS_PER_UPDATE = 3;
 
 // A user's shared location is deleted when it has not been updated for this long.
 export const LOCATION_KEEP_HOURS = 24;
+
+// A driver's GPS position counts as live for this long.
+export const GPS_FRESH_MINUTES = 2;
 
 export const STATUSES = ["Pending", "Collection Required", "Collected"];
 export const PRIORITIES = ["Low", "Medium", "High"];
