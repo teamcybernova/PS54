@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, CircleCheck, Coffee, Hourglass, Languages, LogOut, MapPin, MapPinOff, Navigation, Truck } from "lucide-react";
 import logo from "../assets/logo-white.png";
+import CapacityBar from "../components/CapacityBar.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import Countdown from "../components/Countdown.jsx";
 import { PriorityLabel } from "../components/Labels.jsx";
@@ -104,7 +105,7 @@ function StopName({ bin, number }) {
 }
 
 function MyRoute() {
-  const { driver, plate, stops: allStops, checks, rejected, done, depot, error, run, refresh, setToast } = useData();
+  const { driver, plate, stops: allStops, checks, rejected, done, depot, load, nextTrip, mustUnload, unloadAskedAt, error, run, refresh, setToast } = useData();
   const { position } = useLocationSharing();
   const [route, setRoute] = useState(null); // filled in by RouteMap
   const [busy, setBusy] = useState(false);
@@ -133,6 +134,13 @@ function MyRoute() {
   async function toggleDuty() {
     setBusy(true);
     await run(() => api.setMyDuty(!isOnline, position), t(isOnline ? "dutyOff" : "dutyOn"));
+    setBusy(false);
+  }
+
+  // GPS at the depot is the proof. Otherwise the handler confirms.
+  async function unload() {
+    setBusy(true);
+    await run(() => api.unload(position), ({ unloaded }) => t(unloaded ? "unloadDone" : "unloadWaits"));
     setBusy(false);
   }
 
@@ -223,6 +231,18 @@ function MyRoute() {
                   </li>
                 ))}
               </ol>
+            </section>
+          )}
+
+          {load.capacityL && (
+            <section className={`panel ${mustUnload ? "next-stop" : ""}`}>
+              <h3>{t(mustUnload ? "goToDepot" : "myLoad")}</h3>
+              <CapacityBar load={load} />
+              {nextTrip > 0 && <p>{t("nextTripStops", { n: nextTrip })}</p>}
+              {unloadAskedAt && <p role="status">{t("unloadWaits")}</p>}
+              {load.collectedL > 0 && !unloadAskedAt && (
+                <button className={`button ${mustUnload ? "primary" : ""}`} disabled={busy} onClick={unload}><Truck size={18} aria-hidden="true" /> {t("unloaded")}</button>
+              )}
             </section>
           )}
 

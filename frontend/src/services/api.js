@@ -4,7 +4,8 @@ import { t } from "../i18n/index.js";
 
 // The backend sends a short code with these errors, so they can be shown in the user's language.
 const IN_APP = ["wrongLogin", "tooManyTries", "loginNeeded", "notYourStop", "badUsername", "badPassword", "usernameUsed", "undoTooLate",
-  "realSensor", "badDistances", "beingChecked", "alreadyDecided"];
+  "realSensor", "badDistances", "beingChecked", "alreadyDecided",
+  "loadLimit", "stopLimit", "shiftLimit", "needsVolume", "badCompaction"];
 const IN_FLEET = ["needsPlate", "plateUsed", "needsName", "needsPlace", "needsTruck", "needsDriver", "truckUsed", "onDuty"];
 const errorText = ({ error, code }) => (code === "badMinutes" ? t("sensorNote") : code === "badSetting" ? t("checkValue") : IN_APP.includes(code) ? t(code) : IN_FLEET.includes(code) ? ft(code) : error);
 
@@ -81,6 +82,8 @@ export const setDuty = (id, isOnline) => request(`/fleet/drivers/${id}/duty`, "P
 export const releaseStop = (binId) => request(`/fleet/stops/${binId}/release`, "POST");
 export const releaseAllStops = (driverId) => request(`/fleet/drivers/${driverId}/release`, "POST");
 export const moveStop = (binId, driverId) => request(`/fleet/stops/${binId}`, "PUT", { driverId });
+export const confirmUnloaded = (truckId) => request(`/fleet/trucks/${truckId}/unloaded`, "POST");
+export const startNewShift = (driverId) => request(`/fleet/drivers/${driverId}/new-shift`, "POST");
 export const markChecked = (number) => request(`/fleet/checks/${number}`, "POST");
 export const resetFleet = () => request("/fleet/reset", "POST");
 
@@ -88,6 +91,7 @@ export const resetFleet = () => request("/fleet/reset", "POST");
 export const setMyDuty = (isOnline, position) => request("/my/duty", "PUT", { isOnline, ...position });
 export const saveMyPosition = (position) => request("/my/position", "PUT", position);
 export const collectStop = (id, position, confirmed) => request(`/my/stops/${id}/collect`, "POST", { ...position, confirmed });
+export const unload = (position) => request("/my/unload", "POST", { ...position });
 export const undoCollect = (id) => request(`/my/stops/${id}/undo`, "POST");
 
 export const saveLocation = (deviceId, place) => request(`/locations/${deviceId}`, "PUT", place);

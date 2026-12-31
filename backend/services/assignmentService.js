@@ -2,12 +2,13 @@
 // driver until it is collected: it is one row in the "assignments" table, and its ID is
 // that table's primary key, so a second driver can never get it as well.
 import { db, inTransaction } from "../database/db.js";
-import { DEPOT } from "../config.js";
+import { DEPOT, SHIFT_BREAK_HOURS, UNLOAD_MINUTES } from "../config.js";
 import { AppError } from "../middleware/errorHandler.js";
-import { assignRoutesToOnlineDrivers } from "./dispatch.js";
+import { assignRoutesToOnlineDrivers, measure } from "./dispatch.js";
+import { checkedLoad, limitOf, truckOf } from "./loadService.js";
+import { getSpeeds, predictLevel } from "./predictionService.js";
 import { travel } from "./roadService.js";
-
-const distance = (from, to) => travel(from, to).km;
+import { getSetting } from "./settingsService.js";
 
 export const ownerOf = (binId) =>
   db.prepare("SELECT driverId FROM assignments WHERE binId = ?").get(binId)?.driverId ?? null;
@@ -22,20 +23,114 @@ export const completedOf = (driverId) =>
 const waitingBins = () =>
   db.prepare("SELECT * FROM bins WHERE status = 'Collection Required' AND id NOT IN (SELECT binId FROM assignments)").all();
 
-// Gives every waiting dustbin to a driver who is online. Dustbins that have a driver never move.
+// ---- Planning. Every assignment goes through these limits, in the same transaction. ----
+
+const isActive = (bin) => bin.status === "Collection Required"; // the others on a route are being checked
+
+// What dispatch.js needs to know about a driver.
+function planned(driver) {
+  const truck = truckOf(driver.id);
+  const checked = checkedLoad(driver.id);
+  const since = driver.shiftStartedAt ?? new Date().toISOString();
+  const { done } = db.prepare("SELECT COUNT(*) AS done FROM completedStops WHERE driverId = ? AND completedAt >= ?").get(driver.id, since);
+  return {
+    ...driver,
+    limitL: limitOf(truck),
+    compaction: truck?.compaction ?? 1,
+    usedL: (truck?.collectedL ?? 0) + checked.litres,
+    maxStops: driver.maxStops - done - checked.count,
+    minutesLeft: driver.shiftMinutes - (Date.now() - Date.parse(since)) / 60_000,
+  };
+}
+
+// Distances, times and loads for one plan. The same way is looked up only once.
+function planTools() {
+  const ways = new Map();
+  const way = (from, to) => {
+    const key = `${from.latitude},${from.longitude}>${to.latitude},${to.longitude}`;
+    if (!ways.has(key)) ways.set(key, travel(from, to));
+    return ways.get(key);
+  };
+  const speeds = getSpeeds();
+  return {
+    end: DEPOT,
+    distance: (from, to) => way(from, to).km,
+    minutes: (from, to) => way(from, to).minutes,
+    loadOf: (bin, minutes) => (bin.sizeL * predictLevel(bin, minutes, speeds)) / 100,
+    stopMinutes: getSetting("stopMinutes"),
+    unloadMinutes: UNLOAD_MINUTES,
+  };
+}
+
+function planWaiting(more) {
+  const drivers = db.prepare("SELECT * FROM drivers WHERE isOnline = 1 ORDER BY id").all();
+  const current = Object.fromEntries(drivers.map(({ id }) => [id, stopsOf(id).filter(isActive)]));
+  const avoid = Object.fromEntries(db.prepare("SELECT binId, driverId FROM releasedStops").all().map((row) => [row.binId, row.driverId]));
+  return { drivers, ...assignRoutesToOnlineDrivers(drivers.map(planned), waitingBins(), { ...planTools(), current, avoid, ...more }) };
+}
+
+// Gives every waiting dustbin to a driver who is online and has space and time for it.
+// Dustbins that have a driver never move.
 export function assignWaitingBins() {
   inTransaction(() => {
-    const drivers = db.prepare("SELECT id, isOnline, lat, lng FROM drivers WHERE isOnline = 1 ORDER BY id").all();
-    const waiting = waitingBins();
-    if (drivers.length === 0 || waiting.length === 0) return;
-    const current = Object.fromEntries(drivers.map(({ id }) => [id, stopsOf(id)]));
-    const avoid = Object.fromEntries(db.prepare("SELECT binId, driverId FROM releasedStops").all().map((row) => [row.binId, row.driverId]));
-    const { routes } = assignRoutesToOnlineDrivers(drivers, waiting, { current, end: DEPOT, avoid, distance });
-    for (const [driverId, binIds] of Object.entries(routes)) saveRoute(driverId, current[driverId], binIds);
+    if (waitingBins().length === 0) return;
+    const extra = db.prepare("SELECT * FROM bins WHERE status = 'Pending' AND priority = 'Medium' AND id NOT IN (SELECT binId FROM assignments)").all();
+    const { routes } = planWaiting({ extra, topUpKm: getSetting("topUpKm") });
+    for (const [driverId, binIds] of Object.entries(routes)) saveRoute(driverId, binIds);
   });
 }
 
-function saveRoute(driverId, oldStops, binIds) {
+// Why each waiting dustbin has no driver, and what is planned for after the unloading.
+export function explainWaiting() {
+  const { reasons, later } = planWaiting();
+  const waiting = Object.entries(reasons).map(([binId, why]) => ({ binId, ...why }));
+  return { waiting, nextTrips: later };
+}
+
+// For the capacity bar: litres, stops and minutes of a driver's shift.
+export function describeLoad(driver) {
+  const truck = truckOf(driver.id);
+  const plan = planned(driver);
+  const trip = measure(stopsOf(driver.id).filter(isActive), { start: { latitude: driver.lat, longitude: driver.lng }, compaction: plan.compaction }, planTools());
+  const round = (value) => Math.round(value * 10) / 10;
+  const collectedL = round(truck?.collectedL ?? 0);
+  const elapsed = driver.shiftMinutes - plan.minutesLeft;
+  return {
+    capacityL: truck?.capacityL ?? null, limitL: plan.limitL, collectedL, assignedL: round(plan.usedL - collectedL + trip.litres),
+    stopsLeft: Math.max(0, plan.maxStops), minutes: Math.round(elapsed + trip.minutes),
+  };
+}
+
+const PROBLEMS = {
+  nextTrip: ["loadLimit", "This does not fit into the truck."], tooBig: ["loadLimit", "This does not fit into the truck."],
+  stopLimit: ["stopLimit", "This driver has the highest number of stops for this shift."],
+  shiftLimit: ["shiftLimit", "There is not enough time left in this driver's shift."],
+  noVolume: ["needsVolume", "Enter the volume of the truck first."],
+};
+function refuse(reason) {
+  const [code, message] = PROBLEMS[reason] ?? ["badPlace", "This stop cannot be planned."];
+  throw new AppError(409, message, undefined, code);
+}
+
+// After a change of a truck or a dustbin: what the driver already has must still fit.
+export function mustStillFit(driverId) {
+  const { limitL, collectedL, assignedL } = describeLoad(db.prepare("SELECT * FROM drivers WHERE id = ?").get(driverId));
+  if (collectedL + assignedL > 0 && limitL !== null && collectedL + assignedL > limitL) refuse("nextTrip");
+}
+
+// ---- Shifts ----
+
+// A shift goes on after a short break, and a new one starts after a long one.
+export function startShift(driver) {
+  const isOver = !driver.shiftStartedAt || (driver.offDutyAt && Date.now() - Date.parse(driver.offDutyAt) > SHIFT_BREAK_HOURS * 3_600_000);
+  if (isOver) newShift(driver.id);
+}
+export const newShift = (driverId) => db.prepare("UPDATE drivers SET shiftStartedAt = ? WHERE id = ?").run(new Date().toISOString(), driverId);
+
+// ---- Saving ----
+
+function saveRoute(driverId, binIds) {
+  const oldStops = stopsOf(driverId);
   // A driver who finished everything starts a new trip, so progress starts at 0 again.
   if (oldStops.length === 0 && binIds.length > 0) {
     db.prepare("UPDATE completedStops SET thisTrip = 0 WHERE driverId = ?").run(driverId);
@@ -50,6 +145,7 @@ function saveRoute(driverId, oldStops, binIds) {
          VALUES (?, ?, ?, ?, (SELECT fillPercentage FROM bins WHERE id = ?))`
       ).run(binId, driverId, position, new Date().toISOString(), binId);
       db.prepare("DELETE FROM releasedStops WHERE binId = ?").run(binId);
+      db.prepare("UPDATE bins SET status = 'Collection Required' WHERE id = ?").run(binId); // a Medium bin on the way
     }
   });
 }
@@ -77,9 +173,10 @@ export function giveStop(bin, driver) {
     if (bin.status !== "Collection Required") throw new AppError(409, `Dustbin ${bin.id} does not need collection.`);
     if (ownerOf(bin.id) === driver.id) return;
     unlock(bin.id);
-    const stops = stopsOf(driver.id);
-    const { routes } = assignRoutesToOnlineDrivers([driver], [bin], { current: { [driver.id]: stops }, end: DEPOT, distance });
-    saveRoute(driver.id, stops, routes[driver.id]);
+    const current = { [driver.id]: stopsOf(driver.id).filter(isActive) };
+    const { routes, reasons } = assignRoutesToOnlineDrivers([planned(driver)], [bin], { ...planTools(), current });
+    if (reasons[bin.id]) refuse(reasons[bin.id].reason);
+    saveRoute(driver.id, routes[driver.id]);
   });
 }
 

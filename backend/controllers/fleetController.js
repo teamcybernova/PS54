@@ -19,6 +19,8 @@ const thenFleet = (change) => (req, res) => { change(req); res.json(fleet.getFle
 export const releaseStop = thenFleet((req) => fleet.releaseStop(req.params.binId, req.user.username));
 export const releaseAllStops = thenFleet((req) => fleet.releaseAllStops(req.params.id));
 export const moveStop = thenFleet((req) => fleet.moveStop(req.params.binId, req.body?.driverId));
+export const confirmUnloaded = thenFleet((req) => fleet.confirmUnloaded(req.params.id, req.user.username));
+export const newShift = thenFleet((req) => fleet.startNewShift(req.params.id));
 export const markChecked = thenFleet((req) => fleet.markChecked(req.params.number));
 
 export const reset = (req, res) => {
@@ -33,6 +35,7 @@ export const myRoute = (req, res) =>
 export const setMyDuty = (req, res) => res.json(fleet.setDuty(req.user.driverId, req.body?.isOnline, req.point));
 export const collect = (req, res) =>
   res.json(fleet.collectStop(req.user.driverId, req.params.binId, { point: req.point, confirmed: req.body?.confirmed }));
+export const unload = (req, res) => res.json(fleet.unload(req.user.driverId, req.point));
 export const undoCollect = (req, res) => res.json(fleet.undoCollect(req.user.driverId, req.params.binId));
 
 export const saveMyPosition = (req, res) => {

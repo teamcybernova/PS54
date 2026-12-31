@@ -10,6 +10,14 @@ export const reasonText = ({ reason, state, result, distanceM }) =>
 
 const RESULTS = {
   verified: "resVerified", partly: "partly", rejected: "resRejected", approved: "resApproved", released: "resReleased",
-  cancelled: "resCancelled", review: "resReview",
+  cancelled: "resCancelled", review: "resReview", unloaded: "resUnloaded",
 };
 export const resultText = (result) => (RESULTS[result] ? t(RESULTS[result]) : result);
+
+// Why a dustbin waits without a driver.
+const WAITING = {
+  noDriver: "whyNoDriver", nextTrip: "whyNextTrip", tooBig: "whyTooBig", stopLimit: "whyStops", shiftLimit: "whyShift",
+  released: "whyReleased", noVolume: "whyVolume", badPlace: "whyPlace",
+};
+export const waitingText = ({ reason, trip }, driverName) =>
+  reason === "nextTrip" && driverName ? t("whyPlanned", { name: driverName, n: trip }) : t(WAITING[reason] ?? "whyNoDriver");

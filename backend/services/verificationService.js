@@ -6,6 +6,7 @@ import { AppError } from "../middleware/errorHandler.js";
 import { getBin, isReal, updateBin } from "./binService.js";
 import { describeSensor } from "./deviceService.js";
 import { logDecision, getDecisions } from "./decisionLog.js";
+import { addRemoved, truckOf } from "./loadService.js";
 import { addReading } from "./readingService.js";
 import { getSetting } from "./settingsService.js";
 import { judge } from "./verificationRules.js";
@@ -37,8 +38,8 @@ export function startCheck(bin, driverId, { distanceM, problem, actionAt = now()
   updateBin(bin.id, { status: "Verifying" }, { verdict: true });
   const reason = problem ?? (["offline", "waiting", "faulty"].includes(describeSensor(bin.id).state) ? "sensorOffline" : null);
   const { lastInsertRowid } = db.prepare(
-    `INSERT INTO verifications (binId, driverId, state, baseline, distanceM, afterReading, actionAt, startedAt) VALUES (?, ?, 'waiting', ?, ?, ?, ?, ?)`
-  ).run(bin.id, driverId, baseline, distanceM ?? null, lastReading(bin.id)?.number ?? 0, actionAt, now());
+    `INSERT INTO verifications (binId, driverId, truckId, state, baseline, distanceM, afterReading, actionAt, startedAt) VALUES (?, ?, ?, 'waiting', ?, ?, ?, ?, ?)`
+  ).run(bin.id, driverId, truckOf(driverId)?.id ?? null, baseline, distanceM ?? null, lastReading(bin.id)?.number ?? 0, actionAt, now());
   const check = db.prepare("SELECT * FROM verifications WHERE number = ?").get(lastInsertRowid);
   if (reason) finish(check, { state: "review", reason }, "sensor");
   return Number(lastInsertRowid);
@@ -49,9 +50,19 @@ const STATUS_AFTER = {
   released: "Collection Required", cancelled: "Collection Required",
 };
 
+// What is left in the dustbin, or null when nobody knows.
+// Without 3 readings, the last known level is the best there is.
+function levelAfter(check, state) {
+  if (check.level !== null) return check.level;
+  const { fillPercentage } = getBin(check.binId);
+  const hasFallen = check.baseline - fillPercentage >= getSetting("minDrop");
+  return state !== "approved" || hasFallen ? fillPercentage : null;
+}
+
 // Saves the new state, changes the dustbin and writes the log.
 function finish(check, { state, reason = null, level = check.level }, actor, { keepStatus } = {}) {
   const isOpen = state === "review" || state === "partly";
+  if (state !== "review" && state !== "cancelled") addRemoved(check, level);
   db.prepare("UPDATE verifications SET state = ?, reason = ?, level = ?, endedAt = ?, decidedBy = ? WHERE number = ?")
     .run(state, reason, level, isOpen ? null : now(), actor, check.number);
   const limits = Object.fromEntries(["verifiedMax", "partlyMax", "minDrop", "gpsMetres"].map((name) => [name, getSetting(name)]));
@@ -94,15 +105,15 @@ export function decide(number, approve, actor) {
   inTransaction(() => {
     const check = db.prepare(`SELECT * FROM verifications WHERE number = ? AND state IN ${OPEN}`).get(Number(number) || 0);
     if (!check) throw new AppError(409, "This was already decided.", undefined, "alreadyDecided");
-    // Without 3 readings, the last known level is the best there is.
-    finish(check, { state: approve ? "approved" : "rejected", reason: check.reason, level: check.level ?? getBin(check.binId).fillPercentage }, actor);
+    const state = approve ? "approved" : "rejected";
+    finish(check, { state, reason: check.reason, level: levelAfter(check, state) }, actor);
   });
 }
 
 // The handler changed the status in another way, or took the stop away. keepStatus: the caller sets it.
 export function endCheck(binId, state, actor = "handler", options) {
   const check = openCheck(binId);
-  if (check) finish(check, { state, reason: check.reason, level: check.level ?? getBin(binId).fillPercentage }, actor, options);
+  if (check) finish(check, { state, reason: check.reason, level: levelAfter(check, state) }, actor, options);
 }
 
 export function cancelCheck(number, driverId, actor) {

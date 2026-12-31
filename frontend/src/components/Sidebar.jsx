@@ -3,14 +3,12 @@ import { NavLink } from "react-router-dom";
 import { LayoutDashboard, Trash2, ChartColumn, Map, RotateCcw, Languages, ListTodo, LogOut, Settings, Truck } from "lucide-react";
 import logo from "../assets/logo-white.png";
 import ConfirmDialog from "./ConfirmDialog.jsx";
+import { countToDecide } from "../services/toDecide.js";
 import { useData } from "../services/DataContext.jsx";
 import { resetData } from "../services/api.js";
 import { useAuth } from "../services/AuthContext.jsx";
 import { t } from "../i18n/index.js";
 import { ft } from "../fleet/text.js";
-
-// How many things wait for the handler.
-const toDecide = ({ reviews }) => reviews?.verifications.filter((check) => check.state !== "waiting").length ?? 0;
 
 const links = [
   { to: "/", label: "dashboard", Icon: LayoutDashboard },
@@ -18,7 +16,7 @@ const links = [
   { to: "/analytics", label: "analytics", Icon: ChartColumn },
   { to: "/map", label: "routeMap", Icon: Map },
   { to: "/fleet", label: "fleet", Icon: Truck, text: ft },
-  { to: "/reviews", label: "reviews", Icon: ListTodo, count: toDecide },
+  { to: "/reviews", label: "reviews", Icon: ListTodo, count: countToDecide },
   { to: "/settings", label: "settings", Icon: Settings },
 ];
 

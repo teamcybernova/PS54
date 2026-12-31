@@ -52,6 +52,16 @@
 .limit-field { grid-template-columns: minmax(0, 1fr) 120px; align-items: center; }
 .limit-field .field-error { grid-column: 2; }
 
+/* The load of a truck: collected, then assigned, and the line at 90%. */
+.capacity { display: grid; gap: 4px; margin-bottom: 8px; }
+.capacity-text { display: flex; flex-wrap: wrap; gap: 0 12px; justify-content: space-between; font-size: 15px; }
+.capacity-text span { color: var(--soft); }
+.capacity-bar { position: relative; display: flex; height: 12px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.capacity-bar .collected { background: var(--teal); }
+.capacity-bar .assigned { background: var(--marigold); }
+.capacity-bar.over .assigned { background: var(--coral); }
+.capacity-bar b { position: absolute; inset-block: 0; width: 2px; background: var(--coral); }
+
 /* The driver's own screen, made for a phone first. */
 .driver-bar { position: sticky; top: 0; z-index: 2; display: flex; gap: 6px; align-items: center; padding: 8px 16px; background: var(--teal); color: var(--white); }
 .driver-bar strong { margin-inline-end: auto; font-size: 20px; }

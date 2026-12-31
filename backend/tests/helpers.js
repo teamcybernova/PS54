@@ -14,6 +14,9 @@ export const base = `http://127.0.0.1:${server.address().port}/api`;
 export const stop = () => server.close();
 await saveHandler("boss", PASSWORD);
 
+// Most tests are about the dustbins that must be collected. capacity.test.js tests the ones on the way.
+db.exec("INSERT INTO settings (name, value) VALUES ('topUpKm', '0')");
+
 export async function send(method, path, { body, cookie, headers } = {}) {
   const res = await fetch(base + path, {
     method,

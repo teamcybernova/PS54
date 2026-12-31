@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { sampleBins } from "./sampleBins.js";
 import { sampleTrucks, sampleDrivers } from "./sampleFleet.js";
 import { calculatePriority } from "../services/priorityService.js";
-import { COLLECTION_REQUIRED_AT } from "../config.js";
+import { COLLECTION_REQUIRED_AT, DEFAULT_BIN_LITRES, DEFAULT_MAX_STOPS, DEFAULT_SHIFT_MINUTES } from "../config.js";
 
 const folder = path.dirname(fileURLToPath(import.meta.url));
 const dbFile = process.env.DB_FILE || path.join(folder, "waste.db");
@@ -202,6 +202,19 @@ function addColumn(table, name, type) {
   }
 }
 addColumn("assignments", "levelAtStart", "REAL"); // the fill level when the driver got the stop
+addColumn("bins", "sizeL", `REAL NOT NULL DEFAULT ${DEFAULT_BIN_LITRES}`);
+addColumn("trucks", "type", "TEXT");
+addColumn("trucks", "capacityL", "REAL"); // NULL: the handler has not entered it yet
+addColumn("trucks", "compaction", "REAL NOT NULL DEFAULT 1");
+addColumn("trucks", "collectedL", "REAL NOT NULL DEFAULT 0"); // what is in the truck now
+addColumn("trucks", "unloadedAt", "TEXT");
+addColumn("trucks", "unloadAskedAt", "TEXT"); // the driver says it is empty, and the handler must confirm
+addColumn("drivers", "maxStops", `INTEGER NOT NULL DEFAULT ${DEFAULT_MAX_STOPS}`);
+addColumn("drivers", "shiftMinutes", `INTEGER NOT NULL DEFAULT ${DEFAULT_SHIFT_MINUTES}`);
+addColumn("drivers", "shiftStartedAt", "TEXT");
+addColumn("drivers", "offDutyAt", "TEXT");
+addColumn("verifications", "truckId", "TEXT");
+addColumn("verifications", "removedL", "REAL NOT NULL DEFAULT 0"); // litres that this check added to the truck
 
 // Runs several database changes together: either all succeed or none do.
 // Inside another inTransaction it simply joins the outer one.
@@ -252,7 +265,7 @@ export function loadSampleFleet() {
     db.exec("DELETE FROM assignments; DELETE FROM releasedStops; DELETE FROM completedStops; UPDATE drivers SET assignedTruckId = NULL;");
     db.prepare(`DELETE FROM drivers WHERE id NOT IN (${marks(sampleDrivers)})`).run(...ids(sampleDrivers));
     db.exec("DELETE FROM trucks");
-    for (const truck of sampleTrucks) db.prepare("INSERT INTO trucks (id, plate) VALUES (?, ?)").run(...truck);
+    for (const truck of sampleTrucks) db.prepare("INSERT INTO trucks (id, plate, type, capacityL) VALUES (?, ?, ?, ?)").run(...truck);
 
     const now = new Date().toISOString();
     for (const [id, name, truckId, binId] of sampleDrivers) {
@@ -262,20 +275,27 @@ export function loadSampleFleet() {
          VALUES (?, ?, ?, 0, ?, ?, ?, ?, NULL)
          ON CONFLICT (id) DO UPDATE SET name = excluded.name, assignedTruckId = excluded.assignedTruckId,
            isOnline = 0, lat = excluded.lat, lng = excluded.lng, area = excluded.area,
-           lastSeenAt = excluded.lastSeenAt, gpsAt = NULL`
-      ).run(id, name, truckId, lat, lng, area, now);
+           lastSeenAt = excluded.lastSeenAt, gpsAt = NULL,
+           maxStops = ?, shiftMinutes = ?, shiftStartedAt = NULL, offDutyAt = NULL`
+      ).run(id, name, truckId, lat, lng, area, now, DEFAULT_MAX_STOPS, DEFAULT_SHIFT_MINUTES);
     }
   });
 }
 
 // First run only: fill the empty database with sample data.
 // (user_version stops the samples coming back if you delete everything yourself.
-// 0 = new file, 1 = a file from before the fleet was stored here.)
+// 0 = new file, 1 = before the fleet was stored here, 2 = before trucks had a volume.)
 const { user_version: version } = db.prepare("PRAGMA user_version").get();
 if (version < 1) loadSampleData();
 if (version < 2) {
   loadSampleFleet();
-  db.exec("PRAGMA user_version = 2");
+}
+if (version < 3) {
+  // The sample trucks of an older version get their volume. Trucks that the handler added wait for theirs.
+  for (const [, plate, type, capacityL] of sampleTrucks) {
+    db.prepare("UPDATE trucks SET type = ?, capacityL = ? WHERE plate = ? AND capacityL IS NULL").run(type, capacityL, plate);
+  }
+  db.exec("PRAGMA user_version = 3");
 }
 
 // If the thresholds in config.js were changed, correct the saved priorities.

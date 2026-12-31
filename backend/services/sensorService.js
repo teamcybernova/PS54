@@ -1,6 +1,6 @@
 // SIMULATED SENSORS. Stands in for a fill-level sensor inside every dustbin:
 // it sends new readings on a timer, with nobody pressing anything.
-// A simulated truck also empties waiting bins that no driver has. The system is never told
+// While no driver is on duty, a simulated truck empties waiting bins. The system is never told
 // about that pickup: it notices it from the sensor's sudden drop to 0%.
 import { simulateAll, getAllBins, isReal, updateBin } from "./binService.js";
 import { ownerOf } from "./assignmentService.js";
@@ -21,7 +21,8 @@ export const msToNextUpdate = () => (nextUpdateAt === null ? null : Math.max(0, 
 export function runSensorUpdate() {
   inTransaction(() => {
     // Chosen before the new readings, so these are bins already seen waiting.
-    const pickups = getAllBins({ status: "Collection Required" })
+    const nobody = !db.prepare("SELECT 1 FROM drivers WHERE isOnline = 1").get();
+    const pickups = !nobody ? [] : getAllBins({ status: "Collection Required" })
       .filter((bin) => !ownerOf(bin.id) && !isReal(bin.id)) // a locked bin is for its driver, and a real bin is never simulated
       .sort((a, b) => b.fillPercentage - a.fillPercentage)
       .slice(0, TRUCK_BINS_PER_UPDATE);

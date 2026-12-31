@@ -254,3 +254,49 @@ Full at
 Full now
 Not enough data
 about {x}
+Truck type
+Three-wheeler
+Mini truck
+Tipper
+Compactor
+Other
+Volume (litres)
+Compaction (1 = none)
+2 means that the waste needs half the space in this truck.
+Enter the volume of the truck (10 to 100000 litres).
+The compaction must be a number from 1 to 10.
+{x} litres
+Dustbin size (litres)
+{x} of {y} litres
+In the truck: {x} · Assigned: {y}
+Most stops per shift
+Shift (minutes)
+Stops still possible: {n} · Shift: about {x} of {y} min
+Trip {n}: {x}
+This does not fit into the truck. At most 90% of its volume is used.
+This driver has the highest number of stops for this shift.
+There is not enough time left in this driver's shift.
+No driver is on duty.
+The trucks are full. It waits until one is unloaded.
+It does not fit into any truck, even an empty one.
+The drivers have the highest number of stops for this shift.
+The drivers do not have enough time left in this shift.
+It was taken from the only driver who could collect it.
+The volume of the truck is missing.
+Its position is not valid.
+Planned for {name}, trip {n}, after unloading.
+Confirm unloaded
+{id} is empty again.
+Unloaded without GPS at the depot: please confirm
+Start a new shift
+Truck unloaded
+My truck
+Go to the depot and unload
+Stops planned for the next trip: {n}
+Unloaded
+Your truck is empty again.
+The handler must confirm that your truck is empty.
+Planning
+A new route also takes Medium dustbins that are close to it and fit into the truck.
+How close Medium dustbins must be (km, 0 = never)
+Time at each stop (minutes)

@@ -1,7 +1,8 @@
 // The "Fleet & Duty" page: who is on duty, their routes, and registering trucks and drivers.
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeftRight, Check, Clock, KeyRound, ListChecks, Map, MapPin, Pencil, Route, Trash2, Truck, Undo2, UserCheck, Users } from "lucide-react";
+import { AlarmClock, ArrowLeftRight, Check, Clock, KeyRound, ListChecks, Map, MapPin, Pencil, Route, Trash2, Truck, Undo2, UserCheck, Users } from "lucide-react";
+import CapacityBar from "../components/CapacityBar.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import { PriorityLabel, StatusLabel } from "../components/Labels.jsx";
 import Menu from "../components/Menu.jsx";
@@ -9,6 +10,7 @@ import { Empty } from "../components/States.jsx";
 import { useData } from "../services/DataContext.jsx";
 import * as api from "../services/api.js";
 import { formatTime } from "../services/format.js";
+import { waitingText } from "../services/reasons.js";
 import { t, tp } from "../i18n/index.js";
 import { useFleet } from "./FleetContext.jsx";
 import FleetForms, { EditDriver, EditTruck, MoveStop } from "./FleetForms.jsx";
@@ -57,6 +59,7 @@ function DriverRow({ driver, busy, onCollect, onDialog }) {
   const total = done.length + stops.length;
   const binOf = (id) => bins.find((bin) => bin.id === id);
   const isChecked = (id) => ["Verifying", "Partly collected"].includes(binOf(id)?.status);
+  const checked = stops.filter(isChecked).length;
   const [first] = stops.filter((id) => !isChecked(id));
   const blocked = !driver.isOnline && !truck;
 
@@ -106,6 +109,8 @@ function DriverRow({ driver, busy, onCollect, onDialog }) {
             <span className="fill-bar" aria-hidden="true"><i className="route-done" style={{ width: `${(done.length / total) * 100}%` }} /></span>
           </span>
         )}
+        {truck && <CapacityBar load={driver.load} />}
+        {driver.isOnline && <small className="cell-note">{t("shiftLine", { n: driver.load.stopsLeft - stops.length + checked, x: driver.load.minutes, y: driver.shiftMinutes })}</small>}
         {stops.length === 0 ? <span className="muted">{ft("noStops")}</span> : (
           <ol className="route-stops">
             {stops.map((id, index) => (
@@ -120,6 +125,9 @@ function DriverRow({ driver, busy, onCollect, onDialog }) {
             ))}
           </ol>
         )}
+        {fleet.nextTrips[driver.id]?.map((trip, index) => (
+          <small key={trip.join()} className="cell-note">{t("tripPlan", { n: index + 2, x: trip.join(", ") })}</small>
+        ))}
       </td>
       <td className="actions">
         <Menu
@@ -128,6 +136,8 @@ function DriverRow({ driver, busy, onCollect, onDialog }) {
             first && { label: ft("mark", { id: first }), Icon: Check, disabled: busy, onClick: () => onCollect(first) },
             driver.isOnline && { label: t("routeMap"), Icon: Map, onClick: () => { select(driver.id); navigate("/map"); } },
             { label: t("edit"), Icon: Pencil, onClick: () => onDialog("editDriver", driver) },
+            driver.load.collectedL > 0 && { label: t("confirmUnloaded"), Icon: Truck, onClick: () => run(() => api.confirmUnloaded(truck.id), t("unloadedToast", { id: truck.plate })) },
+            driver.isOnline && { label: t("newShift"), Icon: AlarmClock, onClick: () => run(() => api.startNewShift(driver.id), t("savedToast", { id: driver.name })) },
             stops.length > 0 && { label: t("releaseAll"), Icon: Undo2, onClick: () => onDialog("release", driver) },
             { label: t("delete"), Icon: Trash2, danger: true, onClick: () => onDialog("deleteDriver", driver) },
           ]}
@@ -147,6 +157,11 @@ export default function FleetPage() {
   const close = () => setDialog(null);
   const nobody = !fleet.drivers.some((driver) => driver.isOnline);
   const onlineFirst = [...fleet.drivers].sort((a, b) => b.isOnline - a.isOnline);
+
+  const whyWaiting = (id) => {
+    const why = fleet.waiting.find((item) => item.binId === id) ?? { reason: "noDriver" };
+    return waitingText(why, fleet.drivers.find((driver) => driver.id === why.driverId)?.name);
+  };
 
   // The dustbins that lose their driver, for the questions before releasing and deleting.
   // Releasing leaves out the ones that are being checked.
@@ -213,7 +228,10 @@ export default function FleetPage() {
           <ul className="visit-list waiting-list">
             {waiting.map((bin) => (
               <li key={bin.id}>
-                <span><strong>{bin.id}</strong> {tp(bin.location)}</span>
+                <span>
+                  <strong>{bin.id}</strong> {tp(bin.location)}
+                  <small className="cell-note">{whyWaiting(bin.id)}</small>
+                </span>
                 <span className="number">{bin.fillPercentage}%</span> <PriorityLabel priority={bin.priority} />
                 {!nobody && <MoveButton id={bin.id} onClick={() => open("move", bin.id)} />}
               </li>
@@ -228,7 +246,9 @@ export default function FleetPage() {
           <ul className="visit-list truck-list">
             {fleet.trucks.map((truck) => (
               <li key={truck.id}>
-                <span><strong dir="ltr">{truck.plate}</strong> <span className="muted">{driverOfTruck(fleet, truck.id)?.name}</span></span>
+                <span><strong dir="ltr">{truck.plate}</strong> <span className="muted">{driverOfTruck(fleet, truck.id)?.name}</span>
+                  <small className="cell-note">{truck.capacityL ? `${t(`type_${truck.type ?? "other"}`)} · ${t("litres", { x: truck.capacityL })}` : t("needsVolume")}</small>
+                </span>
                 <span className="button-row">
                   <button className="button small" aria-label={`${t("edit")}: ${truck.plate}`} onClick={() => open("editTruck", truck)}><Pencil size={16} aria-hidden="true" /> {t("edit")}</button>
                   <button className="button small" aria-label={`${t("delete")}: ${truck.plate}`} onClick={() => open("deleteTruck", truck)}><Trash2 size={16} aria-hidden="true" /> {t("delete")}</button>

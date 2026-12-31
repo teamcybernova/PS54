@@ -22,6 +22,33 @@ function TruckOptions({ driverId }) {
   });
 }
 
+// Typical volumes in litres. Choosing a type fills in the volume, and the handler can change it.
+const TRUCK_TYPES = { auto: 1000, mini: 2000, tipper: 4500, compactor: 8000, other: "" };
+const EMPTY_TRUCK = { plate: "", type: "", capacityL: "", compaction: "1" };
+const toNumber = (text) => (String(text).trim() === "" ? null : Number(text));
+const readTruck = ({ plate, type, capacityL, compaction }) =>
+  ({ plate, type: type || "other", capacityL: toNumber(capacityL), compaction: toNumber(compaction) });
+
+function TruckFields({ bind, values, setValues }) {
+  return (
+    <>
+      <label className="field">{ft("plate")}<input maxLength={20} placeholder="MH-01-AB-1234" {...bind("plate")} /></label>
+      <label className="field">
+        {t("truckType")}
+        <select {...bind("type")} onChange={(event) => setValues({ ...values, type: event.target.value, capacityL: String(TRUCK_TYPES[event.target.value] ?? "") || values.capacityL })}>
+          <option value="">{ft("choose")}</option>
+          {Object.keys(TRUCK_TYPES).map((type) => <option key={type} value={type}>{t(`type_${type}`)}</option>)}
+        </select>
+      </label>
+      <div className="field-pair">
+        <label className="field">{t("volume")}<input type="number" min={10} max={100000} {...bind("capacityL")} /></label>
+        <label className="field">{t("compaction")}<input type="number" min={1} max={10} step="any" {...bind("compaction")} /></label>
+      </div>
+      <p className="muted">{t("compactionNote")}</p>
+    </>
+  );
+}
+
 // The values of a form, its error message, and saving.
 function useForm(start, save, onSaved) {
   const { attempt } = useFleet();
@@ -79,12 +106,12 @@ function LoginFields({ bind, hint }) {
 export function EditDriver({ driver, loginOnly, onClose }) {
   const { setToast } = useData();
   const form = useForm(
-    { name: driver.name, truckId: driver.assignedTruckId ?? "", username: driver.username ?? "", password: "" },
+    { name: driver.name, truckId: driver.assignedTruckId ?? "", username: driver.username ?? "", password: "", maxStops: String(driver.maxStops), shiftMinutes: String(driver.shiftMinutes) },
     // Only what was changed: an unchanged username must not look like a new login.
-    ({ name, truckId, username, password }) => {
+    ({ name, truckId, username, password, maxStops, shiftMinutes }) => {
       if (loginOnly && !(username.trim() && password)) throw new Error(t("enterLogin"));
       return api.editDriver(driver.id, {
-        ...(!loginOnly && { name, truckId: truckId || null }), password: password || undefined,
+        ...(!loginOnly && { name, truckId: truckId || null, maxStops: toNumber(maxStops), shiftMinutes: toNumber(shiftMinutes) }), password: password || undefined,
         username: username.trim() === (driver.username ?? "") ? undefined : username.trim(),
       });
     },
@@ -100,6 +127,10 @@ export function EditDriver({ driver, loginOnly, onClose }) {
               {ft("truck")}
               <select {...form.bind("truckId")}><option value="">{ft("noTruck")}</option><TruckOptions driverId={driver.id} /></select>
             </label>
+            <div className="field-pair">
+              <label className="field">{t("maxStops")}<input type="number" min={1} max={200} {...form.bind("maxStops")} /></label>
+              <label className="field">{t("shiftMinutes")}<input type="number" min={30} max={960} {...form.bind("shiftMinutes")} /></label>
+            </div>
           </>
         )}
         <LoginFields bind={form.bind} hint={driver.username && t("passwordHint")} />
@@ -113,14 +144,14 @@ export function EditDriver({ driver, loginOnly, onClose }) {
 export function EditTruck({ truck, onClose }) {
   const { setToast } = useData();
   const form = useForm(
-    { plate: truck.plate },
-    ({ plate }) => api.editTruck(truck.id, { plate }),
+    { plate: truck.plate, type: truck.type ?? "", capacityL: String(truck.capacityL ?? ""), compaction: String(truck.compaction) },
+    (values) => api.editTruck(truck.id, readTruck(values)),
     ({ plate }) => { setToast({ text: t("savedToast", { id: plate.trim().toUpperCase() }) }); onClose(); }
   );
   return (
     <Dialog title={`${t("edit")}: ${truck.plate}`} onClose={onClose}>
       <form onSubmit={form.submit} noValidate>
-        <label className="field">{ft("plate")}<input maxLength={20} {...form.bind("plate")} /></label>
+        <TruckFields {...form} />
         {form.error}
         <DialogButtons busy={form.busy} onClose={onClose} />
       </form>
@@ -172,10 +203,10 @@ export default function FleetForms() {
   return (
     <div className="fleet-forms">
       <FleetForm
-        title={ft("addTruck")} action={ft("saveTruck")} empty={{ plate: "" }}
-        save={api.addTruck} message={() => ft("truckAdded")}
+        title={ft("addTruck")} action={ft("saveTruck")} empty={EMPTY_TRUCK}
+        save={(values) => api.addTruck(readTruck(values))} message={() => ft("truckAdded")}
       >
-        {(bind) => <label className="field">{ft("plate")}<input maxLength={20} placeholder="MH-01-AB-1234" {...bind("plate")} /></label>}
+        {(bind, values, setValues) => <TruckFields bind={bind} values={values} setValues={setValues} />}
       </FleetForm>
 
       <FleetForm

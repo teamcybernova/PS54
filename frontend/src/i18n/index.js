@@ -30,7 +30,12 @@ approve reject reasonNoGps reasonFar reasonSmallDrop reasonTimeout reasonOffline
 checksToDecide runningChecks simulateEmptying emptiedToast decisionLog logEmpty time driverName result decidedBy
 resVerified resRejected resApproved resReleased resCancelled resReview alreadyDecided
 checkRules checkRulesNote verifiedMax partlyMax minDrop gpsMetres verifyMinutes
-minutes roadNote straightNote fullAt fullNow notEnoughData about`.split(/\s+/);
+minutes roadNote straightNote fullAt fullNow notEnoughData about
+truckType type_auto type_mini type_tipper type_compactor type_other volume compaction compactionNote needsVolume badCompaction litres binSize
+loadOf loadParts maxStops shiftMinutes shiftLine tripPlan loadLimit stopLimit shiftLimit
+whyNoDriver whyNextTrip whyTooBig whyStops whyShift whyReleased whyVolume whyPlace whyPlanned
+confirmUnloaded unloadedToast unloadAsked newShift resUnloaded
+myLoad goToDepot nextTripStops unloaded unloadDone unloadWaits planRules planRulesNote topUpKm stopMinutes`.split(/\s+/);
 
 // In alphabetical order of the English name.
 export const LANGUAGES = [

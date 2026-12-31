@@ -6,6 +6,8 @@ import * as api from "../services/api.js";
 import { useData } from "../services/DataContext.jsx";
 import { formatTime } from "../services/format.js";
 import { reasonText, resultText } from "../services/reasons.js";
+import { countToDecide } from "../services/toDecide.js";
+import { driverOfTruck } from "../fleet/fleet.js";
 import { t, tp } from "../i18n/index.js";
 
 // One line of a list on this page: what it is about, the facts, and the buttons.
@@ -70,6 +72,33 @@ function Verifications() {
   );
 }
 
+// Drivers who say that their truck is empty, without GPS at the depot.
+function Unloadings() {
+  const { fleet, run } = useData();
+  const asked = fleet.trucks.filter((truck) => truck.unloadAskedAt);
+  if (asked.length === 0) return null;
+  return (
+    <section className="panel">
+      <h2>{t("unloadAsked")}</h2>
+      <ul className="review-list">
+        {asked.map((truck) => (
+          <ReviewItem
+            key={truck.id} title={[truck.plate, driverOfTruck(fleet, truck.id)?.name].filter(Boolean).join(" · ")}
+            facts={[t("litres", { x: Math.round(truck.collectedL) }), formatTime(truck.unloadAskedAt)]}
+          >
+            <button
+              className="button primary" aria-label={`${t("confirmUnloaded")}: ${truck.plate}`}
+              onClick={() => run(() => api.confirmUnloaded(truck.id), t("unloadedToast", { id: truck.plate }))}
+            >
+              <Check size={17} aria-hidden="true" /> {t("confirmUnloaded")}
+            </button>
+          </ReviewItem>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function DecisionLog() {
   const { log } = useData().reviews;
   return (
@@ -92,7 +121,7 @@ function DecisionLog() {
                       {row.reason && <small className="cell-note">{reasonText(row)}</small>}
                     </span>
                   </td>
-                  <td data-label={t("decidedBy")}>{{ sensor: t("sensor"), system: "CivicLoop" }[row.actor] ?? row.actor}</td>
+                  <td data-label={t("decidedBy")}>{{ sensor: t("sensor"), system: "CivicLoop", gps: "GPS" }[row.actor] ?? row.actor}</td>
                 </tr>
               ))}
             </tbody>
@@ -104,13 +133,14 @@ function DecisionLog() {
 }
 
 export default function ReviewsPage() {
-  const { reviews } = useData();
-  const nothing = reviews.verifications.length === 0;
+  const data = useData();
+  const nothing = countToDecide(data) === 0 && data.reviews.verifications.length === 0;
   return (
     <>
       <header className="page-header"><h1>{t("reviews")}</h1></header>
       {nothing && <section className="panel"><Empty Icon={CircleCheck} text={t("nothingToDecide")} /></section>}
       <Verifications />
+      <Unloadings />
       <DecisionLog />
     </>
   );

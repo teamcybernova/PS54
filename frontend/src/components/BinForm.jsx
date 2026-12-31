@@ -4,7 +4,7 @@ import { addBin, editBin } from "../services/api.js";
 import { useData } from "../services/DataContext.jsx";
 import { t, tv } from "../i18n/index.js";
 
-const empty = { id: "", location: "", latitude: "", longitude: "", fillPercentage: "0", status: "" };
+const empty = { id: "", location: "", latitude: "", longitude: "", fillPercentage: "0", status: "", sizeL: "240" };
 
 // One form for both jobs: adding (no bin given) and editing (bin given).
 export default function BinForm({ bin, onClose }) {
@@ -30,6 +30,7 @@ export default function BinForm({ bin, onClose }) {
       location: form.location,
       latitude: toNumber(form.latitude),
       longitude: toNumber(form.longitude),
+      sizeL: toNumber(form.sizeL),
     };
     // Only a new bin gets a starting level. After that the sensor owns it, so an
     // edit must not overwrite a newer reading.
@@ -45,7 +46,7 @@ export default function BinForm({ bin, onClose }) {
       onClose();
     } catch (problem) {
       setErrors(problem.fields ?? {});
-      setMessage(problem.fields ? "" : problem.message);
+      setMessage(problem.fields ? "" : problem.code === "loadLimit" ? problem.message : t("checkValue"));
       setSaving(false);
     }
   }
@@ -72,6 +73,7 @@ export default function BinForm({ bin, onClose }) {
           {field("latitude", t("latitude"), { ...number, placeholder: "18.9767" })}
           {field("longitude", t("longitude"), { ...number, placeholder: "72.8331" })}
         </div>
+        {field("sizeL", t("binSize"), { ...number, min: 10, max: 20000 })}
         <div className="field-pair">
           {!bin && field("fillPercentage", t("startFill"), { ...number, min: 0, max: 100 })}
           <label className="field">
@@ -84,7 +86,7 @@ export default function BinForm({ bin, onClose }) {
           </label>
         </div>
         <p className="muted">{t("formNote")}</p>
-        {message && <p className="field-error" role="alert">{t("checkValue")}</p>}
+        {message && <p className="field-error" role="alert">{message}</p>}
         <div className="dialog-buttons">
           <button type="button" className="button" onClick={onClose}>{t("cancel")}</button>
           <button className="button primary" disabled={saving}>{bin ? t("save") : t("addBin")}</button>

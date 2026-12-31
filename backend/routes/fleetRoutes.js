@@ -10,6 +10,8 @@ router.post("/reset", fleet.reset);
 router.post("/trucks", fleet.addTruck);
 router.put("/trucks/:id", fleet.editTruck);
 router.delete("/trucks/:id", fleet.deleteTruck);
+router.post("/trucks/:id/unloaded", fleet.confirmUnloaded);
+router.post("/drivers/:id/new-shift", fleet.newShift);
 router.post("/drivers", fleet.addDriver);
 router.put("/drivers/:id", fleet.editDriver);
 router.delete("/drivers/:id", fleet.deleteDriver);

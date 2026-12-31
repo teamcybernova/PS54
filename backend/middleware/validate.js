@@ -16,6 +16,7 @@ const rules = {
   latitude: (v) => !isNumberBetween(v, -90, 90) && "Latitude must be a number from -90 to 90.",
   longitude: (v) => !isNumberBetween(v, -180, 180) && "Longitude must be a number from -180 to 180.",
   fillPercentage: (v) => !isNumberBetween(v, 0, 100) && "Fill percentage must be a number from 0 to 100.",
+  sizeL: (v) => !isNumberBetween(v, 10, 20_000) && "The size must be a number from 10 to 20000 litres.",
   accuracy: (v) => !isNumberBetween(v, 0, Number.MAX_VALUE) && "Accuracy must be a number of metres, 0 or more.",
   status: (v) => !STATUSES.includes(v) && `Status must be one of: ${STATUSES.join(", ")}.`,
 };
@@ -53,11 +54,11 @@ function validateBody(required, optional = []) {
 
 export const validateNewBin = validateBody(
   ["location", "latitude", "longitude", "fillPercentage"],
-  ["id", "status"]
+  ["id", "status", "sizeL"]
 );
 export const validateBinChanges = validateBody(
   [],
-  ["location", "latitude", "longitude", "fillPercentage", "status"]
+  ["location", "latitude", "longitude", "fillPercentage", "status", "sizeL"]
 );
 export const validateFill = validateBody(["fillPercentage"]);
 export const validateStatus = validateBody(["status"]);

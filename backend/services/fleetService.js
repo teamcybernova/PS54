@@ -1,14 +1,17 @@
 // Trucks, drivers, duty and what a driver does with a stop.
 import { db, inTransaction } from "../database/db.js";
-import { GPS_FRESH_MINUTES, UNDO_SECONDS, UNDO_EXTRA_SECONDS } from "../config.js";
+import { DEPOT, GPS_FRESH_MINUTES, UNDO_SECONDS, UNDO_EXTRA_SECONDS } from "../config.js";
 import { distanceKm } from "../../frontend/src/services/collectionOrder.js";
 import { AppError } from "../middleware/errorHandler.js";
+import { logDecision } from "./decisionLog.js";
 import { nearestArea } from "./dispatch.js";
 import { getAllBins, getBin } from "./binService.js";
 import { cancelCheck, checksOf, endCheck, openCheck, startCheck } from "./verificationService.js";
 import { getSetting } from "./settingsService.js";
+import { askUnload, emptyTruck, truckOf } from "./loadService.js";
 import {
-  assignWaitingBins, completedOf, forgetReleased, giveStop, ownerOf, releaseStops, stopsOf,
+  assignWaitingBins, completedOf, describeLoad, explainWaiting, forgetReleased, giveStop, mustStillFit, newShift, ownerOf,
+  releaseStops, startShift, stopsOf,
 } from "./assignmentService.js";
 import { checkNewPassword, checkUsername, hashPassword, saveDriverAccount } from "./authService.js";
 
@@ -38,10 +41,11 @@ export function getFleet() {
   const drivers = db.prepare(
     `SELECT drivers.*, users.username FROM drivers LEFT JOIN users ON users.driverId = drivers.id
      ORDER BY LENGTH(drivers.id), drivers.id`
-  ).all().map(describe);
+  ).all().map((driver) => ({ ...describe(driver), load: describeLoad(driver) }));
   return {
     trucks: db.prepare("SELECT * FROM trucks ORDER BY LENGTH(id), id").all(),
     drivers,
+    ...explainWaiting(),
     routes: Object.fromEntries(
       drivers.map(({ id }) => [id, { stops: stopsOf(id).map((bin) => bin.id), done: completedOf(id) }])
     ),
@@ -52,11 +56,22 @@ export function getFleet() {
   };
 }
 
+const NEARLY_FULL = 0.75;
+
 // Everything one driver sees: only their own truck and stops.
 export function getMyRoute(driverId) {
   const driver = getDriver(driverId);
-  const truck = db.prepare("SELECT plate FROM trucks WHERE id = ?").get(driver.assignedTruckId);
-  return { driver, plate: truck?.plate ?? null, stops: stopsOf(driverId), done: completedOf(driverId), ...checksOf(driverId) };
+  const truck = truckOf(driverId);
+  const stops = stopsOf(driverId);
+  const load = describeLoad(driver);
+  const nextTrip = explainWaiting().nextTrips[driverId]?.[0] ?? [];
+  const hasWork = stops.some((bin) => bin.status === "Collection Required");
+  return {
+    driver, plate: truck?.plate ?? null, stops, load, nextTrip: nextTrip.length, unloadAskedAt: truck?.unloadAskedAt ?? null,
+    // Nothing more fits, or nothing is left to do before the depot.
+    mustUnload: !hasWork && load.collectedL > 0 && (nextTrip.length > 0 || load.collectedL >= load.limitL * NEARLY_FULL),
+    done: completedOf(driverId), ...checksOf(driverId),
+  };
 }
 
 // ---- Trucks ----
@@ -74,16 +89,58 @@ function getTruck(id) {
   return db.prepare("SELECT * FROM trucks WHERE id = ?").get(id) ?? fail(404, "needsTruck", `Truck ${id} was not found.`);
 }
 
-export function addTruck({ plate }) {
+export const TRUCK_TYPES = ["auto", "mini", "tipper", "compactor", "other"];
+
+function checkVolume({ type, capacityL, compaction }) {
+  const isBetween = (value, min, max) => typeof value === "number" && value >= min && value <= max;
+  if (!isBetween(capacityL, 10, 100_000)) fail(400, "needsVolume", "Enter the volume of the truck in litres (10 to 100000).");
+  if (!isBetween(compaction, 1, 10)) fail(400, "badCompaction", "The compaction must be a number from 1 to 10.");
+  return [TRUCK_TYPES.includes(type) ? type : "other", capacityL, compaction];
+}
+
+export function addTruck({ plate, compaction = 1, ...rest }) {
   const id = nextId("T", "trucks");
-  db.prepare("INSERT INTO trucks (id, plate) VALUES (?, ?)").run(id, checkPlate(plate));
+  const cleanPlate = checkPlate(plate);
+  db.prepare("INSERT INTO trucks (id, plate, type, capacityL, compaction) VALUES (?, ?, ?, ?, ?)").run(id, cleanPlate, ...checkVolume({ ...rest, compaction }));
   return getTruck(id);
 }
 
-export function editTruck(id, { plate }) {
-  getTruck(id);
-  db.prepare("UPDATE trucks SET plate = ? WHERE id = ?").run(checkPlate(plate, id), id);
-  return getTruck(id);
+// Send only what should change. What is already in the truck, or planned for it, must still fit.
+export function editTruck(id, changes) {
+  return inTransaction(() => {
+    const truck = { ...getTruck(id), ...changes };
+    db.prepare("UPDATE trucks SET plate = ?, type = ?, capacityL = ?, compaction = ? WHERE id = ?").run(checkPlate(truck.plate, id), ...checkVolume(truck), id);
+    const holder = db.prepare("SELECT id FROM drivers WHERE assignedTruckId = ?").get(id);
+    if (holder) mustStillFit(holder.id);
+    assignWaitingBins(); // there may be more space now
+    return getTruck(id);
+  });
+}
+
+function logUnloaded(truck, driverId, actor) {
+  emptyTruck(truck.id);
+  logDecision({ driverId, result: "unloaded", actor, details: { plate: truck.plate, litres: truck.collectedL } });
+  assignWaitingBins(); // the next trip
+}
+
+// The driver says that the truck was emptied at the depot. GPS proves it, or the handler confirms.
+export function unload(driverId, point) {
+  return inTransaction(() => {
+    const truck = truckOf(driverId) ?? fail(409, "needsTruck", "Assign a truck first.");
+    if (point) savePosition(driverId, point);
+    const driver = getDriver(driverId);
+    const isAtDepot = driver.gpsLive && distanceKm({ latitude: driver.lat, longitude: driver.lng }, DEPOT) * 1000 <= getSetting("gpsMetres");
+    if (isAtDepot) logUnloaded(truck, driverId, "gps");
+    else askUnload(truck.id);
+    return { unloaded: isAtDepot };
+  });
+}
+
+export function confirmUnloaded(truckId, actor) {
+  inTransaction(() => {
+    const truck = getTruck(truckId);
+    logUnloaded(truck, db.prepare("SELECT id FROM drivers WHERE assignedTruckId = ?").get(truckId)?.id, actor);
+  });
 }
 
 export function deleteTruck(id) {
@@ -134,7 +191,7 @@ export async function addDriver({ name, placeId, truckId, ...login }) {
 }
 
 // Send only what should change. truckId null takes the truck away.
-export async function editDriver(id, { name, truckId, ...login }) {
+export async function editDriver(id, { name, truckId, maxStops, shiftMinutes, ...login }) {
   const account = await readAccount(login);
   return inTransaction(() => {
     const driver = getDriver(id);
@@ -143,9 +200,29 @@ export async function editDriver(id, { name, truckId, ...login }) {
       const next = checkTruck(truckId || null, id);
       if (next === null && driver.isOnline) fail(409, "onDuty", "Switch the driver to Offline before taking the truck away.");
       db.prepare("UPDATE drivers SET assignedTruckId = ? WHERE id = ?").run(next, id);
+      if (driver.isOnline) needsVolume(id);
+      if (next) mustStillFit(id);
     }
+    if (maxStops !== undefined) db.prepare("UPDATE drivers SET maxStops = ? WHERE id = ?").run(checkWhole(maxStops, 1, 200), id);
+    if (shiftMinutes !== undefined) db.prepare("UPDATE drivers SET shiftMinutes = ? WHERE id = ?").run(checkWhole(shiftMinutes, 30, 960), id);
     if (account) saveDriverAccount(id, account);
+    assignWaitingBins(); // there may be more space or time now
     return getDriver(id);
+  });
+}
+
+function checkWhole(value, min, max) {
+  if (!Number.isInteger(value) || value < min || value > max) fail(400, "badSetting", `Enter a whole number from ${min} to ${max}.`);
+  return value;
+}
+
+const needsVolume = (driverId) => truckOf(driverId)?.capacityL || fail(409, "needsVolume", "Enter the volume of the truck first.");
+
+// For a driver whose shift is over but who goes on, for example after a change of the plan.
+export function startNewShift(driverId) {
+  inTransaction(() => {
+    newShift(getDriver(driverId).id);
+    assignWaitingBins();
   });
 }
 
@@ -168,7 +245,10 @@ export function setDuty(id, isOnline, point) {
   return inTransaction(() => {
     const driver = getDriver(id);
     if (isOnline && !driver.assignedTruckId) fail(409, "needsTruck", "Assign a truck first.");
+    if (isOnline) needsVolume(id);
     db.prepare("UPDATE drivers SET isOnline = ? WHERE id = ?").run(isOnline ? 1 : 0, id);
+    if (isOnline && !driver.isOnline) startShift(driver);
+    if (!isOnline && driver.isOnline) db.prepare("UPDATE drivers SET offDutyAt = ? WHERE id = ?").run(now(), id);
     if (point) savePosition(id, point);
     if (isOnline && !driver.isOnline) forgetReleased(id);
     assignWaitingBins();

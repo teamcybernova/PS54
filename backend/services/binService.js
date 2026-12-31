@@ -1,10 +1,11 @@
 // Everything that reads or changes bins in the database.
 import { db, inTransaction } from "../database/db.js";
-import { assignWaitingBins, completeStop, ownerOf, unlock } from "./assignmentService.js";
+import { assignWaitingBins, completeStop, mustStillFit, ownerOf, unlock } from "./assignmentService.js";
 import { calculatePriority } from "./priorityService.js";
+import { addToTruck, truckOf } from "./loadService.js";
 import { addReading } from "./readingService.js";
 import { endCheck } from "./verificationService.js";
-import { COLLECTION_REQUIRED_AT, PICKUP_MIN_DROP, PICKUP_MAX_LEFT } from "../config.js";
+import { COLLECTION_REQUIRED_AT, DEFAULT_BIN_LITRES, PICKUP_MIN_DROP, PICKUP_MAX_LEFT } from "../config.js";
 import { AppError } from "../middleware/errorHandler.js";
 
 export function getAllBins({ priority, status } = {}) {
@@ -41,10 +42,11 @@ export function createBin(input) {
     priority: calculatePriority(input.fillPercentage),
     status: input.status ?? statusAfterFillChange("Pending", 0, input.fillPercentage),
     lastUpdated: new Date().toISOString(),
+    sizeL: input.sizeL ?? DEFAULT_BIN_LITRES,
   };
   db.prepare(
-    `INSERT INTO bins VALUES
-     (:id, :location, :latitude, :longitude, :fillPercentage, :priority, :status, :lastUpdated)`
+    `INSERT INTO bins (id, location, latitude, longitude, fillPercentage, priority, status, lastUpdated, sizeL)
+     VALUES (:id, :location, :latitude, :longitude, :fillPercentage, :priority, :status, :lastUpdated, :sizeL)`
   ).run(bin);
   addReading(id, bin.fillPercentage, "manual");
   assignWaitingBins();
@@ -78,6 +80,11 @@ function changeBin(id, changes, { source = "manual", distanceCm, verdict, actor,
     endCheck(old.id, result, actor, { keepStatus: true });
     collectedFrom = driverId ? Math.max(old.fillPercentage, lastBaseline(old.id)) : undefined;
   }
+  // The handler marked the stop of a driver as collected: its waste is in that truck.
+  else if (driverId && changes.status === "Collected" && !verdict) {
+    const truck = truckOf(driverId);
+    addToTruck(truck?.id, (old.sizeL * old.fillPercentage) / 100 / (truck?.compaction ?? 1));
+  }
   const bin = { ...old, ...changes, id: old.id };
 
   bin.priority = calculatePriority(bin.fillPercentage);
@@ -91,10 +98,12 @@ function changeBin(id, changes, { source = "manual", distanceCm, verdict, actor,
   db.prepare(
     `UPDATE bins SET location = :location, latitude = :latitude, longitude = :longitude,
        fillPercentage = :fillPercentage, priority = :priority, status = :status,
-       lastUpdated = :lastUpdated
+       lastUpdated = :lastUpdated, sizeL = :sizeL
      WHERE id = :binId`
   ).run({ ...rest, binId });
   if ("fillPercentage" in changes) addReading(binId, bin.fillPercentage, source, { distanceCm });
+
+  if (driverId && bin.sizeL > old.sizeL) mustStillFit(driverId);
 
   if (driverId && bin.status === "Collected") completeStop(bin, driverId, stop);
   else if (driverId && bin.status !== "Collection Required" && !BEING_CHECKED.includes(bin.status)) unlock(bin.id); // the handler cancelled it

@@ -16,11 +16,12 @@ const HANDLER_ONLY = [
   ["POST", "/bins/B001/simulate-empty"], ["GET", "/reviews"], ["POST", "/reviews/1"],
   ["GET", "/settings"], ["PUT", "/settings"], ["GET", "/dashboard/stats"], ["GET", "/collections"], ["POST", "/simulate"], ["POST", "/reset"],
   ["GET", "/fleet"], ["POST", "/fleet/reset"], ["POST", "/fleet/trucks"], ["PUT", "/fleet/trucks/T1"], ["DELETE", "/fleet/trucks/T1"],
+  ["POST", "/fleet/trucks/T1/unloaded"], ["POST", "/fleet/drivers/D1/new-shift"],
   ["POST", "/fleet/drivers"], ["PUT", "/fleet/drivers/D1"], ["DELETE", "/fleet/drivers/D1"], ["PUT", "/fleet/drivers/D1/duty"],
   ["POST", "/fleet/drivers/D1/release"], ["PUT", "/fleet/stops/B005"], ["POST", "/fleet/stops/B005/release"], ["POST", "/fleet/checks/1"],
 ];
 const DRIVER_ONLY = [
-  ["GET", "/my/route"], ["PUT", "/my/duty"], ["PUT", "/my/position"], ["POST", "/my/stops/B001/collect"], ["POST", "/my/stops/B001/undo"],
+  ["GET", "/my/route"], ["PUT", "/my/duty"], ["PUT", "/my/position"], ["POST", "/my/stops/B001/collect"], ["POST", "/my/stops/B001/undo"], ["POST", "/my/unload"],
 ];
 const BOTH = [["POST", "/roads"], ["PUT", "/locations/x"], ["GET", "/locations/x"], ["DELETE", "/locations/x"]];
 
@@ -129,8 +130,8 @@ test("trucks and drivers are checked", async () => {
   const code = async (method, path, data) => (await boss(method, path, data)).data.code;
   assert.equal(await code("POST", "/fleet/trucks", { plate: " " }), "needsPlate");
   assert.equal(await code("POST", "/fleet/trucks", { plate: "mh 01 demo 1" }), "plateUsed");
-  const truck = (await boss("POST", "/fleet/trucks", { plate: "mh-02-ab-9" })).data;
-  assert.deepEqual(truck, { id: "T5", plate: "MH-02-AB-9" });
+  const truck = (await boss("POST", "/fleet/trucks", { plate: "mh-02-ab-9", capacityL: 1000 })).data;
+  assert.deepEqual([truck.id, truck.plate], ["T5", "MH-02-AB-9"]);
   assert.equal((await boss("PUT", "/fleet/trucks/T5", { plate: "MH-02-AB-10" })).data.plate, "MH-02-AB-10");
 
   assert.equal(await code("POST", "/fleet/drivers", { name: "", placeId: "B001" }), "needsName");

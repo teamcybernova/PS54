@@ -43,6 +43,7 @@ export default function BinDetails() {
         <div className="panel">
           <dl>
             <dt>{t("status")}</dt><dd><StatusLabel status={bin.status} /></dd>
+            <dt>{t("binSize")}</dt><dd>{bin.sizeL}</dd>
             <dt>{t("latitude")}</dt><dd>{bin.latitude}</dd>
             <dt>{t("longitude")}</dt><dd>{bin.longitude}</dd>
             <dt>{t("fullAt")}</dt><dd>{fullText(bin)}</dd>
