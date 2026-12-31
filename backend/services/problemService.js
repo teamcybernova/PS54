@@ -53,8 +53,8 @@ const DECISIONS = {
     for (const id of activeStops(driverId)) unlock(id);
   },
   releaseAll({ driverId }) {
+    releaseStops(driverId, activeStops(driverId)); // first, so there is nothing left for an alert
     setDuty(driverId, false);
-    releaseStops(driverId, activeStops(driverId));
   },
 };
 

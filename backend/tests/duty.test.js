@@ -17,7 +17,7 @@ const collect = (who, id, body = {}) => who("POST", `/my/stops/${id}/collect`, b
 const late = (minutes) => ({ actionId: randomUUID(), at: ago(minutes), confirmed: true });
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
 const statusOf = async (id) => (await boss("GET", `/bins/${id}`)).data.status;
-const alerts = async () => (await boss("GET", "/reviews")).data.alerts.map(({ kind, binId, driverName }) => [kind, binId, driverName]);
+const alerts = async () => (await boss("GET", "/reviews")).data.alerts.filter((alert) => alert.kind !== "driverAway").map(({ kind, binId, driverName }) => [kind, binId, driverName]);
 
 // D1 was on duty from 60 to 30 minutes ago, had the stops all that time, and is off duty now.
 async function workedEarlier() {

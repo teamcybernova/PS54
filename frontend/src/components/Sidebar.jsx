@@ -8,6 +8,7 @@ import { useData } from "../services/DataContext.jsx";
 import { resetData } from "../services/api.js";
 import { useAuth } from "../services/AuthContext.jsx";
 import { t } from "../i18n/index.js";
+import { awayAlerts } from "../fleet/fleet.js";
 import { ft } from "../fleet/text.js";
 
 const links = [
@@ -15,7 +16,7 @@ const links = [
   { to: "/bins", label: "dustbins", Icon: Trash2 },
   { to: "/analytics", label: "analytics", Icon: ChartColumn },
   { to: "/map", label: "routeMap", Icon: Map },
-  { to: "/fleet", label: "fleet", Icon: Truck, text: ft },
+  { to: "/fleet", label: "fleet", Icon: Truck, text: ft, count: ({ reviews }) => awayAlerts(reviews).length },
   { to: "/reviews", label: "reviews", Icon: ListTodo, count: countToDecide },
   { to: "/reports", label: "reports", Icon: FileChartColumn },
   { to: "/settings", label: "settings", Icon: Settings },

@@ -1,4 +1,4 @@
-// SMS for drivers (new stops) and handlers (overflow). A message is first saved, together with the
+// SMS for drivers (new stops) and handlers (overflow, driver away). A message is first saved, together with the
 // change that caused it, and sent a few seconds later. smsSent has one row per dustbin, person and
 // collection, so nobody gets the same news twice.
 import { db, inTransaction } from "../database/db.js";
@@ -45,10 +45,14 @@ export function tellHandlers(bin, source) {
   }
 }
 
-// A driver cannot continue. Every time is news.
-export function tellHandlersToHelp({ name, phone }, type) {
+// A driver is away. awayService.js calls this once for each incident.
+const CAUSES = { offDuty: "off duty", connectionLost: "connection lost" };
+export function tellHandlersAway({ name, phone }, pending, { cause, type }) {
+  const what = pending > 0
+    ? `${name} is offline with ${pending} ${pending === 1 ? "bin" : "bins"} pending. Please assign a driver as early as possible.`
+    : `${name} cannot continue.`;
   for (const handler of phonesIn(getSetting("handlerPhones"))) {
-    add(handler, `CivicLoop: ${name} cannot continue (${type}). ${phone ? `Call ${phone}.` : "No phone number saved."}`);
+    add(handler, `CivicLoop: ${what} Reason: ${type ?? CAUSES[cause]}. ${phone ? `Call ${phone}.` : "No phone number saved."}`);
   }
 }
 

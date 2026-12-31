@@ -2,7 +2,7 @@
 // driver until it is collected: it is one row in the "assignments" table, and its ID is
 // that table's primary key, so a second driver can never get it as well.
 import { db, inTransaction } from "../database/db.js";
-import { DEPOT, SHIFT_BREAK_HOURS, UNLOAD_MINUTES } from "../config.js";
+import { DEPOT, HEARTBEAT_LATE_SECONDS, SHIFT_BREAK_HOURS, UNLOAD_MINUTES } from "../config.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { assignRoutesToOnlineDrivers, measure } from "./dispatch.js";
 import { checkedLoad, limitOf, truckOf } from "./loadService.js";
@@ -29,16 +29,9 @@ const waitingBins = () =>
 
 const isActive = (bin) => bin.status === "Collection Required"; // the others on a route are being checked
 
-// On duty, but the app was not heard from for some minutes.
+// On duty, but the app has lost its connection. Such a driver gets no new stops.
 export const isSilent = ({ isOnline, heartbeatAt, lastSeenAt }) =>
-  Boolean(isOnline) && Date.now() - Date.parse(heartbeatAt ?? lastSeenAt) > getSetting("handoverMinutes") * 60_000;
-
-// Every call of the driver's app. A driver who was silent can get stops again.
-export function heartbeat(driverId) {
-  const driver = db.prepare("SELECT * FROM drivers WHERE id = ?").get(driverId);
-  db.prepare("UPDATE drivers SET heartbeatAt = ? WHERE id = ?").run(new Date().toISOString(), driverId);
-  if (isSilent(driver)) assignWaitingBins();
-}
+  Boolean(isOnline) && Date.now() - Date.parse(heartbeatAt ?? lastSeenAt) > HEARTBEAT_LATE_SECONDS * 1000;
 
 // What dispatch.js needs to know about a driver.
 function planned(driver) {

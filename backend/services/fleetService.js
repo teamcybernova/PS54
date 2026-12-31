@@ -5,8 +5,8 @@ import { distanceKm } from "../../frontend/src/services/collectionOrder.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { logDecision } from "./decisionLog.js";
 import { nearestArea } from "./dispatch.js";
-import { addAlert, closeAlerts } from "./alertService.js";
-import { msToHandover } from "./handoverService.js";
+import { addAlert } from "./alertService.js";
+import { noticeAway } from "./awayService.js";
 import { forgetLostStops, messagesOf } from "./messageService.js";
 import { problemsOf } from "./problemService.js";
 import { getAllBins, getBin } from "./binService.js";
@@ -15,7 +15,7 @@ import { getSetting } from "./settingsService.js";
 import { askUnload, emptyTruck, truckOf } from "./loadService.js";
 import {
   assignWaitingBins, completedOf, describeLoad, explainWaiting, forgetReleased, giveStop, mustStillFit, newShift, ownerOf,
-  releaseStops, startShift, stopsOf,
+  releaseStops, isSilent, startShift, stopsOf,
 } from "./assignmentService.js";
 import { checkNewPassword, checkUsername, hashPassword, saveDriverAccount } from "./authService.js";
 
@@ -45,7 +45,7 @@ export function getFleet() {
   const drivers = db.prepare(
     `SELECT drivers.*, users.username FROM drivers LEFT JOIN users ON users.driverId = drivers.id
      ORDER BY LENGTH(drivers.id), drivers.id`
-  ).all().map((driver) => ({ ...describe(driver), load: describeLoad(driver), handoverMs: msToHandover(driver) }));
+  ).all().map((driver) => ({ ...describe(driver), load: describeLoad(driver), isSilent: isSilent(driver) }));
   return {
     trucks: db.prepare("SELECT * FROM trucks ORDER BY LENGTH(id), id").all(),
     drivers,
@@ -256,7 +256,8 @@ export function deleteDriver(id) {
 
 // ---- Duty, position and collecting ----
 
-// Online: the driver gets waiting dustbins only. Offline: the driver's stops stay locked to them.
+// Online: the driver gets waiting dustbins only, never those of another driver. Offline: the driver's
+// stops stay locked to them, and the handler gets an alert.
 export function setDuty(id, isOnline, point) {
   if (typeof isOnline !== "boolean") throw new AppError(400, "isOnline must be true or false.");
   return inTransaction(() => {
@@ -277,9 +278,9 @@ export function setDuty(id, isOnline, point) {
     if (isOnline && !driver.isOnline) {
       forgetReleased(id);
       forgetLostStops(id);
-      closeAlerts("cantContinue", id);
     }
     assignWaitingBins();
+    noticeAway();
     return { ...getDriver(id), stops: stopsOf(id).length };
   });
 }

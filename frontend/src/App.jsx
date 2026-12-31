@@ -16,7 +16,7 @@ import SettingsPage from "./pages/SettingsPage.jsx";
 import DriverPage from "./pages/DriverPage.jsx";
 import Login from "./pages/Login.jsx";
 import FleetPage from "./fleet/FleetPage.jsx";
-import HelpBanner from "./fleet/HelpBanner.jsx";
+import AwayAlerts from "./fleet/AwayAlerts.jsx";
 import { FleetProvider } from "./fleet/FleetContext.jsx";
 import { setLanguage, t } from "./i18n/index.js";
 import { loadForDriver, loadForHandler } from "./services/api.js";
@@ -70,7 +70,7 @@ function HandlerPages({ user, onChangeLanguage }) {
             </div>
           )}
           {!ready && !error && <Loading />}
-          {ready && <HelpBanner />}
+          {ready && <AwayAlerts />}
           {ready && !error && (
             <div className="top-bar">
               <strong>{t("hello", { name: user.name })}</strong>

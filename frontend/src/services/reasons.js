@@ -10,13 +10,15 @@ const REASONS = {
 };
 // Why a driver cannot continue.
 export const stopReason = (type) => t(type === "breakdown" ? "problem_breakdown" : `stop_${type}`);
+// Why a driver is away. type: only if they said that they cannot continue.
+export const awayReason = ({ cause, type }) => (type ? stopReason(type) : t(cause === "connectionLost" ? "connectionLost" : "dutyOff"));
 
 export const reasonText = ({ reason, state, result, distanceM }) =>
-  result === "cantContinue" ? stopReason(reason) : REASONS[reason] ? t(REASONS[reason], { x: distanceM }) : [state, result].includes("partly") ? t("reasonPartly") : "";
+  result === "cantContinue" ? stopReason(reason) : result === "driverAway" ? awayReason({ cause: reason }) : REASONS[reason] ? t(REASONS[reason], { x: distanceM }) : [state, result].includes("partly") ? t("reasonPartly") : "";
 
 const RESULTS = {
   verified: "resVerified", partly: "partly", rejected: "resRejected", approved: "resApproved", released: "resReleased",
-  cancelled: "resCancelled", cantContinue: "cantContinue", review: "resReview", unloaded: "resUnloaded",
+  cancelled: "resCancelled", cantContinue: "cantContinue", driverAway: "driverOffline", review: "resReview", unloaded: "resUnloaded",
   handover: "resHandover", "problem-keep": "do_keep", "problem-release": "do_release", "problem-hold": "do_hold",
   "problem-full": "do_full", "problem-releaseAll": "do_releaseAll",
   overdue: "overdue", "report-collect": "do_collect", "report-done": "do_done",

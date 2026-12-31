@@ -400,6 +400,9 @@ if (version < 3) {
   db.exec("PRAGMA user_version = 3");
 }
 
+// Alerts of an older version with the automatic handover. awayService.js opens new ones where needed.
+db.prepare("UPDATE alerts SET seenAt = ? WHERE kind IN ('handoverFailed', 'cantContinue') AND seenAt IS NULL").run(new Date().toISOString());
+
 // If the thresholds in config.js were changed, correct the saved priorities.
 for (const bin of db.prepare("SELECT id, fillPercentage, priority FROM bins").all()) {
   const priority = calculatePriority(bin.fillPercentage);

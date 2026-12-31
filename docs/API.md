@@ -32,8 +32,8 @@ The login is a cookie named `session` (HttpOnly, SameSite=Strict, 12 hours). Pro
 | PUT | `/settings` | `{ "sensorMinutes": 5 }`, a whole number from 1 to 60. The countdown restarts at once. Also every limit in `limits` of the answer, such as `verifiedMax` (see `SETTINGS` in `backend/config.js`) |
 | POST | `/simulate` | Add 3 to 15% waste to every simulated bin |
 | POST | `/reset` | Restore the sample dustbins, trucks and drivers. Logins of added drivers are deleted |
-| GET | `/fleet` | Trucks, drivers, routes and collections to check. `handoverMs` of a driver: milliseconds until the automatic handover, or null |
-| GET | `/alerts/urgent` | `{ "number": 12 }`: the newest message of a driver who cannot continue, or 0 |
+| GET | `/fleet` | Trucks, drivers, routes and collections to check. `isSilent` of a driver: on duty, but not heard from for 1 minute |
+| GET | `/alerts/urgent` | `{ "numbers": [12] }`: the open alerts about drivers who are away with pending dustbins, newest first |
 | POST | `/fleet/reset` | Restore only the sample trucks and drivers |
 | POST | `/fleet/trucks` | `{ "plate", "type", "capacityL", "compaction" }`. `type`: auto, mini, tipper, compactor or other |
 | POST | `/fleet/trucks/:id/unloaded` | Confirm that the truck is empty |
@@ -44,8 +44,8 @@ The login is a cookie named `session` (HttpOnly, SameSite=Strict, 12 hours). Pro
 | DELETE | `/fleet/drivers/:id` | Delete a driver and their login. Their stops are shared out again. Refused (409, `driverChecked`) while one of their stops is being checked |
 | PUT | `/fleet/drivers/:id/duty` | `{ "isOnline": true }` |
 | POST | `/fleet/drivers/:id/release` | Release all stops of a driver |
-| POST | `/fleet/drivers/:id/handover/plan` | Who would get the stops of this driver: `{ "scope": "high" }` or `"all"`, and `driverId` for one chosen driver. Answers `moves` (`binId`, `driverId`) and `stuck` (`binId`, `reason`). Changes nothing |
-| POST | `/fleet/drivers/:id/handover` | Do it: the same fields, a `reason` and `plan`, for example `{ "B003": "D2" }`, exactly as `moves` said. 409 `planChanged` if that is no longer true, 409 `nobodyCanTake` if nothing can move. The driver goes off duty |
+| POST | `/fleet/drivers/:id/handover/plan` | Who would get the pending stops of this driver: `{ "driverIds": ["D2", "D3"] }`, one or more drivers on duty. Answers `moves` (`binId`, `driverId`) and `stuck` (`binId`, `reason`). Changes nothing. 409 `chooseOnline` if one of them is not on duty |
+| POST | `/fleet/drivers/:id/handover` | Do it: the same `driverIds`, a `reason` and `plan`, for example `{ "B003": "D2" }`, exactly as `moves` said. Optional `alert`: the number of the alert that this answers. 409 `planChanged` if the plan is no longer true or that alert is closed, 409 `nobodyCanTake` if nothing can move. The driver goes off duty |
 | POST | `/fleet/stops/:binId/release` | Release one stop. Refused (409, `beingChecked`) while it is being checked |
 | PUT | `/fleet/stops/:binId` | `{ "driverId": "D2" }`. Give a full dustbin to a driver who is online |
 | POST | `/fleet/checks/:number` | The handler has looked at a collection from far away (collections saved before the sensor check existed) |
@@ -58,7 +58,7 @@ The login is a cookie named `session` (HttpOnly, SameSite=Strict, 12 hours). Pro
 | POST | `/reviews/:number` | `{ "approve": true, "reason": "Called the driver" }`, or false. Only for a stop in review: 409 `notInReview` while the sensor is checking. Without a reason of 3 to 200 characters: 400 `needsReason` |
 | POST | `/problems/:number` | `{ "decision" }`: keep, release, hold, full or releaseAll |
 | POST | `/citizen-reports/:number` | `{ "decision" }`: collect or done |
-| POST | `/alerts/:number/seen` | Remove a message |
+| POST | `/alerts/:number/seen` | Remove a message. Refused (409, `stillPending`) for a driver who is away with pending dustbins |
 | GET | `/photos/:number` | A photo of a problem or report |
 | GET | `/reports?days=7&date=2026-12-31` | `savings` (estimate for 1 to 90 days) and `day` (collected, partial, rejected, missed) |
 | GET | `/sms` | SMS provider, test mode, and the last 10 messages |

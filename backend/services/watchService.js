@@ -1,11 +1,11 @@
 // What the backend does by itself every few seconds. server.js starts it; tests call tick().
-import { handOver } from "./handoverService.js";
+import { noticeAway } from "./awayService.js";
 import { noticeOverdue } from "./reportService.js";
 import { noticeOverflow, sendWaitingSms } from "./smsService.js";
 import { loadLegs } from "./roadService.js";
 import { reportForChecks, runChecks } from "./verificationService.js";
 
-const jobs = [reportForChecks, runChecks, handOver, noticeOverdue, noticeOverflow, () => sendWaitingSms(), loadLegs];
+const jobs = [reportForChecks, runChecks, noticeAway, noticeOverdue, noticeOverflow, () => sendWaitingSms(), loadLegs];
 
 // A job may be async. If one fails, the others still run, and it is tried again next time.
 export function tick() {

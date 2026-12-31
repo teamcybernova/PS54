@@ -8,7 +8,7 @@ const IN_APP = ["wrongLogin", "tooManyTries", "loginNeeded", "notYourStop", "bad
   "loadLimit", "stopLimit", "shiftLimit", "needsVolume", "badCompaction",
   "alreadyReported", "onHold", "silent", "badPhoto",
   "badPhone", "tooManyReports", "needsReason", "notInReview",
-  "offDuty", "driverChecked", "chooseOnline", "planChanged", "nobodyCanTake"];
+  "offDuty", "driverChecked", "chooseOnline", "pickDrivers", "planChanged", "nobodyCanTake"];
 const IN_FLEET = ["needsPlate", "plateUsed", "needsName", "needsPlace", "needsTruck", "needsDriver", "truckUsed", "onDuty"];
 const errorText = ({ error, code }) => (code === "badMinutes" ? t("sensorNote") : code === "badSetting" ? t("checkValue") : IN_APP.includes(code) ? t(code) : IN_FLEET.includes(code) ? ft(code) : error);
 
@@ -75,7 +75,7 @@ export const simulateEmptying = (id, level) => request(`/bins/${id}/simulate-emp
 export const decideReview = (number, approve, reason) => request(`/reviews/${number}`, "POST", { approve, reason });
 
 export const decideProblem = (number, decision) => request(`/problems/${number}`, "POST", { decision });
-export const getUrgentAlert = () => request("/alerts/urgent"); // { number }, 0 if there is none
+export const getUrgentAlerts = () => request("/alerts/urgent"); // { numbers }, newest first
 export const markAlertSeen = (number) => request(`/alerts/${number}/seen`, "POST");
 export const decideReport = (number, decision) => request(`/citizen-reports/${number}`, "POST", { decision });
 export const getReports = (days, date) => request(`/reports?days=${days}${date && `&date=${date}`}`);
@@ -99,8 +99,8 @@ export const deleteDriver = (id) => request(`/fleet/drivers/${id}`, "DELETE");
 export const setDuty = (id, isOnline) => request(`/fleet/drivers/${id}/duty`, "PUT", { isOnline });
 export const releaseStop = (binId) => request(`/fleet/stops/${binId}/release`, "POST");
 export const releaseAllStops = (driverId) => request(`/fleet/drivers/${driverId}/release`, "POST");
-// options: { scope: "high" or "all", driverId } and, to do it, { reason, plan: { binId: driverId } }
-export const previewHandover = (driverId, options) => request(`/fleet/drivers/${driverId}/handover/plan`, "POST", options);
+export const previewHandover = (driverId, driverIds) => request(`/fleet/drivers/${driverId}/handover/plan`, "POST", { driverIds });
+// options: { driverIds, reason, plan: { binId: driverId }, alert: its number, if there is one }
 export const handOver = (driverId, options) => request(`/fleet/drivers/${driverId}/handover`, "POST", options);
 export const moveStop = (binId, driverId) => request(`/fleet/stops/${binId}`, "PUT", { driverId });
 export const confirmUnloaded = (truckId) => request(`/fleet/trucks/${truckId}/unloaded`, "POST");

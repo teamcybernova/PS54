@@ -2,7 +2,7 @@ import { Router } from "express";
 import * as fleet from "../controllers/fleetController.js";
 import { allow } from "../middleware/auth.js";
 import { readAction } from "../middleware/actions.js";
-import { heartbeat } from "../services/assignmentService.js";
+import { heartbeat } from "../services/awayService.js";
 import { readPoint, validateLocation } from "../middleware/validate.js";
 
 // Every address here starts with /api/my. A driver can only ever reach their own data.

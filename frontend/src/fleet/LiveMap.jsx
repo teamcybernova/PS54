@@ -10,8 +10,9 @@ import { t, tp, tv } from "../i18n/index.js";
 import CallDriver from "./CallDriver.jsx";
 import { useFleet } from "./FleetContext.jsx";
 import { lastSeen, onLiveMap } from "./fleet.js";
-import HandoverDialog, { HandoverCountdown } from "./HandoverDialog.jsx";
+import HandoverDialog from "./HandoverDialog.jsx";
 
+const isAway = (driver) => !driver.isOnline || driver.isSilent;
 const seenText = (driver) => t("lastSeen", { time: formatTime(lastSeen(driver)) });
 
 export default function LiveMap({ depot }) {
@@ -48,7 +49,7 @@ export default function LiveMap({ depot }) {
     add("depot", depot, pin("D", "depot", 34), t("depot"));
     for (const { driver, letter, stops } of drivers) {
       stops.forEach((bin, index) => add(bin.id, bin, pin(`${letter}${index + 1}`, bin.priority.toLowerCase(), 32), `${binText(bin)} · ${driver.name}`, 500));
-      add(driver.id, { latitude: driver.lat, longitude: driver.lng }, pin(letter, driver.isOnline ? "driver" : "driver away", 36), `${driver.name} · ${seenText(driver)}`, 1000);
+      add(driver.id, { latitude: driver.lat, longitude: driver.lng }, pin(letter, isAway(driver) ? "driver away" : "driver", 36), `${driver.name} · ${seenText(driver)}`, 1000);
     }
     for (const bin of urgent) add(bin.id, bin, pin("!", "high waits", 32), `${binText(bin)} · ${t("waitingHigh")}`, 700);
 
@@ -77,7 +78,7 @@ export default function LiveMap({ depot }) {
         <ul>
           {drivers.map(({ driver, letter, stops }) => (
             <li key={driver.id}>
-              <p className="live-name"><span className={`route-pin driver ${driver.isOnline ? "" : "away"}`} aria-hidden="true">{letter}</span> <strong>{driver.name}</strong> {!driver.isOnline && <span className="badge">{t("dutyOff")}</span>}</p>
+              <p className="live-name"><span className={`route-pin driver ${isAway(driver) ? "away" : ""}`} aria-hidden="true">{letter}</span> <strong>{driver.name}</strong> {!driver.isOnline && <span className="badge">{t("dutyOff")}</span>}{driver.isSilent && <span className="badge alert">{t("connectionLost")}</span>}</p>
               <p className="cell-note">
                 {driver.gpsLive ? <MapPin size={14} aria-label="GPS" /> : <MapPinOff size={14} aria-label={t("gpsOff")} />} {seenText(driver)}
               </p>
@@ -88,7 +89,6 @@ export default function LiveMap({ depot }) {
                   ))}
                 </ol>
               )}
-              <HandoverCountdown driver={driver} />
               <div className="button-row">
                 <CallDriver driver={driver} />
                 {stops.length > 0 && <button className="button" onClick={() => setHandover(driver.id)}><UserRoundX size={17} aria-hidden="true" /> {t("handOver")}</button>}

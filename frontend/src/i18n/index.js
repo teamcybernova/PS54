@@ -39,16 +39,17 @@ myLoad goToDepot nextTripStops unloaded unloadDone unloadWaits planRules planRul
 cantCollect problem_blocked problem_damaged problem_truckFull problem_breakdown photo badPhoto problemNote sendReport reportedToast reportedTitle alreadyReported
 do_keep do_release do_hold do_full do_releaseAll onHold endHold silent whySilent overdue
 pendingToast pendingTitle pendingLine syncedToast
-alerts seen alert_handoverFailed alert_lateCollect alert_lateProblem resHandover reasonOffDuty reasonSilent
-overdueMinutes handoverMinutes handoverKm
+alerts seen alert_lateCollect alert_lateProblem resHandover reasonOffDuty reasonSilent
+overdueMinutes
 reportBin whatIsWrong report_overflow report_damage reportThanks reportPrivacy tooManyReports citizenReports reportedTimes do_collect do_done
 qrCodes print qrNote qrLocal publicUrl reports savings estimate period lastDays dynamicRoutes fixedRoute saved fuel cost
 savingsNote savingsRoad savingsStraight daySummary dayCollected dayPartial dayRejected dayMissed missedNote fuelTitle kmPerLitre fuelPrice
 phoneSms badPhone handlerPhones smsTest smsNote smsTestNote smsWaiting smsSentOk smsLogged smsFailed
 reason reasonNote needsReason notInReview statusNote openInMaps legOf previousLeg nextLeg routeUpdated mapsNote
 offDuty driverChecked alert_offDutyCollect
-handOver handoverOf autoHandover autoHandoverDue onlyHigh allStops whichStops whoGets bestDriver staysWith whyNotHigh whyReported assignNow keepWaiting offDutyAfter nobodyCanTake planChanged handedOver note_handoverIn note_handoverOut chooseOnline
-cantContinue cantContinueText stop_accident stop_health stop_other tellHandler toldHandler notToldYet alert_cantContinue callDriver noPhone liveMap lastSeen waitingHigh`.split(/\s+/);
+handOver handoverOf whoGets staysWith whyReported assignNow offDutyAfter nobodyCanTake planChanged handedOver note_handoverIn note_handoverOut chooseOnline
+cantContinue cantContinueText stop_accident stop_health stop_other tellHandler toldHandler notToldYet alert_cantContinue callDriver noPhone liveMap lastSeen waitingHigh
+awayMessage connectionLost driverOffline nearestStop freeSpace pickDrivers`.split(/\s+/);
 
 // In alphabetical order of the English name.
 export const LANGUAGES = [

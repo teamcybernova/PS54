@@ -2,7 +2,6 @@
 import { test, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { db, loginAs, stop, PASSWORD } from "./helpers.js";
-import { tick } from "../services/watchService.js";
 
 after(stop);
 const boss = await loginAs("boss", "handler");
@@ -19,10 +18,11 @@ const stopsOf = async (id) => (await fleet()).routes[id].stops.toSorted();
 const driver = async (id) => (await fleet()).drivers.find((item) => item.id === id);
 const log = async () => (await boss("GET", "/reviews")).data.log.filter((row) => row.result === "handover");
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
-const plan = async (id, options = {}) => (await boss("POST", `/fleet/drivers/${id}/handover/plan`, options)).data;
-const planned = ({ moves }) => Object.fromEntries(moves.map((move) => [move.binId, move.driverId]));
+const plan = async (id, options = { driverIds: ["D2"] }) => (await boss("POST", `/fleet/drivers/${id}/handover/plan`, options)).data;
+const planned = ({ moves = [] }) => Object.fromEntries(moves.map((move) => [move.binId, move.driverId]));
 // Does what the window does: shows the plan, then confirms exactly that.
-async function handOver(id, options = {}) {
+async function handOver(id, { driverIds = ["D2"], ...more } = {}) {
+  const options = { driverIds, ...more };
   return boss("POST", `/fleet/drivers/${id}/handover`, { reason: "Truck broke down", ...options, plan: planned(await plan(id, options)) });
 }
 
@@ -75,17 +75,14 @@ test("both drivers see a message in their app, until they close it", async () =>
   assert.deepEqual([(await messages(D2)).length, (await messages(D1)).length], [0, 1]);
 });
 
-test("High only is the default; all stops takes the others too", async () => {
+test("every pending stop moves, whatever its priority, also from a driver who is off duty", async () => {
   await duty(D1, true);
   await boss("PUT", "/bins/B001", { status: "Collection Required" }); // 25%: Low
   await duty(D2, true);
-  const high = await plan("D1");
-  assert.deepEqual([high.moves.length, high.stuck], [5, [{ binId: "B001", reason: "notHigh" }]]);
-  const all = await plan("D1", { scope: "all" });
-  assert.deepEqual([all.moves.length, all.stuck], [6, []]);
+  await duty(D1, false);
+  const { moves, stuck } = await plan("D1");
+  assert.deepEqual([moves.length, stuck], [6, []]);
   await handOver("D1");
-  assert.deepEqual(await stopsOf("D1"), ["B001"]);
-  await handOver("D1", { scope: "all" }); // also from a driver who is off duty
   assert.deepEqual([await stopsOf("D1"), (await stopsOf("D2")).length], [[], 6]);
 });
 
@@ -97,24 +94,34 @@ test("Verifying, Partly collected and reported stops never move, and are listed"
   db.exec("UPDATE bins SET status = 'Partly collected' WHERE id = 'B003'; UPDATE verifications SET state = 'partly' WHERE binId = 'B003'");
   await D1("POST", "/my/stops/B004/problem", { type: "blocked" });
   await D1("POST", "/my/stops/B011/problem", { type: "breakdown" }); // that is about the truck: another one can go
-  const { stuck } = await plan("D1", { scope: "all" });
+  const { stuck } = await plan("D1");
   assert.deepEqual(stuck.toSorted((a, b) => a.binId.localeCompare(b.binId)), [
     { binId: "B003", reason: "checked" }, { binId: "B004", reason: "reported" }, { binId: "B005", reason: "checked" },
   ]);
-  assert.equal((await handOver("D1", { scope: "all" })).code, 200);
+  assert.equal((await handOver("D1")).code, 200);
   assert.deepEqual([await stopsOf("D1"), await stopsOf("D2")], [["B003", "B004", "B005"], ["B011", "B014"]]);
   assert.equal((await boss("GET", "/bins/B003")).data.status, "Partly collected");
 });
 
-test("a chosen driver gets everything that fits; the best driver is chosen otherwise", async () => {
+test("one or more chosen drivers share the stops, and nobody else gets any", async () => {
   await duty(D1, true);
   await duty(D2, true);
   await duty(D3, true);
-  const chosen = await plan("D1", { driverId: "D3" });
-  assert.deepEqual([chosen.moves.length, new Set(chosen.moves.map((move) => move.driverId))], [5, new Set(["D3"])]);
-  assert.deepEqual(new Set((await plan("D1")).moves.map((move) => move.driverId)), new Set(["D2", "D3"])); // shared out
-  await handOver("D1", { driverId: "D3" });
-  assert.deepEqual([await stopsOf("D2"), await stopsOf("D3")], [[], FULL]);
+  const receivers = async (driverIds) => new Set((await plan("D1", { driverIds })).moves.map((move) => move.driverId));
+  assert.deepEqual([await receivers(["D3"]), await receivers(["D2", "D3"])], [new Set(["D3"]), new Set(["D2", "D3"])]);
+  await handOver("D1", { driverIds: ["D2", "D3"] });
+  const [second, third] = [await stopsOf("D2"), await stopsOf("D3")];
+  assert.ok(second.length > 0 && third.length > 0);
+  assert.deepEqual([...second, ...third].toSorted(), FULL); // each stop has one driver
+});
+
+test("two handlers confirm at the same time: every stop moves once", async () => {
+  await duty(D1, true);
+  await duty(D2, true);
+  await duty(D3, true);
+  const answers = await Promise.all(["D2", "D3", "D2"].map((id) => handOver("D1", { driverIds: [id] })));
+  assert.equal(answers.filter((answer) => answer.code === 200).length, 1);
+  assert.deepEqual([[...(await stopsOf("D2")), ...(await stopsOf("D3"))].toSorted(), (await log()).length], [FULL, 5]);
 });
 
 test("a full truck, a full shift and a stop limit are respected, and the rest is listed", async () => {
@@ -137,24 +144,27 @@ test("a full truck, a full shift and a stop limit are respected, and the rest is
 
 test("nobody available: nothing moves and the driver stays as they were", async () => {
   await duty(D1, true);
-  const { moves, stuck } = await plan("D1");
-  assert.deepEqual([moves, stuck.map((item) => item.reason)], [[], Array(5).fill("noDriver")]);
   const { code, data } = await handOver("D1");
-  assert.deepEqual([code, data.code], [409, "nobodyCanTake"]);
+  assert.deepEqual([code, data.code], [409, "chooseOnline"]);
   assert.deepEqual([await stopsOf("D1"), (await driver("D1")).isOnline, await log()], [FULL, true, []]);
   await duty(D2, true);
-  db.prepare("UPDATE drivers SET heartbeatAt = ? WHERE id = 'D2'").run(ago(6)); // on duty, but silent
+  db.prepare("UPDATE drivers SET heartbeatAt = ? WHERE id = 'D2'").run(ago(1.1)); // on duty, but not heard from
   assert.deepEqual((await plan("D1")).stuck.map((item) => item.reason), Array(5).fill("silent"));
+  await boss("PUT", "/fleet/drivers/D2", { maxStops: 1 });
+  await D2("GET", "/my/route");
+  await boss("PATCH", "/bins/B001/fill", { fillPercentage: 90 });
+  assert.equal((await handOver("D1")).data.code, "nobodyCanTake");
+  await boss("PUT", "/fleet/drivers/D2", { maxStops: 30 });
 });
 
 test("a reason is needed, and the values are checked", async () => {
   await duty(D1, true);
   await duty(D2, true);
   for (const reason of ["", "  ", "ab", 5, "x".repeat(201), null]) assert.equal((await handOver("D1", { reason })).data.code, "needsReason", String(reason));
-  assert.equal((await boss("POST", "/fleet/drivers/D1/handover/plan", { scope: "some" })).code, 400);
-  assert.equal((await boss("POST", "/fleet/drivers/D1/handover/plan", { driverId: "D3" })).data.code, "chooseOnline");
-  assert.equal((await boss("POST", "/fleet/drivers/D1/handover/plan", { driverId: "D1" })).data.code, "chooseOnline");
-  assert.equal((await boss("POST", "/fleet/drivers/D9/handover/plan", {})).code, 404);
+  const code = async (id, driverIds) => (await boss("POST", `/fleet/drivers/${id}/handover/plan`, { driverIds })).data.code;
+  for (const driverIds of [undefined, [], "D2", [5], [null]]) assert.equal(await code("D1", driverIds), "pickDrivers", String(driverIds));
+  for (const driverIds of [["D3"], ["D1"], ["D2", "D3"], ["D9"]]) assert.equal(await code("D1", driverIds), "chooseOnline", String(driverIds));
+  assert.equal((await boss("POST", "/fleet/drivers/D9/handover/plan", { driverIds: ["D2"] })).code, 404);
   assert.deepEqual(await stopsOf("D1"), FULL);
 });
 
@@ -169,65 +179,7 @@ test("if something changed after the handler looked, nothing moves", async () =>
   await duty(D2, true);
   const seen = planned(await plan("D1"));
   await D1("POST", "/my/stops/B005/collect", {});
-  const { code, data } = await boss("POST", "/fleet/drivers/D1/handover", { reason: "Truck broke down", plan: seen });
+  const { code, data } = await boss("POST", "/fleet/drivers/D1/handover", { reason: "Truck broke down", driverIds: ["D2"], plan: seen });
   assert.deepEqual([code, data.code, await stopsOf("D1")], [409, "planChanged", FULL]);
-  assert.equal((await boss("POST", "/fleet/drivers/D1/handover", { reason: "Truck broke down" })).data.code, "planChanged");
-});
-
-// ---- Together with the automatic handover ----
-
-const awayFor = (id, minutes) => db.prepare("UPDATE drivers SET offDutyAt = ?, heartbeatAt = ? WHERE id = ?").run(ago(minutes), ago(minutes), id);
-
-test("the countdown to the automatic handover", async () => {
-  await duty(D1, true);
-  assert.equal((await driver("D1")).handoverMs, null); // on duty and heard
-  awayFor("D1", 2); // on duty, but not heard from
-  const near = (value, minutes) => assert.ok(Math.abs(value - minutes * 60_000) < 5000, String(value));
-  near((await driver("D1")).handoverMs, 3);
-  await duty(D1, false);
-  near((await driver("D1")).handoverMs, 5);
-  awayFor("D1", 9);
-  assert.equal((await driver("D1")).handoverMs, 0); // due: it is tried again and again
-  assert.equal((await driver("D3")).handoverMs, null); // no stops
-});
-
-test("manual and automatic at the same time: every stop moves once", async () => {
-  await duty(D1, true);
-  await duty(D2, true);
-  await duty(D3, true);
-  await duty(D1, false);
-  awayFor("D1", 6);
-  const body = { reason: "Truck broke down", plan: planned(await plan("D1")) };
-  const answers = Promise.all([1, 2, 3].map(() => boss("POST", "/fleet/drivers/D1/handover", body)));
-  for (let i = 0; i < 5; i++) { tick(); await new Promise(setImmediate); }
-  const codes = (await answers).map((answer) => answer.code);
-  assert.ok(codes.filter((code) => code === 200).length <= 1, codes.join());
-  assert.deepEqual((await log()).map((row) => row.binId).toSorted(), FULL); // one line for each stop, whoever was first
-  assert.deepEqual([await stopsOf("D1"), [...(await stopsOf("D2")), ...(await stopsOf("D3"))].toSorted()], [[], FULL]);
-});
-
-test("the automatic handover first: the handler's old plan is refused", async () => {
-  await duty(D1, true);
-  await duty(D2, true);
-  await duty(D1, false);
-  const seen = planned(await plan("D1"));
-  awayFor("D1", 6);
-  tick();
-  const { code } = await boss("POST", "/fleet/drivers/D1/handover", { reason: "Truck broke down", plan: seen });
-  assert.deepEqual([code, await stopsOf("D2"), (await log()).length], [409, FULL, 5]);
-});
-
-test("the handler first: the timer has nothing left to move, but still counts for stops that stayed", async () => {
-  await boss("PUT", "/fleet/trucks/T2", { capacityL: 500 });
-  await duty(D1, true);
-  await duty(D2, true);
-  awayFor("D1", 6);
-  await handOver("D1");
-  const [first, left] = [await stopsOf("D2"), await stopsOf("D1")];
-  assert.deepEqual([first.length, left.length, (await driver("D1")).handoverMs], [2, 3, 0]); // the time away goes on
-  await duty(D3, true);
-  tick();
-  assert.deepEqual([await stopsOf("D2"), await stopsOf("D3"), await stopsOf("D1")], [first, left, []]);
-  assert.equal((await log()).length, 5);
-  assert.deepEqual((await D3("GET", "/my/route")).data.messages.map(({ kind, details }) => [kind, details.n]), [["handoverIn", 3]]);
+  assert.equal((await boss("POST", "/fleet/drivers/D1/handover", { reason: "Truck broke down", driverIds: ["D2"] })).data.code, "planChanged");
 });

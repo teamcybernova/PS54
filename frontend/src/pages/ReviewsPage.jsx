@@ -109,7 +109,7 @@ function Problems() {
 
 function Alerts() {
   const { reviews, run } = useData();
-  const alerts = reviews.alerts.filter((alert) => alert.kind !== "cantContinue"); // HelpBanner.jsx shows those
+  const alerts = reviews.alerts.filter((alert) => alert.kind !== "driverAway"); // AwayAlerts.jsx shows those
   if (alerts.length === 0) return null;
   return (
     <section className="panel">

@@ -61,12 +61,9 @@
 .badge.overdue svg { vertical-align: -2px; }
 .stop-actions .link-like { grid-column: 1 / -1; border-color: transparent; text-decoration: underline; }
 
-/* "Hand over": who gets each stop, and the time until it happens by itself. */
-@media (max-width: 480px) { .handover-choices { grid-template-columns: 1fr; } }
+/* "Hand over" and "Assign now": who gets each stop. */
 .row-actions { display: grid; gap: 8px; white-space: normal; justify-items: stretch; min-width: 0; max-width: 190px; margin-inline-start: auto; }
-.handover-countdown { display: flex; gap: 6px; align-items: center; color: var(--coral); font-size: 15px; font-weight: 600; text-align: start; font-variant-numeric: tabular-nums; }
-.handover-countdown svg { flex: none; }
-.handover-list { display: grid; grid-auto-rows: max-content; max-height: 38vh; padding: 0 12px; border: 2px solid var(--line); border-radius: 10px; overflow-y: auto; }
+.handover-list { display: grid; grid-auto-rows: max-content; max-height: 32vh; padding: 0 12px; border: 2px solid var(--line); border-radius: 10px; overflow-y: auto; }
 .handover-list li { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: center; justify-content: space-between; min-height: 44px; padding: 6px 0; overflow-wrap: anywhere; }
 .handover-list li + li { border-top: 1px solid var(--line); }
 .handover-list .priority { margin-inline-start: 6px; }
@@ -75,11 +72,26 @@
 .driver-message { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 12px 16px; border: 3px solid var(--marigold); border-radius: 12px; background: var(--white); font-weight: 600; }
 .driver-message p { flex: 1 1 200px; }
 
+.receivers { margin: 14px 0; }
+.receivers legend { padding: 0; font-weight: 600; }
+.receivers label { padding-block: 6px; }
+.receivers label > span { min-width: 0; overflow-wrap: anywhere; }
+.receivers input { flex: none; }
+.receivers .cell-note { display: flex; flex-wrap: wrap; gap: 0 14px; font-weight: 400; }
+.receivers label:has(:disabled) { border-style: dashed; color: var(--soft); }
+
 .cant-continue { color: var(--coral); }
 .help-banners { display: grid; gap: 10px; }
 .help-banners:empty { display: none; }
 .banner p { display: flex; flex: 1 1 280px; gap: 8px; align-items: center; min-width: 0; overflow-wrap: anywhere; }
-.banner p svg { flex: none; }
+.banner p svg, .away-popup p svg { flex: none; }
+.away-cause { display: block; font-size: 15px; font-weight: 400; }
+.away-popup { display: grid; gap: 16px; max-height: 60vh; overflow-y: auto; }
+.away-popup section { display: grid; gap: 12px; }
+.away-popup section + section { padding-top: 16px; border-top: 1px solid var(--line); }
+.away-popup p { display: flex; gap: 10px; align-items: start; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.away-popup p svg { margin-top: 3px; color: var(--coral); }
+.away-popup .button { flex: 1 1 150px; min-height: 48px; }
 
 /* The live map. */
 .map-header .button[aria-pressed="true"] { border-color: var(--teal); background: var(--teal); color: var(--white); }

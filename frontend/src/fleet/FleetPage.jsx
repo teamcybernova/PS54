@@ -16,7 +16,7 @@ import { useFleet } from "./FleetContext.jsx";
 import FleetForms, { EditDriver, EditTruck, MoveStop } from "./FleetForms.jsx";
 import CallDriver from "./CallDriver.jsx";
 import { driverOfTruck, routeOf } from "./fleet.js";
-import HandoverDialog, { HandoverCountdown } from "./HandoverDialog.jsx";
+import HandoverDialog from "./HandoverDialog.jsx";
 import { ft } from "./text.js";
 
 function MoveButton({ id, onClick }) {
@@ -94,6 +94,7 @@ function DriverRow({ driver, onDialog }) {
             <i aria-hidden="true" /> {ft(driver.isOnline ? "online" : "offline")}
           </button>
           {blocked && <small className="cell-note">{ft("giveTruck")}</small>}
+          {driver.isSilent && <span className="badge alert">{t("connectionLost")}</span>}
         </div>
       </td>
       <td data-label={ft("lastGps")}>
@@ -138,7 +139,6 @@ function DriverRow({ driver, onDialog }) {
               <UserRoundX size={17} aria-hidden="true" /> {t("handOver")}
             </button>
           )}
-          <HandoverCountdown driver={driver} />
           <CallDriver driver={driver} />
           <Menu
             label={t("manage")} name={driver.name}

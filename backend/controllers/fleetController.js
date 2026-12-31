@@ -1,6 +1,6 @@
 import * as fleet from "../services/fleetService.js";
 import * as handover from "../services/handoverService.js";
-import { cantContinue } from "../services/helpService.js";
+import { cantContinue, noticeAway } from "../services/awayService.js";
 import { closeMessage } from "../services/messageService.js";
 import * as problems from "../services/problemService.js";
 import { loadSampleFleet } from "../database/db.js";
@@ -19,7 +19,7 @@ export const deleteDriver = (req, res) => res.json(fleet.deleteDriver(req.params
 export const setDuty = (req, res) => res.json(fleet.setDuty(req.params.id, req.body?.isOnline));
 
 // These answer with the new fleet, so the handler sees where the stops went.
-const thenFleet = (change) => (req, res) => { change(req); res.json(fleet.getFleet()); };
+const thenFleet = (change) => (req, res) => { change(req); noticeAway(); res.json(fleet.getFleet()); };
 export const releaseStop = thenFleet((req) => fleet.releaseStop(req.params.binId));
 export const releaseAllStops = thenFleet((req) => fleet.releaseAllStops(req.params.id));
 export const previewHandover = (req, res) => res.json(handover.previewHandover(req.params.id, req.body ?? {}));

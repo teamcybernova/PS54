@@ -326,15 +326,12 @@ Waiting for a connection
 Sent now: {n}
 Messages
 Seen
-Its driver is away and nobody nearby has space. Please give it to somebody.
 The driver marked it as collected without a connection, but it was no longer their stop.
 The driver reported a problem without a connection, but it was no longer their stop.
 Given to a driver nearby
 The first driver was off duty
 The first driver was not heard from
 High for longer than this is overdue (minutes)
-Give High stops to others after a driver is away (minutes)
-How close the other driver must be (km)
 Report this dustbin
 What is wrong?
 It is overflowing
@@ -377,7 +374,7 @@ Phone for SMS (optional)
 Enter the phone number with the country code, for example +919800000000.
 Phones that get an SMS about overflow (separated by commas)
 Test mode
-Drivers get an SMS about new stops, handlers about overflow.
+Drivers get an SMS about new stops, handlers about overflow. Handlers also get one when a driver goes offline with bins pending.
 Test mode: nothing is sent, the messages are only written down here.
 Waiting
 Sent
@@ -399,18 +396,10 @@ Stops of this driver are being checked. Decide about them first.
 Pickup made while off duty. It does not count. Please check the dustbin.
 Hand over
 Hand over the stops of {name}
-Automatic handover in {time}
-The time is over. The automatic handover keeps trying.
-Only High priority
-All stops
-Which stops?
 Who gets them?
-The best driver, automatically
 Stays with {name}
-It is not High.
 The driver reported a problem. Decide about it first.
 Assign now
-Keep waiting
 {name} goes off duty and gets no stops until they go on duty again.
 No driver can take these stops now. Nothing changes.
 Something changed in the meantime. Check who gets the stops now.
@@ -432,3 +421,9 @@ No phone number saved
 Live map
 Last seen: {time}
 Waiting High dustbins
+{name} is offline with {n} bins pending. Please assign a driver as early as possible.
+Connection lost
+Driver offline
+To the nearest stop: {x}
+Free space: {x}
+Choose one or more drivers.

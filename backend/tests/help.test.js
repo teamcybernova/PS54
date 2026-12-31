@@ -16,8 +16,8 @@ const { D1, D2 } = drivers;
 const duty = (who, isOnline) => who("PUT", "/my/duty", { isOnline });
 const fleet = async () => (await boss("GET", "/fleet")).data;
 const driver = async (id) => (await fleet()).drivers.find((item) => item.id === id);
-const alerts = async () => (await boss("GET", "/reviews")).data.alerts.filter((alert) => alert.kind === "cantContinue");
-const urgent = async () => (await boss("GET", "/alerts/urgent")).data.number;
+const alerts = async () => (await boss("GET", "/reviews")).data.alerts.filter((alert) => alert.kind === "driverAway");
+const urgent = async () => (await boss("GET", "/alerts/urgent")).data.numbers;
 const say = (who, body) => who("POST", "/my/cant-continue", body);
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
 
@@ -29,13 +29,12 @@ beforeEach(async () => {
 
 test("the driver goes off duty, keeps the stops, and the handler is told", async () => {
   await duty(D1, true);
-  assert.equal(await urgent(), 0);
+  assert.deepEqual(await urgent(), []);
   assert.equal((await say(D1, { type: "accident" })).code, 201);
   const [alert, ...others] = await alerts();
-  assert.deepEqual([alert.driverId, alert.driverName, alert.details, others], ["D1", "Asha Patil", { type: "accident" }, []]);
-  assert.equal(await urgent(), alert.number);
-  const { isOnline, handoverMs } = await driver("D1");
-  assert.deepEqual([isOnline, handoverMs > 290_000, (await fleet()).routes.D1.stops.length], [false, true, 5]);
+  assert.deepEqual([alert.driverId, alert.driverName, alert.pending, alert.details, others], ["D1", "Asha Patil", 5, { cause: "cantContinue", type: "accident" }, []]);
+  assert.deepEqual(await urgent(), [alert.number]);
+  assert.deepEqual([(await driver("D1")).isOnline, (await fleet()).routes.D1.stops.length], [false, 5]);
   const row = (await boss("GET", "/reviews")).data.log.find((item) => item.result === "cantContinue");
   assert.deepEqual([row.driverName, row.reason, row.actor], ["Asha Patil", "accident", "driver-D1"]);
 });
@@ -43,20 +42,19 @@ test("the driver goes off duty, keeps the stops, and the handler is told", async
 test("only these four reasons, and only drivers", async () => {
   await duty(D1, true);
   for (const type of ["breakdown", "accident", "health", "other"]) assert.equal((await say(D1, { type })).code, 201, type);
-  assert.equal((await alerts()).length, 1); // the newest one replaces the others
-  assert.deepEqual((await alerts())[0].details, { type: "other" });
+  assert.deepEqual((await alerts()).map((alert) => alert.details), [{ cause: "cantContinue", type: "other" }]); // one alert, with the newest reason
   for (const type of [undefined, "tired", ""]) assert.equal((await say(D1, { type })).code, 400);
   assert.equal((await say(boss, { type: "health" })).code, 403);
   assert.equal((await D1("GET", "/alerts/urgent")).code, 403);
 });
 
-test("the message goes away after a handover, and when the driver goes on duty again", async () => {
+test("the alert goes away after an assignment, and when the driver goes on duty again", async () => {
   await duty(D1, true);
   await duty(D2, true);
   await say(D1, { type: "breakdown" });
-  const { moves } = (await boss("POST", "/fleet/drivers/D1/handover/plan", {})).data;
-  await boss("POST", "/fleet/drivers/D1/handover", { reason: "Broke down", plan: Object.fromEntries(moves.map((move) => [move.binId, move.driverId])) });
-  assert.deepEqual([(await alerts()).length, await urgent()], [0, 0]);
+  const { moves } = (await boss("POST", "/fleet/drivers/D1/handover/plan", { driverIds: ["D2"] })).data;
+  await boss("POST", "/fleet/drivers/D1/handover", { reason: "Broke down", driverIds: ["D2"], plan: Object.fromEntries(moves.map((move) => [move.binId, move.driverId])) });
+  assert.deepEqual([await alerts(), await urgent()], [[], []]);
 
   await say(D2, { type: "health" });
   assert.equal((await alerts()).length, 1);
@@ -64,25 +62,32 @@ test("the message goes away after a handover, and when the driver goes on duty a
   assert.equal((await alerts()).length, 0);
 });
 
-test("nobody reacts: the High stops move by themselves, and the message stays", async (context) => {
+test("without dustbins the handler is told too, and closes the alert", async () => {
+  await duty(D1, true);
+  await duty(D2, true);
+  await say(D2, { type: "accident" });
+  tick();
+  const [alert] = await alerts();
+  assert.deepEqual([alert.driverId, alert.pending], ["D2", 0]);
+  assert.equal((await boss("POST", `/alerts/${alert.number}/seen`)).code, 200);
+  tick();
+  assert.deepEqual(await alerts(), []);
+});
+
+test("nobody reacts: the stops stay with the driver, and so does the alert", async (context) => {
   await duty(D1, true);
   await duty(D2, true);
   await say(D1, { type: "health" });
-  context.mock.timers.enable({ apis: ["Date"], now: Date.now() + 4 * 60_000 });
+  context.mock.timers.enable({ apis: ["Date"], now: Date.now() + 60 * 60_000 });
   await D2("GET", "/my/route");
   tick();
-  assert.equal((await fleet()).routes.D1.stops.length, 5);
-  context.mock.timers.setTime(Date.now() + 2 * 60_000);
-  await D2("GET", "/my/route");
-  tick();
-  assert.deepEqual([(await fleet()).routes.D1.stops.length, (await alerts()).length], [0, 1]);
+  assert.deepEqual([(await fleet()).routes.D1.stops.length, (await alerts()).length], [5, 1]);
 });
 
 test("sent twice it counts once, and a late one is ignored when the driver works again", async () => {
   await duty(D1, true);
   const action = { type: "health", actionId: randomUUID(), at: new Date().toISOString() };
   await say(D1, action);
-  await boss("POST", `/alerts/${(await alerts())[0].number}/seen`);
   await duty(D1, true);
   await say(D1, action);
   assert.deepEqual([(await alerts()).length, (await driver("D1")).isOnline], [0, true]);
@@ -103,5 +108,5 @@ test("the handlers get an SMS with the phone number of the driver", async () => 
   const messages = db.prepare("SELECT phone, text FROM smsMessages").all();
   assert.equal(messages.length, 1);
   assert.equal(messages[0].phone, "+919800000099");
-  assert.match(messages[0].text, /Asha Patil.*breakdown.*\+919800000010/);
+  assert.match(messages[0].text, /Asha Patil is offline with 5 bins pending.*breakdown.*\+919800000010/);
 });

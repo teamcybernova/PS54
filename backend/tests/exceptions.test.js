@@ -1,4 +1,4 @@
-// "Can't collect", offline handover, actions that were sent late, and overdue dustbins.
+// "Can't collect", actions that were sent late, and overdue dustbins.
 import { test, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -88,6 +88,7 @@ test("breakdown: every stop goes to others and the driver is off duty", async ()
   await settle((await report(D1, "B005", { type: "breakdown" })).data.number, "releaseAll");
   assert.deepEqual([await stopsOf("D1"), await stopsOf("D2")], [[], FULL]);
   assert.equal((await fleet()).drivers.find((driver) => driver.id === "D1").isOnline, false);
+  assert.deepEqual((await reviews()).alerts, []); // the handler has just taken care of it
 });
 
 test("collecting it after all closes the report, and every decision is logged", async () => {
@@ -126,86 +127,15 @@ test("photos: real pictures up to 1 MB, seen by the handler only", async () => {
   assert.deepEqual(Buffer.from(await answer.arrayBuffer()), JPEG);
 });
 
-// ---- Handover ----
-
-const silent = (id, minutes) => db.prepare("UPDATE drivers SET heartbeatAt = ?, offDutyAt = CASE WHEN isOnline THEN offDutyAt ELSE ? END WHERE id = ?").run(ago(minutes), ago(minutes), id);
-
-test("after 5 minutes off duty, High stops go to a driver on duty nearby, not earlier", async () => {
-  await duty(D1, true);
-  await duty(D2, true);
-  await duty(D1, false);
-  silent("D1", 4.9);
-  tick();
-  assert.deepEqual(await stopsOf("D1"), FULL);
-  silent("D1", 5.1);
-  tick();
-  assert.deepEqual([await stopsOf("D1"), await stopsOf("D2")], [[], FULL]);
-  const [entry] = (await reviews()).log;
-  assert.deepEqual([entry.result, entry.driverName, entry.actor], ["handover", "Ravi Shinde", "system"]);
-});
-
-test("no heartbeat for 5 minutes counts too, and every call of the driver is a heartbeat", async () => {
-  await duty(D1, true);
-  await duty(D2, true);
-  silent("D1", 6);
-  await D1("GET", "/my/route");
-  tick();
-  assert.deepEqual(await stopsOf("D1"), FULL);
-  silent("D1", 6);
-  tick();
-  assert.deepEqual(await stopsOf("D2"), FULL);
-});
+// ---- Not heard from (more in away.test.js) ----
 
 test("a silent driver gets no new stops until they are heard again", async () => {
   await duty(D1, true);
-  silent("D1", 6);
+  db.prepare("UPDATE drivers SET heartbeatAt = ? WHERE id = 'D1'").run(ago(1.1));
   await boss("PATCH", "/bins/B001/fill", { fillPercentage: 90 });
   assert.equal(await reason("B001"), "silent");
   await D1("GET", "/my/route");
   assert.equal((await stopsOf("D1")).includes("B001"), true);
-});
-
-test("only High and only stops that are not being checked are moved", async () => {
-  await duty(D1, true);
-  await boss("PUT", "/bins/B001", { status: "Collection Required" }); // 25%: Low
-  assert.equal((await stopsOf("D1")).includes("B001"), true);
-  await D1("POST", "/my/stops/B005/collect", {}); // the handler must decide
-  await D1("POST", "/my/stops/B003/collect", {});
-  db.exec("UPDATE bins SET status = 'Partly collected' WHERE id = 'B003'");
-  db.exec("UPDATE verifications SET state = 'partly' WHERE binId = 'B003'");
-  await duty(D2, true);
-  silent("D1", 6);
-  tick();
-  assert.deepEqual([await stopsOf("D1"), await stopsOf("D2")], [["B001", "B003", "B005"], ["B004", "B011", "B014"]]);
-});
-
-test("the capacity of the other truck counts, and the handler is told about the rest, once", async () => {
-  await boss("PUT", "/fleet/trucks/T2", { capacityL: 500 });
-  await duty(D1, true);
-  await duty(D2, true);
-  silent("D1", 6);
-  tick();
-  tick();
-  assert.deepEqual([await stopsOf("D1"), await stopsOf("D2")], [["B004", "B011", "B014"], ["B003", "B005"]]);
-  const { alerts } = await reviews();
-  assert.deepEqual(alerts.map(({ kind, binId, driverName }) => [kind, binId, driverName]).toSorted(), ["B004", "B011", "B014"].map((id) => ["handoverFailed", id, "Asha Patil"]));
-  await boss("POST", `/alerts/${alerts[0].number}/seen`);
-  tick();
-  assert.equal((await reviews()).alerts.length, 2);
-});
-
-test("a driver too far away, off duty or silent gets nothing", async () => {
-  await duty(D1, true);
-  await duty(D2, true);
-  db.exec("UPDATE drivers SET lat = 19.3, lng = 72.9 WHERE id = 'D2'");
-  silent("D1", 6);
-  tick();
-  assert.deepEqual(await stopsOf("D1"), FULL);
-  db.exec("UPDATE drivers SET lat = 18.984, lng = 72.843 WHERE id = 'D2'");
-  silent("D2", 6);
-  tick();
-  assert.deepEqual(await stopsOf("D1"), FULL);
-  assert.equal((await reviews()).alerts.length, 5);
 });
 
 // ---- Poor network ----
@@ -245,16 +175,6 @@ test("times from the future or long ago are not believed", async () => {
     const check = (await reviews()).verifications.find((item) => item.binId === id);
     assert.ok(Math.abs(Date.now() - Date.parse(check.actionAt)) < 5000, id);
   }
-});
-
-test("a restart of the backend does not make drivers look silent", async () => {
-  await duty(D1, true);
-  silent("D1", 60);
-  const { afterRestart } = await import("../services/handoverService.js");
-  afterRestart();
-  await duty(D2, true);
-  tick();
-  assert.deepEqual(await stopsOf("D1"), FULL);
 });
 
 test("a late collection of a stop that was given away: the handler is told", async () => {

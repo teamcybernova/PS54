@@ -83,12 +83,10 @@ export const SETTINGS = {
   gpsMetres: { value: 100, min: 10, max: 5000, whole: true }, // how close the driver's GPS must be
   topUpKm: { value: 0.5, min: 0, max: 5 },           // Medium bins this close to a route are taken too. 0: never
   stopMinutes: { value: 5, min: 1, max: 60 },        // time at each stop, for the shift
-  handoverMinutes: { value: 5, min: 1, max: 120, whole: true }, // off duty or silent for longer: High stops move
-  handoverKm: { value: 5, min: 0.5, max: 50 },       // to drivers this close to the dustbin
   overdueMinutes: { value: 120, min: 5, max: 2880, whole: true }, // High for longer than this: overdue
   kmPerLitre: { value: 4, min: 0.5, max: 50 },       // for the savings estimate
   fuelPrice: { value: 95, min: 0, max: 10000 },      // per litre
-  // Phone numbers with the country code, separated by commas. They get an SMS about overflow.
+  // Phone numbers with the country code, separated by commas. They get an SMS about overflow and drivers who are away.
   handlerPhones: { type: "text", value: "", max: 200, pattern: /^\+[1-9]\d{7,14}(\s*,\s*\+[1-9]\d{7,14})*$/ },
   // The address of the website for the QR codes, for example https://waste.example.org
   publicUrl: { type: "text", value: "", max: 200, pattern: /^https?:\/\/[^\s/]+$/ },
@@ -110,8 +108,8 @@ export const PREDICT_MIN_MINUTES = 10;
 export const PREDICT_MAX_GAP_MINUTES = 90;
 export const PREDICT_PICKUP_DROP = 5; // a bigger fall than this is a pickup, not noise
 
-// HANDOVER: the app of a driver on duty calls every 10 seconds. After this long without a call the
-// handler sees the countdown to the automatic handover (handoverMinutes in SETTINGS).
+// CONNECTION LOST: the app of a driver on duty calls every 10 seconds. After this long without a call
+// the driver gets no new stops, and the handler gets an alert if dustbins are pending.
 export const HEARTBEAT_LATE_SECONDS = 60;
 
 // CAPACITY AND SHIFTS
