@@ -64,6 +64,13 @@ db.exec(`
     gpsAt           TEXT -- when the driver's own device last sent its position
   );
 
+  -- When each driver was on duty. endedAt is NULL while they still are.
+  CREATE TABLE IF NOT EXISTS dutyPeriods (
+    driverId       TEXT NOT NULL REFERENCES drivers (id) ON DELETE CASCADE,
+    startedAt      TEXT NOT NULL,
+    endedAt        TEXT
+  );
+
   -- Who must collect which dustbin. binId is the primary key, so the database itself
   -- refuses to give one dustbin to two drivers.
   CREATE TABLE IF NOT EXISTS assignments (
@@ -291,6 +298,10 @@ addColumn("drivers", "offDutyAt", "TEXT");
 addColumn("verifications", "truckId", "TEXT");
 addColumn("verifications", "removedL", "REAL NOT NULL DEFAULT 0"); // litres that this check added to the truck
 
+// Drivers who were on duty when the older version was stopped.
+db.prepare(`INSERT INTO dutyPeriods (driverId, startedAt) SELECT id, ? FROM drivers
+  WHERE isOnline = 1 AND id NOT IN (SELECT driverId FROM dutyPeriods WHERE endedAt IS NULL)`).run(new Date().toISOString());
+
 // Runs several database changes together: either all succeed or none do.
 // Inside another inTransaction it simply joins the outer one.
 let open = false;
@@ -344,7 +355,7 @@ export function loadSampleFleet() {
     const marks = (list) => list.map(() => "?").join(", ");
     const ids = (list) => list.map(([id]) => id);
     db.exec("UPDATE bins SET status = 'Collection Required' WHERE status IN ('Verifying', 'Partly collected'); DELETE FROM verifications; DELETE FROM problems; DELETE FROM alerts; UPDATE bins SET onHold = 0, wanted = 0;");
-    db.exec("DELETE FROM assignments; DELETE FROM releasedStops; DELETE FROM completedStops; UPDATE drivers SET assignedTruckId = NULL;");
+    db.exec("DELETE FROM assignments; DELETE FROM releasedStops; DELETE FROM completedStops; DELETE FROM dutyPeriods; UPDATE drivers SET assignedTruckId = NULL;");
     db.prepare(`DELETE FROM drivers WHERE id NOT IN (${marks(sampleDrivers)})`).run(...ids(sampleDrivers));
     db.exec("DELETE FROM trucks");
     for (const truck of sampleTrucks) db.prepare("INSERT INTO trucks (id, plate, type, capacityL) VALUES (?, ?, ?, ?)").run(...truck);

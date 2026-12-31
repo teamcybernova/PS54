@@ -7,7 +7,8 @@ const IN_APP = ["wrongLogin", "tooManyTries", "loginNeeded", "notYourStop", "bad
   "realSensor", "badDistances", "beingChecked", "alreadyDecided",
   "loadLimit", "stopLimit", "shiftLimit", "needsVolume", "badCompaction",
   "alreadyReported", "onHold", "silent", "badPhoto",
-  "badPhone", "tooManyReports", "needsReason", "notInReview"];
+  "badPhone", "tooManyReports", "needsReason", "notInReview",
+  "offDuty", "driverChecked"];
 const IN_FLEET = ["needsPlate", "plateUsed", "needsName", "needsPlace", "needsTruck", "needsDriver", "truckUsed", "onDuty"];
 const errorText = ({ error, code }) => (code === "badMinutes" ? t("sensorNote") : code === "badSetting" ? t("checkValue") : IN_APP.includes(code) ? t(code) : IN_FLEET.includes(code) ? ft(code) : error);
 

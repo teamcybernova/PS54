@@ -57,16 +57,17 @@ test("a driver going online gets only unassigned dustbins", async () => {
   assert.deepEqual(await stops(D1), FULL);
 });
 
-test("going offline keeps the stops, and they can still be collected", async () => {
+test("going offline keeps the stops, but they can only be collected on duty", async () => {
   await duty(D1, true);
   await duty(D2, true);
   await duty(D1, false);
   assert.deepEqual(await stops(D1), FULL);
   assert.deepEqual(await stops(D2), []);
+  assert.equal((await D1("POST", "/my/stops/B003/collect", {})).code, 409);
+  await duty(D1, true);
   assert.equal((await D1("POST", "/my/stops/B003/collect", {})).code, 200);
   assert.deepEqual(await stops(D1), FULL); // locked until it is approved
   await decide(boss, "B003");
-  await duty(D1, true);
   assert.deepEqual(await stops(D1), FULL.filter((id) => id !== "B003"));
 });
 

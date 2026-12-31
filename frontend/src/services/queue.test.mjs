@@ -32,10 +32,10 @@ test("without a connection it is kept, also after the page is loaded again, and 
   assert.deepEqual(await queue.run("problem", "B002", { type: "blocked" }), { pending: true });
   const again = createQueue({ storage, key: "D1", send });
   assert.deepEqual(again.list().map((action) => action.binId), ["B001", "B002"]);
-  assert.equal(await again.sync(), 0);
+  assert.deepEqual(await again.sync(), { done: 0, refused: [] });
   net.problem = null;
   const { id, at } = again.list()[0];
-  assert.equal(await again.sync(), 2);
+  assert.deepEqual(await again.sync(), { done: 2, refused: [] });
   assert.deepEqual([sent.map((action) => action.binId), again.list()], [["B001", "B002"], []]);
   assert.deepEqual([sent[0].id, sent[0].at, sent[0].isLate], [id, at, true]);
 });
@@ -59,7 +59,18 @@ test("an action that the backend refuses leaves the queue, a broken backend or a
     assert.equal(queue.list().length, 1, JSON.stringify(problem));
   }
   net.problem = Object.assign(new Error("not your stop"), { status: 403 });
-  await queue.sync();
+  assert.deepEqual(await queue.sync(), { done: 0, refused: [net.problem] }); // so the driver can be told
+  assert.deepEqual(queue.list(), []);
+});
+
+test("a new action that is refused behind the older ones: the error is shown", async () => {
+  const { storage, net } = setup();
+  const send = async ({ binId }) => { if (net.problem) throw net.problem; if (binId === "B002") throw Object.assign(new Error("off duty"), { status: 409 }); };
+  const queue = createQueue({ storage, key: "D1", send });
+  net.problem = offline;
+  await queue.run("collect", "B001", {});
+  net.problem = null;
+  await assert.rejects(queue.run("collect", "B002", {}), /off duty/);
   assert.deepEqual(queue.list(), []);
 });
 

@@ -23,8 +23,12 @@ const FULL = ["B003", "B004", "B005", "B011", "B014"];
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(500, 7)]);
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
 
-// The driver has had these stops for an hour, so an action from some minutes ago can be true.
-const sinceAnHour = () => db.prepare("UPDATE assignments SET assignedAt = ?").run(ago(60));
+// The drivers have been on duty with these stops for an hour, so an action from some minutes ago can be true.
+const onDutySinceAnHour = () => db.prepare("UPDATE dutyPeriods SET startedAt = ?").run(ago(60));
+const sinceAnHour = () => {
+  onDutySinceAnHour();
+  db.prepare("UPDATE assignments SET assignedAt = ?").run(ago(60));
+};
 
 beforeEach(async () => {
   await boss("POST", "/reset");
@@ -255,6 +259,7 @@ test("a restart of the backend does not make drivers look silent", async () => {
 
 test("a late collection of a stop that was given away: the handler is told", async () => {
   await duty(D1, true);
+  onDutySinceAnHour();
   await duty(D2, true);
   await boss("PUT", "/fleet/stops/B005", { driverId: "D2" });
   const answer = await D1("POST", "/my/stops/B005/collect", { actionId: randomUUID(), at: ago(10), confirmed: true });
@@ -265,6 +270,7 @@ test("a late collection of a stop that was given away: the handler is told", asy
 
 test("a late collection from before the driver got this stop again does not count for it", async () => {
   await duty(D1, true);
+  onDutySinceAnHour();
   await D1("POST", "/my/stops/B005/collect", {});
   await decide(boss, "B005");
   await boss("PATCH", "/bins/B005/fill", { fillPercentage: 92 }); // full again, and D1 gets it again
@@ -277,6 +283,7 @@ test("a late collection from before the driver got this stop again does not coun
 
 test("a late collection while the next driver's stop is being checked: the handler is told", async () => {
   await duty(D1, true);
+  onDutySinceAnHour();
   await duty(D2, true);
   await boss("PUT", "/fleet/stops/B005", { driverId: "D2" });
   await D2("POST", "/my/stops/B005/collect", {});

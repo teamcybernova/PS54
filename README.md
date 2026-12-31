@@ -135,7 +135,7 @@ The **Fleet & Duty** page registers trucks and drivers and switches drivers Onli
 - Going Offline keeps the stops. Going Online gives a driver only bins that nobody has.
 - The database itself refuses a second driver for the same bin (`binId` is the primary key of the `assignments` table).
 - The handler can release or move one stop (**Reassign** beside it) or press **Manage > Release all stops**, for example after a breakdown. A released stop goes to another online driver, or waits. It does not go back to the same driver until they go Offline and Online again.
-- A driver completes a stop with **Mark as collected**. The sensor and GPS check it first (next section).
+- A driver completes a stop with **Mark as collected**. This works only for their own stops and only while they are on duty; off duty the button is hidden and the backend refuses the request. A pickup saved without a connection counts only if it was made on duty; otherwise the handler gets a message to look at the bin. The sensor and GPS check it first (next section).
 - **Undo** appears for 10 seconds after collecting (`UNDO_SECONDS`). It puts back the waste, the lock, the place in the route and the history. It is refused if the bin has changed hands or was collected again, or after a restart of the backend.
 
 The sample drivers start Offline, because a bin given to somebody who cannot log in would stay locked.

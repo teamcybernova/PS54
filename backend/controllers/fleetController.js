@@ -12,12 +12,12 @@ export const editTruck = (req, res) => res.json(fleet.editTruck(req.params.id, r
 export const deleteTruck = (req, res) => res.json(fleet.deleteTruck(req.params.id));
 export const addDriver = async (req, res) => res.status(201).json(await fleet.addDriver(req.body ?? {}));
 export const editDriver = async (req, res) => res.json(await fleet.editDriver(req.params.id, req.body ?? {}));
-export const deleteDriver = (req, res) => res.json(fleet.deleteDriver(req.params.id, req.user.username));
+export const deleteDriver = (req, res) => res.json(fleet.deleteDriver(req.params.id));
 export const setDuty = (req, res) => res.json(fleet.setDuty(req.params.id, req.body?.isOnline));
 
 // These answer with the new fleet, so the handler sees where the stops went.
 const thenFleet = (change) => (req, res) => { change(req); res.json(fleet.getFleet()); };
-export const releaseStop = thenFleet((req) => fleet.releaseStop(req.params.binId, req.user.username));
+export const releaseStop = thenFleet((req) => fleet.releaseStop(req.params.binId));
 export const releaseAllStops = thenFleet((req) => fleet.releaseAllStops(req.params.id));
 export const moveStop = thenFleet((req) => fleet.moveStop(req.params.binId, req.body?.driverId));
 export const confirmUnloaded = thenFleet((req) => fleet.confirmUnloaded(req.params.id, req.user.username));

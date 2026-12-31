@@ -32,5 +32,9 @@ export function readAction(req, res, next) {
   next();
 }
 
-export const removeOldActions = () =>
-  db.prepare("DELETE FROM syncedActions WHERE at < ?").run(new Date(Date.now() - 2 * ACTION_MAX_HOURS * 3_600_000).toISOString());
+// Times on duty are needed as long as a saved action can still arrive.
+export function removeOldActions() {
+  const limit = new Date(Date.now() - 2 * ACTION_MAX_HOURS * 3_600_000).toISOString();
+  db.prepare("DELETE FROM syncedActions WHERE at < ?").run(limit);
+  db.prepare("DELETE FROM dutyPeriods WHERE endedAt < ?").run(limit);
+}

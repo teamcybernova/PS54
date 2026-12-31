@@ -17,19 +17,21 @@ export function createQueue({ storage, key, send }) {
   const save = (actions) => storage.setItem(name, JSON.stringify(actions));
   let syncing = null;
 
-  // Sends what waits. Returns how many are done.
+  // Sends what waits. Returns how many are done, and the errors of the ones that were refused.
   async function sendAll() {
     let done = 0;
+    const refused = [];
     for (let [action] = list(); action; [action] = list()) {
       try {
         await send({ ...action, isLate: true });
+        done++;
       } catch (error) {
         if (canTryAgain(error)) break; // later
+        refused.push(Object.assign(error, { actionId: action.id })); // trying again would not help
       }
-      save(list().filter((item) => item.id !== action.id)); // done, or refused: trying again would not help
-      done++;
+      save(list().filter((item) => item.id !== action.id));
     }
-    return done;
+    return { done, refused };
   }
 
   const queue = {
@@ -50,7 +52,9 @@ export function createQueue({ storage, key, send }) {
       };
       if (list().length > 0) {
         keep(new Error("full"));
-        await queue.sync();
+        const { refused } = await queue.sync();
+        const problem = refused.find((error) => error.actionId === action.id);
+        if (problem) throw problem;
         return list().some((item) => item.id === action.id) ? { pending: true } : {};
       }
       try {

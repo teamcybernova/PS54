@@ -8,7 +8,7 @@ import { nearestArea } from "./dispatch.js";
 import { addAlert } from "./alertService.js";
 import { problemsOf } from "./problemService.js";
 import { getAllBins, getBin } from "./binService.js";
-import { cancelCheck, checksOf, endCheck, openCheck, startCheck } from "./verificationService.js";
+import { cancelCheck, checksOf, openCheck, startCheck } from "./verificationService.js";
 import { getSetting } from "./settingsService.js";
 import { askUnload, emptyTruck, truckOf } from "./loadService.js";
 import {
@@ -242,10 +242,10 @@ export function startNewShift(driverId) {
 }
 
 // The login goes too, and the driver's unfinished dustbins are shared out again.
-export function deleteDriver(id, actor) {
+export function deleteDriver(id) {
   return inTransaction(() => {
     const driver = getDriver(id);
-    for (const bin of stopsOf(id)) endCheck(bin.id, "released", actor);
+    if (stopsOf(id).some((bin) => openCheck(bin.id))) fail(409, "driverChecked", "Stops of this driver are being checked. Decide about them first.");
     db.prepare("DELETE FROM drivers WHERE id = ?").run(id);
     assignWaitingBins();
     return driver;
@@ -266,7 +266,11 @@ export function setDuty(id, isOnline, point) {
       db.prepare("UPDATE drivers SET heartbeatAt = ? WHERE id = ?").run(now(), id);
       startShift(driver);
     }
-    if (!isOnline && driver.isOnline) db.prepare("UPDATE drivers SET offDutyAt = ? WHERE id = ?").run(now(), id);
+    if (isOnline && !driver.isOnline) db.prepare("INSERT INTO dutyPeriods (driverId, startedAt) VALUES (?, ?)").run(id, now());
+    if (!isOnline && driver.isOnline) {
+      db.prepare("UPDATE drivers SET offDutyAt = ? WHERE id = ?").run(now(), id);
+      db.prepare("UPDATE dutyPeriods SET endedAt = ? WHERE driverId = ? AND endedAt IS NULL").run(now(), id);
+    }
     if (point) savePosition(id, point);
     if (isOnline && !driver.isOnline) forgetReleased(id);
     assignWaitingBins();
@@ -280,10 +284,22 @@ export function savePosition(id, point) {
     .run(point.latitude, point.longitude, nearestArea(point, getAllBins()), now(), now(), id);
 }
 
+const wasOnDuty = (driverId, at) =>
+  Boolean(db.prepare("SELECT 1 FROM dutyPeriods WHERE driverId = ? AND startedAt <= ? AND (endedAt IS NULL OR endedAt >= ?)").get(driverId, at, at));
+
+// Only a driver on duty can collect. What counts is when the button was pressed, not when it arrived.
+function mustBeOnDuty(driverId, binId, { actionAt, isLate }) {
+  if (wasOnDuty(driverId, actionAt) || (!isLate && getDriver(driverId).isOnline)) return;
+  // The dustbin may be empty although this pickup does not count. since: the phone may send it again.
+  if (isLate) addAlert("offDutyCollect", { binId: getBin(binId).id, driverId, since: actionAt });
+  fail(409, "offDuty", "You are off duty. Go on duty to mark stops as collected.");
+}
+
 // A driver says that one of their own stops is collected. It is then checked (verificationService.js).
 // If GPS shows them far away, they must confirm, and the handler decides.
 // A late action was pressed without a connection. Its position is from that moment, not from now.
 export function collectStop(driverId, binId, { point, confirmed, actionAt, isLate }) {
+  mustBeOnDuty(driverId, binId, { actionAt, isLate });
   if (isLate && tellTooLate("lateCollect", driverId, binId, actionAt)) return { tooLate: true };
   const { bin, undo } = inTransaction(() => {
     const old = getBin(binId);
@@ -350,13 +366,12 @@ export function undoCollect(driverId, binId) {
 
 // ---- The handler moves stops ----
 
-export function releaseStop(binId, actor) {
+// A stop that is being checked stays: the handler can only approve or reject it.
+export function releaseStop(binId) {
   const bin = getBin(binId);
   const driverId = ownerOf(bin.id) ?? fail(409, undefined, `No driver has dustbin ${bin.id}.`);
-  inTransaction(() => {
-    endCheck(bin.id, "released", actor);
-    releaseStops(driverId, [bin.id]);
-  });
+  if (openCheck(bin.id)) fail(409, "beingChecked", "This stop is already being checked.");
+  releaseStops(driverId, [bin.id]);
 }
 
 // Stops that are being checked stay: the driver has probably emptied them already.

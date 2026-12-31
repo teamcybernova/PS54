@@ -229,24 +229,6 @@ test("the handler can change every limit, and only to sensible values", async ()
   assert.equal(await status("B003"), "Collected");
 });
 
-test("releasing also ends the check", async () => {
-  await collect("B005");
-  await boss("POST", "/fleet/stops/B005/release");
-  assert.deepEqual([await status("B005"), owner("B005")], ["Collection Required", undefined]);
-  await collect("B003");
-  assert.equal((await boss("PATCH", "/bins/B003/status", { status: "Pending" })).data.code, "beingChecked");
-  await boss("POST", "/fleet/stops/B003/release");
-  await collect("B004");
-  await boss("DELETE", "/fleet/drivers/D1"); // D1 is a sample driver: the reset brings it back
-  assert.deepEqual([await status("B003"), await status("B004")], ["Collection Required", "Collection Required"]);
-  assert.deepEqual((await reviews()).verifications, []);
-  assert.deepEqual(log().map((row) => [row.binId, row.result]), [["B005", "released"], ["B003", "released"], ["B004", "released"]]);
-  seconds(400); // nothing left to finish
-  await boss("POST", "/reset");
-  await boss("PUT", "/fleet/drivers/D1", { username: "driver-D1", password: PASSWORD });
-  drivers.D1 = null;
-});
-
 test("the handler must give a reason, and the log and the driver show it", async () => {
   const mine = await loginAs("driver-D1");
   await mine("PUT", "/my/duty", { isOnline: true });

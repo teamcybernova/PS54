@@ -74,18 +74,21 @@ function GpsStatus() {
   );
 }
 
+// onCollect is left out while the driver is off duty.
 function StopButtons({ bin, busy, onCollect, onProblem, primary }) {
   return (
     <div className="stop-actions">
       <a className="button" href={directions(bin)} target="_blank" rel="noreferrer" aria-label={`${t("navigate")}: ${bin.id}`}>
         <Navigation size={18} aria-hidden="true" /> {t("navigate")}
       </a>
-      <button
-        className={primary ? "button primary" : "button"} disabled={busy}
-        aria-label={`${t("markCollected")}: ${bin.id}`} onClick={() => onCollect(bin)}
-      >
-        <Check size={18} aria-hidden="true" /> {t("markCollected")}
-      </button>
+      {onCollect && (
+        <button
+          className={primary ? "button primary" : "button"} disabled={busy}
+          aria-label={`${t("markCollected")}: ${bin.id}`} onClick={() => onCollect(bin)}
+        >
+          <Check size={18} aria-hidden="true" /> {t("markCollected")}
+        </button>
+      )}
       {onProblem && (
         <button className="button link-like" disabled={busy} aria-label={`${t("cantCollect")}: ${bin.id}`} onClick={() => onProblem(bin)}>
           <TriangleAlert size={18} aria-hidden="true" /> {t("cantCollect")}
@@ -122,7 +125,10 @@ function MyRoute() {
   const [route, setRoute] = useState(null); // filled in by RouteMap
   const [busy, setBusy] = useState(false);
   const [problemAt, setProblemAt] = useState(null); // the stop of the "Can't collect" window
-  const synced = useCallback((n) => { setToast({ text: t("syncedToast", { n }) }); refresh(); }, [setToast, refresh]);
+  const synced = useCallback((n, refused) => {
+    setToast(refused.length > 0 ? { text: refused[0].message, isError: true } : { text: t("syncedToast", { n }) });
+    refresh();
+  }, [setToast, refresh]);
   const { pending, act, takeBack } = usePending(driver.id, synced);
   const [far, setFar] = useState(null); // { bin, distanceM } while the driver is asked to confirm
   const { isOnline } = driver;
@@ -186,6 +192,8 @@ function MyRoute() {
     setBusy(false);
   }
 
+  const onCollect = isOnline ? (bin) => collect(bin) : undefined;
+
   async function report(details) {
     await run(() => act("problem", problemAt.id, details), (answer) => t(answer.pending ? "pendingToast" : "reportedToast"));
   }
@@ -233,7 +241,8 @@ function MyRoute() {
               <h3>{t("nextStop")}</h3>
               <div className="stop-line"><StopName bin={next} number={1} /></div>
               <Rejected check={rejected[next.id]} />
-              <StopButtons bin={next} busy={busy} onCollect={collect} onProblem={setProblemAt} primary />
+              {!isOnline && <p role="status">{t("offDuty")}</p>}
+              <StopButtons bin={next} busy={busy} onCollect={onCollect} onProblem={setProblemAt} primary />
             </section>
           ) : (
             <section className="panel">
@@ -257,7 +266,7 @@ function MyRoute() {
                         <ChevronDown className="chevron" size={18} aria-hidden="true" />
                       </summary>
                       <Rejected check={rejected[bin.id]} />
-                      <StopButtons bin={bin} busy={busy} onCollect={collect} onProblem={setProblemAt} />
+                      <StopButtons bin={bin} busy={busy} onCollect={onCollect} onProblem={setProblemAt} />
                     </details>
                   </li>
                 ))}
@@ -289,7 +298,7 @@ function MyRoute() {
                 {reported.map((bin) => (
                   <li key={bin.id}>
                     <p><strong>{tp(bin.location)}</strong> · {bin.id} · {t(`problem_${problems[bin.id].type}`)}</p>
-                    <StopButtons bin={bin} busy={busy} onCollect={collect} />
+                    <StopButtons bin={bin} busy={busy} onCollect={onCollect} />
                   </li>
                 ))}
               </ul>

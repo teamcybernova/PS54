@@ -40,10 +40,10 @@ The login is a cookie named `session` (HttpOnly, SameSite=Strict, 12 hours). Pro
 | POST | `/fleet/drivers` | `{ "name", "placeId", "truckId", "username", "password" }`. `placeId` is the dustbin where the driver starts. The last three are optional, and so is `phone` (for SMS, with the country code) |
 | POST | `/fleet/drivers/:id/new-shift` | Start counting stops and time again |
 | PUT | `/fleet/drivers/:id` | Send only what changes: `name`, `truckId` (or null), `username`, `password`, `phone`, `maxStops`, `shiftMinutes` |
-| DELETE | `/fleet/drivers/:id` | Delete a driver and their login. Their stops are shared out again |
+| DELETE | `/fleet/drivers/:id` | Delete a driver and their login. Their stops are shared out again. Refused (409, `driverChecked`) while one of their stops is being checked |
 | PUT | `/fleet/drivers/:id/duty` | `{ "isOnline": true }` |
 | POST | `/fleet/drivers/:id/release` | Release all stops of a driver |
-| POST | `/fleet/stops/:binId/release` | Release one stop |
+| POST | `/fleet/stops/:binId/release` | Release one stop. Refused (409, `beingChecked`) while it is being checked |
 | PUT | `/fleet/stops/:binId` | `{ "driverId": "D2" }`. Give a full dustbin to a driver who is online |
 | POST | `/fleet/checks/:number` | The handler has looked at a collection from far away (collections saved before the sensor check existed) |
 | GET | `/bins/:id/readings` | Last readings and sensor state |
@@ -69,7 +69,7 @@ The driver always comes from the login, so nobody can ask for another driver's r
 | GET | `/my/route` | Own details, stops in visit order, planned later trips (`laterTrips`), finished stops, depot and time to the next update |
 | PUT | `/my/duty` | `{ "isOnline": true }`, with `latitude` and `longitude` if known |
 | PUT | `/my/position` | `{ "latitude", "longitude" }` from the device |
-| POST | `/my/stops/:binId/collect` | Mark an own stop as collected. Send `latitude` and `longitude` if known |
+| POST | `/my/stops/:binId/collect` | Mark an own stop as collected. Send `latitude` and `longitude` if known. Only on duty: otherwise 409 with `"code": "offDuty"`. For a saved action, the time `at` must be from the time on duty |
 | POST | `/my/stops/:binId/undo` | Undo that, within `undoSeconds` from the answer of `collect`. Later, or if the dustbin has changed since: 409 with `"code": "undoTooLate"` |
 | POST | `/my/stops/:binId/problem` | `{ "type", "photo" }`. `type`: blocked, damaged, truckFull or breakdown. `photo` is optional: base64, JPEG, PNG or WebP, up to 1 MB |
 | POST | `/my/unload` | The truck is empty. Counts at once if GPS is at the depot, otherwise the handler confirms |

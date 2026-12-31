@@ -45,7 +45,8 @@ reportBin whatIsWrong report_overflow report_damage reportThanks reportPrivacy t
 qrCodes print qrNote qrLocal publicUrl reports savings estimate period lastDays dynamicRoutes fixedRoute saved fuel cost
 savingsNote savingsRoad savingsStraight daySummary dayCollected dayPartial dayRejected dayMissed missedNote fuelTitle kmPerLitre fuelPrice
 phoneSms badPhone handlerPhones smsTest smsNote smsTestNote smsWaiting smsSentOk smsLogged smsFailed
-reason reasonNote needsReason notInReview statusNote openInMaps legOf previousLeg nextLeg routeUpdated mapsNote`.split(/\s+/);
+reason reasonNote needsReason notInReview statusNote openInMaps legOf previousLeg nextLeg routeUpdated mapsNote
+offDuty driverChecked alert_offDutyCollect`.split(/\s+/);
 
 // In alphabetical order of the English name.
 export const LANGUAGES = [

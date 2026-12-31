@@ -14,7 +14,8 @@ const send = ({ id: actionId, kind, binId, body, at, isLate }) => {
   return api.unload(details);
 };
 
-// Returns { pending, act(kind, binId, body), takeBack(binId) }. onSynced is called after late actions were sent.
+// Returns { pending, act(kind, binId, body), takeBack(binId) }. onSynced(done, refused) is
+// called after late actions were sent.
 export function usePending(driverId, onSynced) {
   const queue = useMemo(() => createQueue({ storage: localStorage, key: driverId, send }), [driverId]);
   const [pending, setPending] = useState(() => queue.list());
@@ -22,9 +23,9 @@ export function usePending(driverId, onSynced) {
   useEffect(() => {
     const sync = async () => {
       if (queue.list().length === 0) return;
-      const done = await queue.sync();
+      const { done, refused } = await queue.sync();
       setPending(queue.list());
-      if (done > 0) onSynced(done);
+      if (done > 0 || refused.length > 0) onSynced(done, refused);
     };
     sync();
     const timer = setInterval(sync, TRY_EVERY);

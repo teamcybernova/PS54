@@ -394,3 +394,6 @@ Previous leg
 Next leg
 The route was updated. Open it again in Google Maps.
 Google Maps does not mark a stop as collected. Do that here.
+You are off duty. Go on duty to mark stops as collected.
+Stops of this driver are being checked. Decide about them first.
+Pickup made while off duty. It does not count. Please check the dustbin.

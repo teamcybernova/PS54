@@ -12,7 +12,7 @@ import { getSetting } from "./settingsService.js";
 import { judge } from "./verificationRules.js";
 
 // state: "waiting" (for readings), "review" or "partly" (for the handler), and then one of
-// "verified", "rejected", "approved", "released", "cancelled".
+// "verified", "rejected", "approved", "cancelled". Older versions also had "released".
 const OPEN = "('waiting', 'review', 'partly')";
 const now = () => new Date().toISOString();
 
@@ -47,7 +47,7 @@ export function startCheck(bin, driverId, { distanceM, problem, actionAt = now()
 
 const STATUS_AFTER = {
   verified: "Collected", approved: "Collected", partly: "Partly collected", rejected: "Collection Required",
-  released: "Collection Required", cancelled: "Collection Required",
+  cancelled: "Collection Required",
 };
 
 // What is left in the dustbin, or null when nobody knows.
@@ -118,12 +118,6 @@ export function decide(number, approve, reason, actor) {
     const state = approve ? "approved" : "rejected";
     finish(check, { state, reason: reasonOf(check), level: levelAfter(check, state), note }, actor);
   });
-}
-
-// The handler took the stop away.
-export function endCheck(binId, state, actor = "handler") {
-  const check = openCheck(binId);
-  if (check) finish(check, { state, reason: reasonOf(check), level: levelAfter(check, state) }, actor);
 }
 
 export function cancelCheck(number, driverId, actor) {
