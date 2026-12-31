@@ -2,6 +2,7 @@
 import { db, inTransaction } from "../database/db.js";
 import { assignWaitingBins, completeStop, mustStillFit, ownerOf, unlock } from "./assignmentService.js";
 import { calculatePriority } from "./priorityService.js";
+import { logDecision } from "./decisionLog.js";
 import { addToTruck, truckOf } from "./loadService.js";
 import { addReading } from "./readingService.js";
 import { endCheck } from "./verificationService.js";
@@ -84,6 +85,7 @@ function changeBin(id, changes, { source = "manual", distanceCm, verdict, actor,
   // The handler marked the stop of a driver as collected: its waste is in that truck.
   else if (driverId && changes.status === "Collected" && !verdict) {
     const truck = truckOf(driverId);
+    logDecision({ binId: old.id, driverId, result: "approved", level: changes.fillPercentage, baseline: old.fillPercentage, actor: actor ?? "handler" });
     addToTruck(truck?.id, (old.sizeL * old.fillPercentage) / 100 / (truck?.compaction ?? 1));
   }
   const bin = { ...old, ...changes, id: old.id };

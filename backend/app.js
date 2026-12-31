@@ -6,6 +6,7 @@ import ingestRoutes from "./routes/ingestRoutes.js";
 import fleetRoutes from "./routes/fleetRoutes.js";
 import locationRoutes from "./routes/locationRoutes.js";
 import myRoutes from "./routes/myRoutes.js";
+import publicRoutes from "./routes/publicRoutes.js";
 import reviewRoutes from "./routes/reviewRoutes.js";
 import roadRoutes from "./routes/roadRoutes.js";
 import systemRoutes from "./routes/systemRoutes.js";
@@ -20,13 +21,14 @@ const app = express();
 app.set("trust proxy", "loopback");
 app.use(cors({ origin: ALLOWED_ORIGINS, credentials: true })); // no other website may read answers
 app.use(checkOrigin);
-app.use("/api/my/stops/:binId/problem", express.json({ limit: PHOTO_BODY_LIMIT })); // only here is a photo expected
+app.use(["/api/my/stops/:binId/problem", "/api/public"], express.json({ limit: PHOTO_BODY_LIMIT })); // only here is a photo expected
 app.use(express.json());
 
 app.use(addUser);
 
 // Each route file says which logins may use it.
 app.use("/api/auth", authRoutes);
+app.use("/api/public", publicRoutes);
 app.use("/api/ingest", ingestRoutes);
 app.use("/api/my", myRoutes);
 app.use("/api/fleet", fleetRoutes);

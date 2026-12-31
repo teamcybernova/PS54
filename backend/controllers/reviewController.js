@@ -1,10 +1,11 @@
 // Everything that waits for a decision by the handler.
 import * as alerts from "../services/alertService.js";
 import { getPhoto } from "../services/photoService.js";
+import * as citizens from "../services/citizenService.js";
 import * as problems from "../services/problemService.js";
 import * as verifications from "../services/verificationService.js";
 
-const everything = () => ({ ...verifications.getReviews(), problems: problems.getProblems(), alerts: alerts.getAlerts() });
+const everything = () => ({ ...verifications.getReviews(), problems: problems.getProblems(), alerts: alerts.getAlerts(), reports: citizens.getReports() });
 export const all = (req, res) => res.json(everything());
 
 export const decide = (req, res) => {
@@ -13,6 +14,10 @@ export const decide = (req, res) => {
 };
 export const decideProblem = (req, res) => {
   problems.decideProblem(req.params.number, req.body?.decision, req.user.username);
+  res.json(everything());
+};
+export const decideReport = (req, res) => {
+  citizens.decideReport(req.params.number, req.body?.decision, req.user.username);
   res.json(everything());
 };
 export const markSeen = (req, res) => {

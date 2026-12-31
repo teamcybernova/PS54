@@ -18,6 +18,7 @@ const { removeOldRoads } = await import("./services/roadService.js");
 const { afterRestart } = await import("./services/handoverService.js");
 const { removeOldPhotos } = await import("./services/photoService.js");
 const { removeOldActions } = await import("./middleware/actions.js");
+const { closeUnclearSms, removeOldSms } = await import("./services/smsService.js");
 const { tick } = await import("./services/watchService.js");
 const { removeOldLocations } = await import("./services/locationService.js");
 
@@ -26,10 +27,11 @@ server.on("listening", () => {
   console.log(`Backend is running at http://localhost:${PORT}/api/bins`);
   if (!hasHandler()) console.log("Nobody can log in yet. Run this in the backend folder: npm run setup");
   afterRestart();
+  closeUnclearSms();
   startSensors();
   assignWaitingBins();
   setInterval(tick, 5000); // checks stops that were marked as collected, and more
-  const cleanUp = () => { removeOldLocations(); removeOldLogins(); removeOldCounters(); removeOldReadings(); removeOldRoads(); removeOldPhotos(); removeOldActions(); };
+  const cleanUp = () => { removeOldLocations(); removeOldLogins(); removeOldCounters(); removeOldReadings(); removeOldRoads(); removeOldPhotos(); removeOldActions(); removeOldSms(); };
   cleanUp();
   setInterval(cleanUp, 3_600_000); // every hour
 });

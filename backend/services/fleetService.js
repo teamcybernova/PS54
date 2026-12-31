@@ -178,22 +178,22 @@ async function readAccount({ username, password }) {
 }
 
 // placeId is the dustbin where the driver starts. A login is optional and can be added later.
-export async function addDriver({ name, placeId, truckId, ...login }) {
+export async function addDriver({ name, placeId, truckId, phone = "", ...login }) {
   const account = await readAccount(login);
   return inTransaction(() => {
     const cleanName = checkName(name);
     const place = db.prepare("SELECT * FROM bins WHERE id = ?").get(String(placeId ?? ""));
     if (!place) fail(400, "needsPlace", "Choose a starting area.");
     const id = nextId("D", "drivers");
-    db.prepare("INSERT INTO drivers (id, name, assignedTruckId, lat, lng, area, lastSeenAt) VALUES (?, ?, ?, ?, ?, ?, ?)")
-      .run(id, cleanName, checkTruck(truckId || null, id), place.latitude, place.longitude, place.location, now());
+    db.prepare("INSERT INTO drivers (id, name, assignedTruckId, lat, lng, area, lastSeenAt, phone) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+      .run(id, cleanName, checkTruck(truckId || null, id), place.latitude, place.longitude, place.location, now(), checkPhone(phone));
     if (account) saveDriverAccount(id, account);
     return getDriver(id);
   });
 }
 
 // Send only what should change. truckId null takes the truck away.
-export async function editDriver(id, { name, truckId, maxStops, shiftMinutes, ...login }) {
+export async function editDriver(id, { name, truckId, maxStops, shiftMinutes, phone, ...login }) {
   const account = await readAccount(login);
   return inTransaction(() => {
     const driver = getDriver(id);
@@ -205,12 +205,21 @@ export async function editDriver(id, { name, truckId, maxStops, shiftMinutes, ..
       if (driver.isOnline) needsVolume(id);
       if (next) mustStillFit(id);
     }
+    if (phone !== undefined) db.prepare("UPDATE drivers SET phone = ? WHERE id = ?").run(checkPhone(phone), id);
     if (maxStops !== undefined) db.prepare("UPDATE drivers SET maxStops = ? WHERE id = ?").run(checkWhole(maxStops, 1, 200), id);
     if (shiftMinutes !== undefined) db.prepare("UPDATE drivers SET shiftMinutes = ? WHERE id = ?").run(checkWhole(shiftMinutes, 30, 960), id);
     if (account) saveDriverAccount(id, account);
     assignWaitingBins(); // there may be more space or time now
     return getDriver(id);
   });
+}
+
+// With the country code. Empty: this driver gets no SMS.
+function checkPhone(text) {
+  const phone = typeof text === "string" ? text.replace(/[\s-]/g, "") : null;
+  if (phone === "") return null;
+  if (phone === null || !/^\+[1-9]\d{7,14}$/.test(phone)) fail(400, "badPhone", "Enter the phone number with the country code, for example +919800000000.");
+  return phone;
 }
 
 function checkWhole(value, min, max) {

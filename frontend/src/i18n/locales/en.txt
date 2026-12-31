@@ -337,3 +337,51 @@ The first driver was not heard from
 High for longer than this is overdue (minutes)
 Give High stops to others after a driver is away (minutes)
 How close the other driver must be (km)
+Report this dustbin
+What is wrong?
+It is overflowing
+It is damaged
+Thank you. The report was sent.
+No name is asked. Please do not photograph people.
+Too many reports. Please try again later.
+Reports from citizens
+Reported: {n}
+Send a driver
+Done
+QR codes
+Print
+Put one on each dustbin. It opens a page without login at:
+A phone cannot open this address. Enter the real address of the website in the settings:
+Address of this website for the QR codes
+Reports
+Savings
+Estimate
+Period
+Last {n} days
+Dynamic routes
+Fixed daily route
+Saved
+Fuel
+Cost
+Days with collections: {n}. The fixed route visits all {x} dustbins once a day: {y} km.
+Distances by road.
+Distances are partly straight-line, not by road.
+Summary of the day
+Collected
+Partly collected
+Rejected
+Missed
+Missed: overdue on this day and not collected after that.
+Fuel for the estimate
+Mileage (km per litre)
+Fuel price (₹ per litre)
+Phone for SMS (optional)
+Enter the phone number with the country code, for example +919800000000.
+Phones that get an SMS about overflow (separated by commas)
+Test mode
+Drivers get an SMS about new stops, handlers about overflow.
+Test mode: nothing is sent, the messages are only written down here.
+Waiting
+Sent
+Not sent (test mode)
+Failed

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, Pencil, QrCode, Trash2 } from "lucide-react";
 import BinForm from "../components/BinForm.jsx";
 import BinGauge from "../components/BinGauge.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
@@ -28,6 +28,7 @@ export default function BinDetails() {
       <header className="page-header">
         <h1>{bin.id}, {tp(bin.location)}</h1>
         <div className="button-row">
+          <Link className="button" to={`/qr-codes?bin=${bin.id}`}><QrCode size={17} aria-hidden="true" /> {t("qrCodes")}</Link>
           <button className="button" onClick={() => setDialog("edit")}><Pencil size={17} aria-hidden="true" /> {t("edit")}</button>
           <button className="button" onClick={() => setDialog("delete")}><Trash2 size={17} aria-hidden="true" /> {t("delete")}</button>
         </div>

@@ -8,6 +8,7 @@ const handler = allow("handler");
 router.get("/reviews", handler, review.all);
 router.post("/reviews/:number", handler, review.decide);
 router.post("/problems/:number", handler, review.decideProblem);
+router.post("/citizen-reports/:number", handler, review.decideReport);
 router.post("/alerts/:number/seen", handler, review.markSeen);
 router.get("/photos/:number", handler, review.photo);
 

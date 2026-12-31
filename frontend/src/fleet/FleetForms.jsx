@@ -88,6 +88,10 @@ function FleetForm({ title, action, empty, save, message, children }) {
   );
 }
 
+const PhoneField = ({ bind }) => (
+  <label className="field">{t("phoneSms")}<input type="tel" dir="ltr" maxLength={20} placeholder="+919800000000" autoComplete="off" {...bind("phone")} /></label>
+);
+
 // The username and password of a driver.
 function LoginFields({ bind, hint }) {
   return (
@@ -106,12 +110,12 @@ function LoginFields({ bind, hint }) {
 export function EditDriver({ driver, loginOnly, onClose }) {
   const { setToast } = useData();
   const form = useForm(
-    { name: driver.name, truckId: driver.assignedTruckId ?? "", username: driver.username ?? "", password: "", maxStops: String(driver.maxStops), shiftMinutes: String(driver.shiftMinutes) },
+    { name: driver.name, truckId: driver.assignedTruckId ?? "", username: driver.username ?? "", password: "", phone: driver.phone ?? "", maxStops: String(driver.maxStops), shiftMinutes: String(driver.shiftMinutes) },
     // Only what was changed: an unchanged username must not look like a new login.
-    ({ name, truckId, username, password, maxStops, shiftMinutes }) => {
+    ({ name, truckId, username, password, phone, maxStops, shiftMinutes }) => {
       if (loginOnly && !(username.trim() && password)) throw new Error(t("enterLogin"));
       return api.editDriver(driver.id, {
-        ...(!loginOnly && { name, truckId: truckId || null, maxStops: toNumber(maxStops), shiftMinutes: toNumber(shiftMinutes) }), password: password || undefined,
+        ...(!loginOnly && { name, truckId: truckId || null, phone, maxStops: toNumber(maxStops), shiftMinutes: toNumber(shiftMinutes) }), password: password || undefined,
         username: username.trim() === (driver.username ?? "") ? undefined : username.trim(),
       });
     },
@@ -127,6 +131,7 @@ export function EditDriver({ driver, loginOnly, onClose }) {
               {ft("truck")}
               <select {...form.bind("truckId")}><option value="">{ft("noTruck")}</option><TruckOptions driverId={driver.id} /></select>
             </label>
+            <PhoneField bind={form.bind} />
             <div className="field-pair">
               <label className="field">{t("maxStops")}<input type="number" min={1} max={200} {...form.bind("maxStops")} /></label>
               <label className="field">{t("shiftMinutes")}<input type="number" min={30} max={960} {...form.bind("shiftMinutes")} /></label>
@@ -210,7 +215,7 @@ export default function FleetForms() {
       </FleetForm>
 
       <FleetForm
-        title={ft("addDriver")} action={ft("saveDriver")} empty={{ name: "", placeId: "", truckId: "", username: "", password: "" }}
+        title={ft("addDriver")} action={ft("saveDriver")} empty={{ name: "", placeId: "", truckId: "", phone: "", username: "", password: "" }}
         save={api.addDriver} message={({ name }) => ft("driverAdded", { name: name.trim() })}
       >
         {(bind) => (
@@ -227,6 +232,7 @@ export default function FleetForms() {
               {ft("truck")}
               <select {...bind("truckId")}><option value="">{ft("noTruck")}</option><TruckOptions /></select>
             </label>
+            <PhoneField bind={bind} />
             <LoginFields bind={bind} />
           </>
         )}

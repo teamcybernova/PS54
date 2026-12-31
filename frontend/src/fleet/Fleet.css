@@ -61,6 +61,24 @@
 .badge.overdue svg { vertical-align: -2px; }
 .stop-actions .link-like { grid-column: 1 / -1; border-color: transparent; text-decoration: underline; }
 
+/* Reports, QR codes and the page for citizens. */
+.day-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 8px 24px; }
+.day-groups h3 svg { vertical-align: -3px; }
+.sms-list { margin-top: 14px; }
+.sms-list li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.qr-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; padding: 0; list-style: none; }
+.qr-list li { display: grid; gap: 8px; justify-items: center; padding: 16px; border: 2px solid var(--line); border-radius: 16px; background: var(--white); text-align: center; break-inside: avoid; }
+.qr { width: 100%; max-width: 200px; }
+.qr-paper { fill: #fff; } /* black on white, so every camera can read it */
+.qr-ink { fill: #000; }
+.citizen form { text-align: start; }
+.citizen .sent { display: grid; justify-items: center; gap: 10px; font-size: 20px; font-weight: 600; }
+.citizen .button.primary { width: 100%; min-height: 56px; }
+@media print {
+  .sidebar, .top-bar, .back, .page-header, .qr-help, .toast { display: none !important; }
+  .layout { display: block; }
+}
+
 /* The load of a truck: collected, then assigned, and the line at 90%. */
 .capacity { display: grid; gap: 4px; margin-bottom: 8px; }
 .capacity-text { display: flex; flex-wrap: wrap; gap: 0 12px; justify-content: space-between; font-size: 15px; }

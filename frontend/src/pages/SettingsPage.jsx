@@ -1,8 +1,10 @@
 // Only for the handler: the time between sensor updates, extra waste for a demo, and resetting the fleet.
 import { useState } from "react";
-import { Plus, RotateCcw } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Plus, QrCode, RotateCcw } from "lucide-react";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import LimitsForm from "../components/LimitsForm.jsx";
+import SmsPanel, { TextSetting } from "../components/SmsPanel.jsx";
 import * as api from "../services/api.js";
 import { useData } from "../services/DataContext.jsx";
 import { ft } from "../fleet/text.js";
@@ -48,6 +50,14 @@ export default function SettingsPage() {
         <LimitsForm title={t("checkRules")} note={t("checkRulesNote")} names={["verifiedMax", "partlyMax", "minDrop", "gpsMetres", "verifyMinutes"]} />
 
         <LimitsForm title={t("planRules")} note={t("planRulesNote")} names={["topUpKm", "stopMinutes", "overdueMinutes", "handoverMinutes", "handoverKm"]} />
+
+        <SmsPanel />
+
+        <section className="panel">
+          <h2>{t("qrCodes")}</h2>
+          <TextSetting name="publicUrl" placeholder="https://waste.example.org" type="url" />
+          <Link className="button" to="/qr-codes"><QrCode size={17} aria-hidden="true" /> {t("qrCodes")}</Link>
+        </section>
 
         <section className="panel">
           <h2>{ft("reset")}</h2>

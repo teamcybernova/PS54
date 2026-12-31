@@ -100,20 +100,22 @@ export function reportForChecks() {
 
 // ---- The handler ----
 
+const reasonOf = (check) => (check.state === "partly" ? "partly" : check.reason);
+
 export function decide(number, approve, actor) {
   if (typeof approve !== "boolean") throw new AppError(400, "approve must be true or false.");
   inTransaction(() => {
     const check = db.prepare(`SELECT * FROM verifications WHERE number = ? AND state IN ${OPEN}`).get(Number(number) || 0);
     if (!check) throw new AppError(409, "This was already decided.", undefined, "alreadyDecided");
     const state = approve ? "approved" : "rejected";
-    finish(check, { state, reason: check.reason, level: levelAfter(check, state) }, actor);
+    finish(check, { state, reason: reasonOf(check), level: levelAfter(check, state) }, actor);
   });
 }
 
 // The handler changed the status in another way, or took the stop away. keepStatus: the caller sets it.
 export function endCheck(binId, state, actor = "handler", options) {
   const check = openCheck(binId);
-  if (check) finish(check, { state, reason: check.reason, level: levelAfter(check, state) }, actor, options);
+  if (check) finish(check, { state, reason: reasonOf(check), level: levelAfter(check, state) }, actor, options);
 }
 
 export function cancelCheck(number, driverId, actor) {

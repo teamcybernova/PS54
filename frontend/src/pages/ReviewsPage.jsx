@@ -120,6 +120,30 @@ function Alerts() {
   );
 }
 
+function CitizenReports() {
+  const { reviews: { reports }, run } = useData();
+  if (reports.length === 0) return null;
+  const decide = (report, decision) => run(() => api.decideReport(report.number, decision), `${report.binId}: ${t(`do_${decision}`)}`);
+  return (
+    <section className="panel">
+      <h2>{t("citizenReports")}</h2>
+      <ul className="review-list">
+        {reports.map((report) => (
+          <ReviewItem
+            key={report.number} title={binTitle(report)} photoId={report.photoId}
+            facts={[t(`report_${report.kind}`), t("reportedTimes", { n: report.count }), t("levelNow", { x: report.fillPercentage }), formatTime(report.lastAt)]}
+          >
+            {["Pending", "Collected"].includes(report.status) && (
+              <button className="button primary" aria-label={`${t("do_collect")}: ${report.binId}`} onClick={() => decide(report, "collect")}>{t("do_collect")}</button>
+            )}
+            <button className="button" aria-label={`${t("do_done")}: ${report.binId}`} onClick={() => decide(report, "done")}><Check size={17} aria-hidden="true" /> {t("do_done")}</button>
+          </ReviewItem>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 // Drivers who say that their truck is empty, without GPS at the depot.
 function Unloadings() {
   const { fleet, run } = useData();
@@ -189,6 +213,7 @@ export default function ReviewsPage() {
       {nothing && <section className="panel"><Empty Icon={CircleCheck} text={t("nothingToDecide")} /></section>}
       <Alerts />
       <Problems />
+      <CitizenReports />
       <Verifications />
       <Unloadings />
       <DecisionLog />

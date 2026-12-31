@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
-import { LayoutDashboard, Trash2, ChartColumn, Map, RotateCcw, Languages, ListTodo, LogOut, Settings, Truck } from "lucide-react";
+import { LayoutDashboard, Trash2, ChartColumn, Map, RotateCcw, Languages, ListTodo, FileChartColumn, LogOut, Settings, Truck } from "lucide-react";
 import logo from "../assets/logo-white.png";
 import ConfirmDialog from "./ConfirmDialog.jsx";
 import { countToDecide } from "../services/toDecide.js";
@@ -17,6 +17,7 @@ const links = [
   { to: "/map", label: "routeMap", Icon: Map },
   { to: "/fleet", label: "fleet", Icon: Truck, text: ft },
   { to: "/reviews", label: "reviews", Icon: ListTodo, count: countToDecide },
+  { to: "/reports", label: "reports", Icon: FileChartColumn },
   { to: "/settings", label: "settings", Icon: Settings },
 ];
 

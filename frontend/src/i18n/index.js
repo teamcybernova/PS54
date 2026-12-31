@@ -40,7 +40,11 @@ cantCollect problem_blocked problem_damaged problem_truckFull problem_breakdown 
 do_keep do_release do_hold do_full do_releaseAll onHold endHold silent whySilent overdue
 pendingToast pendingTitle pendingLine syncedToast
 alerts seen alert_handoverFailed alert_lateCollect alert_lateProblem resHandover reasonOffDuty reasonSilent
-overdueMinutes handoverMinutes handoverKm`.split(/\s+/);
+overdueMinutes handoverMinutes handoverKm
+reportBin whatIsWrong report_overflow report_damage reportThanks reportPrivacy tooManyReports citizenReports reportedTimes do_collect do_done
+qrCodes print qrNote qrLocal publicUrl reports savings estimate period lastDays dynamicRoutes fixedRoute saved fuel cost
+savingsNote savingsRoad savingsStraight daySummary dayCollected dayPartial dayRejected dayMissed missedNote fuelTitle kmPerLitre fuelPrice
+phoneSms badPhone handlerPhones smsTest smsNote smsTestNote smsWaiting smsSentOk smsLogged smsFailed`.split(/\s+/);
 
 // In alphabetical order of the English name.
 export const LANGUAGES = [

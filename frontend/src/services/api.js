@@ -6,7 +6,8 @@ import { t } from "../i18n/index.js";
 const IN_APP = ["wrongLogin", "tooManyTries", "loginNeeded", "notYourStop", "badUsername", "badPassword", "usernameUsed", "undoTooLate",
   "realSensor", "badDistances", "beingChecked", "alreadyDecided",
   "loadLimit", "stopLimit", "shiftLimit", "needsVolume", "badCompaction",
-  "alreadyReported", "onHold", "silent", "badPhoto"];
+  "alreadyReported", "onHold", "silent", "badPhoto",
+  "badPhone", "tooManyReports"];
 const IN_FLEET = ["needsPlate", "plateUsed", "needsName", "needsPlace", "needsTruck", "needsDriver", "truckUsed", "onDuty"];
 const errorText = ({ error, code }) => (code === "badMinutes" ? t("sensorNote") : code === "badSetting" ? t("checkValue") : IN_APP.includes(code) ? t(code) : IN_FLEET.includes(code) ? ft(code) : error);
 
@@ -41,6 +42,10 @@ async function request(path, method = "GET", body) {
   return data;
 }
 
+// For the page of a QR code, without a login.
+export const getPublicBin = (id) => request(`/public/bins/${encodeURIComponent(id)}`);
+export const sendReport = (id, report) => request(`/public/bins/${encodeURIComponent(id)}/reports`, "POST", report);
+
 export const getMe = () => request("/auth/me");
 export const login = (details) => request("/auth/login", "POST", details);
 export const logout = () => request("/auth/logout", "POST");
@@ -71,6 +76,9 @@ export const decideReview = (number, approve) => request(`/reviews/${number}`, "
 
 export const decideProblem = (number, decision) => request(`/problems/${number}`, "POST", { decision });
 export const markAlertSeen = (number) => request(`/alerts/${number}/seen`, "POST");
+export const decideReport = (number, decision) => request(`/citizen-reports/${number}`, "POST", { decision });
+export const getReports = (days, date) => request(`/reports?days=${days}${date && `&date=${date}`}`);
+export const getSms = () => request("/sms");
 export const endHold = (id) => request(`/bins/${id}/end-hold`, "POST");
 export const photoAddress = (number) => `/api/photos/${number}`;
 

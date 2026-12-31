@@ -9,13 +9,14 @@ import Bins from "./pages/Bins.jsx";
 import BinDetails from "./pages/BinDetails.jsx";
 import Analytics from "./pages/Analytics.jsx";
 import MapPage from "./pages/MapPage.jsx";
+import QrPage from "./pages/QrPage.jsx";
+import ReportsPage from "./pages/ReportsPage.jsx";
 import ReviewsPage from "./pages/ReviewsPage.jsx";
 import SettingsPage from "./pages/SettingsPage.jsx";
 import DriverPage from "./pages/DriverPage.jsx";
 import Login from "./pages/Login.jsx";
 import FleetPage from "./fleet/FleetPage.jsx";
 import { FleetProvider } from "./fleet/FleetContext.jsx";
-import "./fleet/Fleet.css";
 import { setLanguage, t } from "./i18n/index.js";
 import { loadForDriver, loadForHandler } from "./services/api.js";
 import { useAuth } from "./services/AuthContext.jsx";
@@ -83,6 +84,8 @@ function HandlerPages({ user, onChangeLanguage }) {
               <Route path="/map" element={<MapPage />} />
               <Route path="/fleet" element={<FleetPage />} />
               <Route path="/reviews" element={<ReviewsPage />} />
+              <Route path="/reports" element={<ReportsPage />} />
+              <Route path="/qr-codes" element={<QrPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="*" element={<p>{t("noPage")} <Link to="/">{t("goDashboard")}</Link></p>} />
             </Routes>

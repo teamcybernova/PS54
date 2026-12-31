@@ -9,6 +9,7 @@ import { checkedLoad, limitOf, truckOf } from "./loadService.js";
 import { getSpeeds, predictLevel } from "./predictionService.js";
 import { travel } from "./roadService.js";
 import { withOverdue } from "./overdueService.js";
+import { tellDriver } from "./smsService.js";
 import { getSetting } from "./settingsService.js";
 
 export const ownerOf = (binId) =>
@@ -163,6 +164,7 @@ function saveRoute(driverId, binIds) {
       db.prepare("UPDATE bins SET status = 'Collection Required' WHERE id = ?").run(binId); // a Medium bin on the way
     }
   });
+  tellDriver(driverId, binIds.filter((binId) => !had.has(binId)));
 }
 
 export const unlock = (binId) => db.prepare("DELETE FROM assignments WHERE binId = ?").run(binId);
@@ -211,6 +213,6 @@ export function handTo(drivers, bin) {
 // The dustbin was collected: it leaves the route and counts in the driver's progress.
 export function completeStop(bin, driverId, { distanceM = null, needsCheck = false } = {}) {
   unlock(bin.id);
-  db.prepare("INSERT INTO completedStops (binId, location, driverId, completedAt, distanceM, needsCheck) VALUES (?, ?, ?, ?, ?, ?)")
-    .run(bin.id, bin.location, driverId, new Date().toISOString(), distanceM, needsCheck ? 1 : 0);
+  db.prepare("INSERT INTO completedStops (binId, location, driverId, completedAt, distanceM, needsCheck, lat, lng) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+    .run(bin.id, bin.location, driverId, new Date().toISOString(), distanceM, needsCheck ? 1 : 0, bin.latitude, bin.longitude);
 }

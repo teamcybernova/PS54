@@ -17,8 +17,9 @@ if not exist "backend\node_modules" (
   if errorlevel 1 goto failed
   popd
 )
-if not exist "frontend\node_modules" (
-  echo First run: installing the frontend packages...
+rem This package was added later, so an older installation also gets it.
+if not exist "frontend\node_modules\qrcode-generator" (
+  echo Installing the frontend packages...
   pushd frontend
   call npm install
   if errorlevel 1 goto failed

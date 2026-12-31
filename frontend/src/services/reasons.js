@@ -6,6 +6,7 @@ const REASONS = {
   sensorOffline: "reasonOffline", stillFull: "reasonStillFull",
   blocked: "problem_blocked", damaged: "problem_damaged", truckFull: "problem_truckFull", breakdown: "problem_breakdown",
   offDuty: "reasonOffDuty", noHeartbeat: "reasonSilent",
+  partly: "reasonPartly", "citizen-overflow": "report_overflow", "citizen-damage": "report_damage",
 };
 export const reasonText = ({ reason, state, result, distanceM }) =>
   REASONS[reason] ? t(REASONS[reason], { x: distanceM }) : [state, result].includes("partly") ? t("reasonPartly") : "";
@@ -15,6 +16,7 @@ const RESULTS = {
   cancelled: "resCancelled", review: "resReview", unloaded: "resUnloaded",
   handover: "resHandover", "problem-keep": "do_keep", "problem-release": "do_release", "problem-hold": "do_hold",
   "problem-full": "do_full", "problem-releaseAll": "do_releaseAll",
+  overdue: "overdue", "report-collect": "do_collect", "report-done": "do_done",
 };
 export const resultText = (result) => (RESULTS[result] ? t(RESULTS[result]) : result);
 

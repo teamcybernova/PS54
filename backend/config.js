@@ -86,6 +86,12 @@ export const SETTINGS = {
   handoverMinutes: { value: 5, min: 1, max: 120, whole: true }, // off duty or silent for longer: High stops move
   handoverKm: { value: 5, min: 0.5, max: 50 },       // to drivers this close to the dustbin
   overdueMinutes: { value: 120, min: 5, max: 2880, whole: true }, // High for longer than this: overdue
+  kmPerLitre: { value: 4, min: 0.5, max: 50 },       // for the savings estimate
+  fuelPrice: { value: 95, min: 0, max: 10000 },      // per litre
+  // Phone numbers with the country code, separated by commas. They get an SMS about overflow.
+  handlerPhones: { type: "text", value: "", max: 200, pattern: /^\+[1-9]\d{7,14}(\s*,\s*\+[1-9]\d{7,14})*$/ },
+  // The address of the website for the QR codes, for example https://waste.example.org
+  publicUrl: { type: "text", value: "", max: 200, pattern: /^https?:\/\/[^\s/]+$/ },
   verifyMinutes: { value: 5, min: 1, max: 60, whole: true },  // no result after this: the handler decides
 };
 
@@ -121,6 +127,18 @@ export const PHOTOS_KEEP_DAYS = 90;
 // LATE ACTIONS: buttons that a driver pressed without a connection.
 export const ACTION_LATE_SECONDS = 30; // sent later than this: the GPS position is no longer the current one
 export const ACTION_MAX_HOURS = 24; // an older time is not believed
+
+// REPORTS FROM CITIZENS, without a login
+export const REPORTS_PER_PERSON = 5; // in 15 minutes, from one address
+export const REPORTS_PER_BIN = 20; // in one hour, from everybody
+
+// SMS. The keys are in backend/.env.
+export const SMS = {
+  provider: process.env.SMS_PROVIDER || "log",
+  twilio: { sid: process.env.TWILIO_ACCOUNT_SID, token: process.env.TWILIO_AUTH_TOKEN, from: process.env.TWILIO_FROM },
+};
+export const SMS_MAX_TRIES = 5;
+export const OVERFLOW_AT = 95; // the handlers get an SMS from this level on
 
 // SIMULATED TRUCK: how many waiting bins are emptied at each sensor update,
 // while no driver is on duty.

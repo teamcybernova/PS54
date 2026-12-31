@@ -171,6 +171,33 @@ db.exec(`
     data           BLOB NOT NULL,
     createdAt      TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS citizenReports (
+    number         INTEGER PRIMARY KEY AUTOINCREMENT,
+    binId          TEXT NOT NULL REFERENCES bins (id) ON DELETE CASCADE,
+    kind           TEXT NOT NULL,
+    photoId        INTEGER,
+    count          INTEGER NOT NULL DEFAULT 1, -- how many people said the same
+    createdAt      TEXT NOT NULL,
+    lastAt         TEXT NOT NULL,
+    decision       TEXT,
+    decidedBy      TEXT,
+    decidedAt      TEXT
+  );
+  CREATE TABLE IF NOT EXISTS smsMessages (
+    number         INTEGER PRIMARY KEY AUTOINCREMENT,
+    phone          TEXT NOT NULL,
+    text           TEXT NOT NULL,
+    status         TEXT NOT NULL, -- waiting, sending, sent, logged (test mode) or failed
+    tries          INTEGER NOT NULL DEFAULT 0,
+    error          TEXT,
+    createdAt      TEXT NOT NULL,
+    sentAt         TEXT
+  );
+  -- What was already said to whom. The key is unique, so nothing is said twice.
+  CREATE TABLE IF NOT EXISTS smsSent (
+    key            TEXT PRIMARY KEY,
+    at             TEXT NOT NULL
+  );
   -- Messages for the handler.
   CREATE TABLE IF NOT EXISTS alerts (
     number         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -244,6 +271,9 @@ addColumn("bins", "sizeL", `REAL NOT NULL DEFAULT ${DEFAULT_BIN_LITRES}`);
 addColumn("bins", "onHold", "INTEGER NOT NULL DEFAULT 0"); // 1: the handler decided that nobody collects it now
 addColumn("bins", "highSince", "TEXT"); // since when it has been High
 addColumn("drivers", "heartbeatAt", "TEXT"); // when the driver's app was last heard
+addColumn("drivers", "phone", "TEXT"); // for SMS
+addColumn("completedStops", "lat", "REAL");
+addColumn("completedStops", "lng", "REAL");
 addColumn("trucks", "type", "TEXT");
 addColumn("trucks", "capacityL", "REAL"); // NULL: the handler has not entered it yet
 addColumn("trucks", "compaction", "REAL NOT NULL DEFAULT 1");
@@ -285,7 +315,7 @@ function startHighTimes() {
 // with its level and its key: otherwise the ESP32 would need a new program after every reset.
 export function loadSampleData() {
   inTransaction(() => {
-    db.exec("DELETE FROM collections; DELETE FROM decisions; DELETE FROM verifications; DELETE FROM problems; DELETE FROM alerts; DELETE FROM assignments; DELETE FROM bins WHERE id NOT IN (SELECT binId FROM devices);");
+    db.exec("DELETE FROM collections; DELETE FROM citizenReports; DELETE FROM smsSent; DELETE FROM decisions; DELETE FROM verifications; DELETE FROM problems; DELETE FROM alerts; DELETE FROM assignments; DELETE FROM bins WHERE id NOT IN (SELECT binId FROM devices);");
     db.prepare("UPDATE bins SET status = CASE WHEN fillPercentage >= ? THEN 'Collection Required' ELSE 'Pending' END").run(COLLECTION_REQUIRED_AT);
     const insert = db.prepare(
       `INSERT INTO bins (id, location, latitude, longitude, fillPercentage, priority, status, lastUpdated)

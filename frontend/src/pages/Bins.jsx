@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowDown, ArrowUp, ArrowUpDown, Eye, Pencil, Plus, Search, SearchX, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Eye, Pencil, Plus, QrCode, Search, SearchX, Trash2 } from "lucide-react";
 import BinForm from "../components/BinForm.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import { OverdueLabel, PriorityLabel, SensorState, StatusLabel } from "../components/Labels.jsx";
@@ -50,9 +50,12 @@ export default function Bins() {
     <>
       <header className="page-header">
         <h1>{t("dustbins")}</h1>
-        <button className="button primary" onClick={() => setForm("new")}>
-          <Plus size={18} aria-hidden="true" /> {t("addBin")}
-        </button>
+        <div className="button-row">
+          <Link className="button" to="/qr-codes"><QrCode size={18} aria-hidden="true" /> {t("qrCodes")}</Link>
+          <button className="button primary" onClick={() => setForm("new")}>
+            <Plus size={18} aria-hidden="true" /> {t("addBin")}
+          </button>
+        </div>
       </header>
 
       <div className="filters">
