@@ -45,9 +45,10 @@ export function createBin(input) {
   return getBin(id);
 }
 
-export function updateBin(id, changes) {
+// stop: what completeStop saves about a driver's collection.
+export function updateBin(id, changes, stop) {
   return inTransaction(() => {
-    const bin = changeBin(id, changes);
+    const bin = changeBin(id, changes, stop);
     assignWaitingBins(); // it may be full now
     return bin;
   });
@@ -55,7 +56,7 @@ export function updateBin(id, changes) {
 
 // Every change to a bin goes through here, so the priority, the timestamp
 // and the driver's route can never be forgotten.
-function changeBin(id, changes) {
+function changeBin(id, changes, stop) {
   const old = getBin(id);
   const driverId = ownerOf(old.id);
   const bin = { ...old, ...changes, id: old.id };
@@ -75,8 +76,10 @@ function changeBin(id, changes) {
      WHERE id = :binId`
   ).run({ ...rest, binId });
 
-  if (driverId && bin.status === "Collected") completeStop(bin, driverId);
+  if (driverId && bin.status === "Collected") completeStop(bin, driverId, stop);
   else if (driverId && bin.status !== "Collection Required") unlock(bin.id); // the handler cancelled it
+
+  if (bin.status !== "Collection Required") db.prepare("DELETE FROM releasedStops WHERE binId = ?").run(bin.id);
 
   // Keep a history of collections for the analytics page.
   if (bin.status === "Collected" && old.status !== "Collected") {

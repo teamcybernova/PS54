@@ -20,20 +20,22 @@ const fullerFirst = (a, b) => b.fillPercentage - a.fillPercentage || a.id.locale
 //   2. It goes to the closest online driver, where every stop a driver already has adds STOP_PENALTY_KM.
 //   3. Each driver's stops are put in a short order from where the driver is.
 // current: { driverId: [bin, ...] } stops the drivers keep. end: where routes finish (the depot).
+// avoid: { binId: driverId } a driver who must not get this bin.
 // Returns { routes: { driverId: [binId, ...] }, unassigned: [binId, ...] }.
-export function assignRoutesToOnlineDrivers(drivers, bins, { current = {}, end } = {}) {
+export function assignRoutesToOnlineDrivers(drivers, bins, { current = {}, end, avoid = {} } = {}) {
   const online = drivers.filter((driver) => driver.isOnline && isPoint(pointOf(driver)));
   const loads = new Map(online.map((driver) => [driver.id, [...(current[driver.id] ?? [])]]));
   const changed = new Set();
   const unassigned = [];
 
   for (const bin of [...bins].sort(fullerFirst)) {
-    if (online.length === 0 || !isPoint(bin)) {
+    const possible = online.filter((driver) => avoid[bin.id] !== driver.id);
+    if (possible.length === 0 || !isPoint(bin)) {
       unassigned.push(bin.id);
       continue;
     }
     const cost = (driver) => distanceKm(pointOf(driver), bin) + loads.get(driver.id).length * STOP_PENALTY_KM;
-    const best = online.reduce((a, b) => (cost(b) < cost(a) ? b : a));
+    const best = possible.reduce((a, b) => (cost(b) < cost(a) ? b : a));
     loads.get(best.id).push(bin);
     changed.add(best.id);
   }

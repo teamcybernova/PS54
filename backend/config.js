@@ -50,6 +50,10 @@ export const TRUCK_BINS_PER_UPDATE = 3;
 // A user's shared location is deleted when it has not been updated for this long.
 export const LOCATION_KEEP_HOURS = 24;
 
+// A driver whose GPS is further than this from the dustbin must confirm the collection,
+// and the handler sees it.
+export const FAR_FROM_BIN_METRES = 100;
+
 // A driver's GPS position counts as live for this long.
 export const GPS_FRESH_MINUTES = 2;
 

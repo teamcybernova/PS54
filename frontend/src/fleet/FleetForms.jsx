@@ -4,7 +4,7 @@ import Dialog from "../components/Dialog.jsx";
 import * as api from "../services/api.js";
 import { useData } from "../services/DataContext.jsx";
 import { useFleet } from "./FleetContext.jsx";
-import { driverOfTruck } from "./fleet.js";
+import { driverOfTruck, routeOf } from "./fleet.js";
 import { t, tp } from "../i18n/index.js";
 import { ft } from "./text.js";
 
@@ -113,6 +113,32 @@ export function EditTruck({ truck, onClose }) {
     <Dialog title={`${t("edit")}: ${truck.plate}`} onClose={onClose}>
       <form onSubmit={form.submit} noValidate>
         <label className="field">{ft("plate")}<input maxLength={20} {...form.bind("plate")} /></label>
+        {form.error}
+        <DialogButtons busy={form.busy} onClose={onClose} />
+      </form>
+    </Dialog>
+  );
+}
+
+// Moves one dustbin to another driver who is on duty. A dustbin that has a driver can also be released.
+export function MoveStop({ binId, onClose }) {
+  const { setToast } = useData();
+  const { fleet } = useFleet();
+  const owner = fleet.drivers.find((driver) => routeOf(fleet, driver.id).stops.includes(binId));
+  const others = fleet.drivers.filter((driver) => driver.isOnline && driver.id !== owner?.id);
+  const form = useForm(
+    { driverId: owner ? "" : others[0]?.id ?? "" },
+    ({ driverId }) => (driverId ? api.moveStop(binId, driverId) : api.releaseStop(binId)),
+    () => { setToast({ text: t("savedToast", { id: binId }) }); onClose(); }
+  );
+  const title = t("moveStop", { id: binId });
+  return (
+    <Dialog title={title} onClose={onClose}>
+      <form onSubmit={form.submit} noValidate>
+        <select aria-label={title} {...form.bind("driverId")}>
+          {owner && <option value="">{t("anyDriver")}</option>}
+          {others.map((driver) => <option key={driver.id} value={driver.id}>{driver.name}</option>)}
+        </select>
         {form.error}
         <DialogButtons busy={form.busy} onClose={onClose} />
       </form>

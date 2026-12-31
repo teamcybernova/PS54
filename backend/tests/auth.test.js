@@ -15,6 +15,7 @@ const HANDLER_ONLY = [
   ["GET", "/settings"], ["GET", "/dashboard/stats"], ["GET", "/collections"], ["POST", "/simulate"], ["POST", "/reset"],
   ["GET", "/fleet"], ["POST", "/fleet/reset"], ["POST", "/fleet/trucks"], ["PUT", "/fleet/trucks/T1"], ["DELETE", "/fleet/trucks/T1"],
   ["POST", "/fleet/drivers"], ["PUT", "/fleet/drivers/D1"], ["DELETE", "/fleet/drivers/D1"], ["PUT", "/fleet/drivers/D1/duty"],
+  ["POST", "/fleet/drivers/D1/release"], ["PUT", "/fleet/stops/B005"], ["POST", "/fleet/stops/B005/release"], ["POST", "/fleet/checks/1"],
 ];
 const DRIVER_ONLY = [
   ["GET", "/my/route"], ["PUT", "/my/duty"], ["PUT", "/my/position"], ["POST", "/my/stops/B001/collect"],

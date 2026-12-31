@@ -25,6 +25,10 @@
 .route-pin.driver { border-color: var(--teal); border-radius: 8px; outline-color: var(--white); background: var(--white); color: var(--teal); font-size: 14px; }
 .route-pin.off-route { opacity: 0.35; }
 
+.route-stops .icon-button { width: 32px; height: 28px; vertical-align: middle; }
+.stop-buttons { display: grid; gap: 8px; }
+.stop-buttons .button { padding-inline: 10px; white-space: normal; }
+.check-list li { flex-wrap: wrap; align-items: center; }
 .truck-list li { align-items: center; padding: 2px 0; }
 .truck-list .actions { margin-inline-start: auto; }
 

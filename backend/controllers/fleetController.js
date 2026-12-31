@@ -14,6 +14,13 @@ export const editDriver = async (req, res) => res.json(await fleet.editDriver(re
 export const deleteDriver = (req, res) => res.json(fleet.deleteDriver(req.params.id));
 export const setDuty = (req, res) => res.json(fleet.setDuty(req.params.id, req.body?.isOnline));
 
+// These answer with the new fleet, so the handler sees where the stops went.
+const thenFleet = (change) => (req, res) => { change(req); res.json(fleet.getFleet()); };
+export const releaseStop = thenFleet((req) => fleet.releaseStop(req.params.binId));
+export const releaseAllStops = thenFleet((req) => fleet.releaseAllStops(req.params.id));
+export const moveStop = thenFleet((req) => fleet.moveStop(req.params.binId, req.body?.driverId));
+export const markChecked = thenFleet((req) => fleet.markChecked(req.params.number));
+
 export const reset = (req, res) => {
   loadSampleFleet();
   assignWaitingBins();
@@ -24,7 +31,8 @@ export const reset = (req, res) => {
 export const myRoute = (req, res) =>
   res.json({ ...fleet.getMyRoute(req.user.driverId), depot: DEPOT, msToNextUpdate: msToNextUpdate() });
 export const setMyDuty = (req, res) => res.json(fleet.setDuty(req.user.driverId, req.body?.isOnline, req.point));
-export const collect = (req, res) => res.json(fleet.collectStop(req.user.driverId, req.params.binId, req.point));
+export const collect = (req, res) =>
+  res.json(fleet.collectStop(req.user.driverId, req.params.binId, { point: req.point, confirmed: req.body?.confirmed }));
 
 export const saveMyPosition = (req, res) => {
   fleet.savePosition(req.user.driverId, req.cleanBody);

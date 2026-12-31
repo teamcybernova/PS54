@@ -14,5 +14,9 @@ router.post("/drivers", fleet.addDriver);
 router.put("/drivers/:id", fleet.editDriver);
 router.delete("/drivers/:id", fleet.deleteDriver);
 router.put("/drivers/:id/duty", fleet.setDuty);
+router.post("/drivers/:id/release", fleet.releaseAllStops);
+router.put("/stops/:binId", fleet.moveStop);
+router.post("/stops/:binId/release", fleet.releaseStop);
+router.post("/checks/:number", fleet.markChecked);
 
 export default router;

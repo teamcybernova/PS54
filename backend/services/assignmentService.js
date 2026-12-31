@@ -3,6 +3,7 @@
 // that table's primary key, so a second driver can never get it as well.
 import { db, inTransaction } from "../database/db.js";
 import { DEPOT } from "../config.js";
+import { AppError } from "../middleware/errorHandler.js";
 import { assignRoutesToOnlineDrivers } from "./dispatch.js";
 
 export const ownerOf = (binId) =>
@@ -25,7 +26,8 @@ export function assignWaitingBins() {
     const waiting = waitingBins();
     if (drivers.length === 0 || waiting.length === 0) return;
     const current = Object.fromEntries(drivers.map(({ id }) => [id, stopsOf(id)]));
-    const { routes } = assignRoutesToOnlineDrivers(drivers, waiting, { current, end: DEPOT });
+    const avoid = Object.fromEntries(db.prepare("SELECT binId, driverId FROM releasedStops").all().map((row) => [row.binId, row.driverId]));
+    const { routes } = assignRoutesToOnlineDrivers(drivers, waiting, { current, end: DEPOT, avoid });
     for (const [driverId, binIds] of Object.entries(routes)) saveRoute(driverId, current[driverId], binIds);
   });
 }
@@ -42,15 +44,43 @@ function saveRoute(driverId, oldStops, binIds) {
     } else {
       db.prepare("INSERT INTO assignments (binId, driverId, position, assignedAt) VALUES (?, ?, ?, ?)")
         .run(binId, driverId, position, new Date().toISOString());
+      db.prepare("DELETE FROM releasedStops WHERE binId = ?").run(binId);
     }
   });
 }
 
 export const unlock = (binId) => db.prepare("DELETE FROM assignments WHERE binId = ?").run(binId);
 
+// The handler takes stops from a driver, for example after a truck breakdown. Another driver
+// who is online gets them. Otherwise they wait, and never go straight back to the same driver.
+export function releaseStops(driverId, binIds) {
+  inTransaction(() => {
+    for (const binId of binIds) {
+      unlock(binId);
+      db.prepare("INSERT OR REPLACE INTO releasedStops (binId, driverId) VALUES (?, ?)").run(binId, driverId);
+    }
+    assignWaitingBins();
+  });
+}
+
+// A driver who starts again (truck repaired) may get every waiting dustbin.
+export const forgetReleased = (driverId) => db.prepare("DELETE FROM releasedStops WHERE driverId = ?").run(driverId);
+
+// The handler gives one dustbin to a chosen driver, whoever had it before.
+export function giveStop(bin, driver) {
+  inTransaction(() => {
+    if (bin.status !== "Collection Required") throw new AppError(409, `Dustbin ${bin.id} does not need collection.`);
+    if (ownerOf(bin.id) === driver.id) return;
+    unlock(bin.id);
+    const stops = stopsOf(driver.id);
+    const { routes } = assignRoutesToOnlineDrivers([driver], [bin], { current: { [driver.id]: stops }, end: DEPOT });
+    saveRoute(driver.id, stops, routes[driver.id]);
+  });
+}
+
 // The dustbin was collected: it leaves the route and counts in the driver's progress.
-export function completeStop(bin, driverId) {
+export function completeStop(bin, driverId, { distanceM = null, needsCheck = false } = {}) {
   unlock(bin.id);
-  db.prepare("INSERT INTO completedStops (binId, location, driverId, completedAt) VALUES (?, ?, ?, ?)")
-    .run(bin.id, bin.location, driverId, new Date().toISOString());
+  db.prepare("INSERT INTO completedStops (binId, location, driverId, completedAt, distanceM, needsCheck) VALUES (?, ?, ?, ?, ?, ?)")
+    .run(bin.id, bin.location, driverId, new Date().toISOString(), distanceM, needsCheck ? 1 : 0);
 }

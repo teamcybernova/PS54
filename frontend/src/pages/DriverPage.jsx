@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Languages, LogOut, MapPin, Truck } from "lucide-react";
 import logo from "../assets/logo-white.png";
+import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import Countdown from "../components/Countdown.jsx";
 import { PriorityLabel } from "../components/Labels.jsx";
 import RouteMap from "../components/RouteMap.jsx";
@@ -42,10 +43,11 @@ export default function DriverPage({ onChangeLanguage }) {
 }
 
 function MyRoute() {
-  const { driver, plate, stops, done, depot, error, run } = useData();
+  const { driver, plate, stops, done, depot, error, run, refresh, setToast } = useData();
   const { position } = useLocationSharing();
   const [route, setRoute] = useState(null); // filled in by RouteMap
   const [busy, setBusy] = useState(false);
+  const [far, setFar] = useState(null); // { bin, distanceM } while the driver is asked to confirm
   const { isOnline } = driver;
 
   // While on duty, this device's position goes to the backend: at once, then every 30 seconds.
@@ -62,12 +64,24 @@ function MyRoute() {
 
   const onMap = useMemo(() => ({ id: driver.id, name: driver.name, ...pointOf(driver), stops }), [driver, stops]);
 
-  async function change(action, text) {
+  async function toggleDuty() {
     setBusy(true);
-    await run(action, text);
+    await run(() => api.setMyDuty(!isOnline, position), t(isOnline ? "dutyOff" : "dutyOn"));
     setBusy(false);
   }
-  const collect = (bin) => change(() => api.collectStop(bin.id, position), t("collectedToast", { id: bin.id }));
+
+  async function collect(bin, confirmed) {
+    setBusy(true);
+    try {
+      await api.collectStop(bin.id, position, confirmed);
+      setToast({ text: t("collectedToast", { id: bin.id }) });
+    } catch (problem) {
+      if (problem.code === "farAway") setFar({ bin, distanceM: problem.distanceM });
+      else setToast({ text: problem.message, isError: true });
+    }
+    await refresh(); // also after an error: the handler may have moved this stop
+    setBusy(false);
+  }
 
   return (
     <>
@@ -79,7 +93,7 @@ function MyRoute() {
       <section className="panel duty-panel">
         <button
           role="switch" className="duty-switch" aria-checked={isOnline} disabled={busy || (!isOnline && !plate)}
-          onClick={() => change(() => api.setMyDuty(!isOnline, position), t(isOnline ? "dutyOff" : "dutyOn"))}
+          onClick={toggleDuty}
         >
           <i aria-hidden="true" /> {t(isOnline ? "dutyOn" : "dutyOff")}
         </button>
@@ -123,6 +137,16 @@ function MyRoute() {
           <RouteMap bins={stops} depot={depot} me={position} driver={onMap} onRouteReady={setRoute} />
         </section>
       </div>
+
+      {far && (
+        <ConfirmDialog
+          title={t("farTitle", { id: far.bin.id })}
+          text={t("farText", { x: t("km", { x: (far.distanceM / 1000).toFixed(1) }) })}
+          action={t("markCollected")}
+          onConfirm={() => collect(far.bin, true)}
+          onClose={() => setFar(null)}
+        />
+      )}
     </>
   );
 }

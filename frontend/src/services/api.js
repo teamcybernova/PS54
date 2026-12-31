@@ -28,6 +28,7 @@ async function request(path, method = "GET", body) {
     const error = new Error(errorText(data));
     error.fields = data.fields; // messages for individual form fields
     error.code = data.code;
+    error.distanceM = data.distanceM; // only with "farAway"
     if (data.code === "loginNeeded") loginEnded();
     throw error;
   }
@@ -66,12 +67,16 @@ export const addDriver = (driver) => request("/fleet/drivers", "POST", driver);
 export const editDriver = (id, changes) => request(`/fleet/drivers/${id}`, "PUT", changes);
 export const deleteDriver = (id) => request(`/fleet/drivers/${id}`, "DELETE");
 export const setDuty = (id, isOnline) => request(`/fleet/drivers/${id}/duty`, "PUT", { isOnline });
+export const releaseStop = (binId) => request(`/fleet/stops/${binId}/release`, "POST");
+export const releaseAllStops = (driverId) => request(`/fleet/drivers/${driverId}/release`, "POST");
+export const moveStop = (binId, driverId) => request(`/fleet/stops/${binId}`, "PUT", { driverId });
+export const markChecked = (number) => request(`/fleet/checks/${number}`, "POST");
 export const resetFleet = () => request("/fleet/reset", "POST");
 
 // For the driver's own screen. position can be null.
 export const setMyDuty = (isOnline, position) => request("/my/duty", "PUT", { isOnline, ...position });
 export const saveMyPosition = (position) => request("/my/position", "PUT", position);
-export const collectStop = (id, position) => request(`/my/stops/${id}/collect`, "POST", { ...position });
+export const collectStop = (id, position, confirmed) => request(`/my/stops/${id}/collect`, "POST", { ...position, confirmed });
 
 export const saveLocation = (deviceId, place) => request(`/locations/${deviceId}`, "PUT", place);
 export const deleteLocation = (deviceId) => request(`/locations/${deviceId}`, "DELETE");

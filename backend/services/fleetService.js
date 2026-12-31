@@ -1,10 +1,13 @@
 // Trucks, drivers, duty and what a driver does with a stop.
 import { db, inTransaction } from "../database/db.js";
-import { GPS_FRESH_MINUTES } from "../config.js";
+import { FAR_FROM_BIN_METRES, GPS_FRESH_MINUTES } from "../config.js";
+import { distanceKm } from "../../frontend/src/services/collectionOrder.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { nearestArea } from "./dispatch.js";
-import { getAllBins, updateBin } from "./binService.js";
-import { assignWaitingBins, completedOf, ownerOf, stopsOf } from "./assignmentService.js";
+import { getAllBins, getBin, updateBin } from "./binService.js";
+import {
+  assignWaitingBins, completedOf, forgetReleased, giveStop, ownerOf, releaseStops, stopsOf,
+} from "./assignmentService.js";
 import { checkNewPassword, checkUsername, hashPassword, saveDriverAccount } from "./authService.js";
 
 const fail = (statusCode, code, message) => { throw new AppError(statusCode, message, undefined, code); };
@@ -40,6 +43,10 @@ export function getFleet() {
     routes: Object.fromEntries(
       drivers.map(({ id }) => [id, { stops: stopsOf(id).map((bin) => bin.id), done: completedOf(id) }])
     ),
+    toCheck: db.prepare(
+      `SELECT number, binId, location, drivers.name AS driverName, distanceM, completedAt
+       FROM completedStops JOIN drivers ON drivers.id = driverId WHERE needsCheck = 1 ORDER BY number DESC`
+    ).all(),
   };
 }
 
@@ -160,6 +167,7 @@ export function setDuty(id, isOnline, point) {
     if (isOnline && !driver.assignedTruckId) fail(409, "needsTruck", "Assign a truck first.");
     db.prepare("UPDATE drivers SET isOnline = ? WHERE id = ?").run(isOnline ? 1 : 0, id);
     if (point) savePosition(id, point);
+    if (isOnline && !driver.isOnline) forgetReleased(id);
     assignWaitingBins();
     return { ...getDriver(id), stops: stopsOf(id).length };
   });
@@ -171,17 +179,55 @@ export function savePosition(id, point) {
     .run(point.latitude, point.longitude, nearestArea(point, getAllBins()), now(), now(), id);
 }
 
-// A driver collects one of their own stops.
-export function collectStop(driverId, binId, point) {
+// A driver collects one of their own stops. If GPS shows them far away, they must confirm.
+export function collectStop(driverId, binId, { point, confirmed }) {
   return inTransaction(() => {
-    if (ownerOf(binId.toUpperCase()) !== driverId) fail(403, "notYourStop", "This dustbin is not on your route.");
-    if (point) savePosition(driverId, point);
-    const bin = updateBin(binId, { status: "Collected", fillPercentage: 0 });
-    // Without GPS, the last collected dustbin is the best guess of where the driver is.
-    if (!getDriver(driverId).gpsLive) {
+    const old = getBin(binId);
+    if (ownerOf(old.id) !== driverId) fail(403, "notYourStop", "This dustbin is not on your route.");
+    const driver = getDriver(driverId);
+    // A device that sends no position now, but did a moment ago, is measured from there.
+    const here = point ?? (driver.gpsLive ? { latitude: driver.lat, longitude: driver.lng } : null);
+    const distanceM = here && Math.round(distanceKm(here, old) * 1000);
+    const isFar = distanceM > FAR_FROM_BIN_METRES;
+    if (isFar && confirmed !== true) {
+      const error = new AppError(409, `GPS shows you ${distanceM} m from this dustbin. Confirm to continue.`, undefined, "farAway");
+      error.details = { distanceM };
+      throw error;
+    }
+
+    const bin = updateBin(old.id, { status: "Collected", fillPercentage: 0 }, { distanceM, needsCheck: isFar });
+    if (point) {
+      savePosition(driverId, point);
+    } else if (!driver.gpsLive) {
+      // Without GPS, the last collected dustbin is the best guess of where the driver is.
       db.prepare("UPDATE drivers SET lat = ?, lng = ?, area = ?, lastSeenAt = ? WHERE id = ?")
         .run(bin.latitude, bin.longitude, bin.location, now(), driverId);
     }
     return bin;
   });
+}
+
+// ---- The handler moves stops ----
+
+export function releaseStop(binId) {
+  const bin = getBin(binId);
+  const driverId = ownerOf(bin.id) ?? fail(409, undefined, `No driver has dustbin ${bin.id}.`);
+  releaseStops(driverId, [bin.id]);
+}
+
+export function releaseAllStops(driverId) {
+  releaseStops(getDriver(driverId).id, stopsOf(driverId).map((bin) => bin.id));
+}
+
+export function moveStop(binId, driverId) {
+  const bin = getBin(binId);
+  const driver = getDriver(String(driverId ?? ""));
+  if (!driver.isOnline) fail(409, undefined, "Choose a driver who is on duty.");
+  giveStop(bin, driver);
+}
+
+// The handler looked at a collection that was confirmed from far away.
+export function markChecked(number) {
+  const { changes } = db.prepare("UPDATE completedStops SET needsCheck = 0 WHERE number = ?").run(Number(number) || 0);
+  if (changes === 0) fail(404, undefined, "This collection was not found.");
 }

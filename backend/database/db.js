@@ -73,14 +73,24 @@ db.exec(`
     assignedAt     TEXT NOT NULL
   );
 
+  -- Dustbins the handler took from a driver. They are not given back to that driver automatically.
+  CREATE TABLE IF NOT EXISTS releasedStops (
+    binId          TEXT PRIMARY KEY REFERENCES bins (id) ON DELETE CASCADE,
+    driverId       TEXT NOT NULL REFERENCES drivers (id) ON DELETE CASCADE
+  );
+
   -- Stops that drivers finished. thisTrip = 1 counts in the driver's progress.
+  -- distanceM is how far GPS showed the driver from the dustbin (NULL without GPS).
+  -- needsCheck = 1 was far away: the handler should look at it.
   CREATE TABLE IF NOT EXISTS completedStops (
     number         INTEGER PRIMARY KEY AUTOINCREMENT,
     binId          TEXT NOT NULL,
     location       TEXT NOT NULL,
     driverId       TEXT NOT NULL REFERENCES drivers (id) ON DELETE CASCADE,
     completedAt    TEXT NOT NULL,
-    thisTrip       INTEGER NOT NULL DEFAULT 1
+    thisTrip       INTEGER NOT NULL DEFAULT 1,
+    distanceM      INTEGER,
+    needsCheck     INTEGER NOT NULL DEFAULT 0
   );
 
   -- A driver account belongs to one driver. A handler (admin) has no driver.
@@ -143,7 +153,7 @@ export function loadSampleFleet() {
   inTransaction(() => {
     const marks = (list) => list.map(() => "?").join(", ");
     const ids = (list) => list.map(([id]) => id);
-    db.exec("DELETE FROM assignments; DELETE FROM completedStops; UPDATE drivers SET assignedTruckId = NULL;");
+    db.exec("DELETE FROM assignments; DELETE FROM releasedStops; DELETE FROM completedStops; UPDATE drivers SET assignedTruckId = NULL;");
     db.prepare(`DELETE FROM drivers WHERE id NOT IN (${marks(sampleDrivers)})`).run(...ids(sampleDrivers));
     db.exec("DELETE FROM trucks");
     for (const truck of sampleTrucks) db.prepare("INSERT INTO trucks (id, plate) VALUES (?, ?)").run(...truck);

@@ -24,5 +24,6 @@ export function errorHandler(error, req, res, next) {
     error: statusCode >= 500 ? "Something went wrong on the server." : error.message,
     ...(error.fields && { fields: error.fields }),
     ...(error instanceof AppError && error.code && { code: error.code }),
+    ...error.details,
   });
 }

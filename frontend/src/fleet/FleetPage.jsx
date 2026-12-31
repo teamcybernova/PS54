@@ -1,7 +1,7 @@
 // The "Fleet & Duty" page: who is on duty, their routes, and registering trucks and drivers.
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Check, KeyRound, Map, MapPin, Pencil, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowLeftRight, Check, KeyRound, Map, MapPin, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import { PriorityLabel } from "../components/Labels.jsx";
 import { useData } from "../services/DataContext.jsx";
@@ -9,11 +9,16 @@ import * as api from "../services/api.js";
 import { formatTime } from "../services/format.js";
 import { t, tp } from "../i18n/index.js";
 import { useFleet } from "./FleetContext.jsx";
-import FleetForms, { EditDriver, EditTruck } from "./FleetForms.jsx";
+import FleetForms, { EditDriver, EditTruck, MoveStop } from "./FleetForms.jsx";
 import { driverOfTruck, routeOf } from "./fleet.js";
 import { ft } from "./text.js";
 
-function DriverRow({ driver, busy, onCollect, onEdit, onDelete }) {
+function MoveButton({ id, onClick }) {
+  const label = t("moveStop", { id });
+  return <button className="icon-button" aria-label={label} title={label} onClick={onClick}><ArrowLeftRight size={17} /></button>;
+}
+
+function DriverRow({ driver, busy, onCollect, onEdit, onDelete, onMove, onRelease }) {
   const { bins, run } = useData();
   const { fleet, select } = useFleet();
   const navigate = useNavigate();
@@ -67,7 +72,7 @@ function DriverRow({ driver, busy, onCollect, onEdit, onDelete }) {
       <td data-label={ft("route")} className="route-cell">
         {stops.length === 0 ? <span className="muted">{ft("noStops")}</span> : (
           <ol className="route-stops">
-            {stops.map((id) => <li key={id}><strong>{id}</strong> {tp(bins.find((bin) => bin.id === id)?.location ?? "")}</li>)}
+            {stops.map((id) => <li key={id}><strong>{id}</strong> {tp(bins.find((bin) => bin.id === id)?.location ?? "")} <MoveButton id={id} onClick={() => onMove(id)} /></li>)}
           </ol>
         )}
       </td>
@@ -79,7 +84,12 @@ function DriverRow({ driver, busy, onCollect, onEdit, onDelete }) {
       </td>
       <td data-label={ft("action")}>
         {stops.length > 0
-          ? <button className="button" disabled={busy} onClick={() => onCollect(stops[0])}><Check size={17} aria-hidden="true" /> {ft("mark", { id: stops[0] })}</button>
+          ? (
+            <div className="stop-buttons">
+              <button className="button" disabled={busy} onClick={() => onCollect(stops[0])}><Check size={17} aria-hidden="true" /> {ft("mark", { id: stops[0] })}</button>
+              <button className="button" onClick={onRelease}>{t("releaseAll")}</button>
+            </div>
+          )
           : <span className="muted">-</span>}
       </td>
     </tr>
@@ -90,7 +100,8 @@ export default function FleetPage() {
   const { run } = useData();
   const { fleet, waiting } = useFleet();
   const [busy, setBusy] = useState(false);
-  const [dialog, setDialog] = useState(null); // { type: "reset", "editDriver", "deleteDriver", "editTruck" or "deleteTruck", item }
+  // { type: "reset", "editDriver", "deleteDriver", "editTruck", "deleteTruck", "move" or "release", item }
+  const [dialog, setDialog] = useState(null);
   const close = () => setDialog(null);
   const nobody = !fleet.drivers.some((driver) => driver.isOnline);
 
@@ -122,6 +133,8 @@ export default function FleetPage() {
                   key={driver.id} driver={driver} busy={busy} onCollect={collect}
                   onEdit={() => setDialog({ type: "editDriver", item: driver })}
                   onDelete={() => setDialog({ type: "deleteDriver", item: driver })}
+                  onMove={(id) => setDialog({ type: "move", item: id })}
+                  onRelease={() => setDialog({ type: "release", item: driver })}
                 />
               ))}
             </tbody>
@@ -129,13 +142,36 @@ export default function FleetPage() {
         </div>
       </section>
 
+      {fleet.toCheck.length > 0 && (
+        <section className="panel">
+          <h2>{t("toCheck")}</h2>
+          <ul className="visit-list check-list">
+            {fleet.toCheck.map((stop) => (
+              <li key={stop.number}>
+                <span><strong>{stop.binId}</strong> {tp(stop.location)} · {stop.driverName}</span>
+                <span className="muted">{formatTime(stop.completedAt)}</span>
+                <span className="number">{t("km", { x: (stop.distanceM / 1000).toFixed(1) })}</span>
+                <button
+                  className="button" aria-label={`${t("checked")}: ${stop.binId}`}
+                  onClick={() => run(() => api.markChecked(stop.number), t("checked"))}
+                >
+                  <Check size={17} aria-hidden="true" /> {t("checked")}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section className="panel">
         <h2>{ft("waiting", { n: waiting.length })}</h2>
         {nobody && waiting.length > 0 && <p role="status">{ft("nobody")}</p>}
         {waiting.length === 0 ? <p className="muted">{ft("waitingNone")}</p> : (
           <ul className="visit-list">
             {waiting.map((bin) => (
-              <li key={bin.id}><strong>{bin.id}</strong> {tp(bin.location)}<span className="number">{bin.fillPercentage}%</span> <PriorityLabel priority={bin.priority} /></li>
+              <li key={bin.id}><strong>{bin.id}</strong> {tp(bin.location)}<span className="number">{bin.fillPercentage}%</span> <PriorityLabel priority={bin.priority} />
+                {!nobody && <MoveButton id={bin.id} onClick={() => setDialog({ type: "move", item: bin.id })} />}
+              </li>
             ))}
           </ul>
         )}
@@ -160,6 +196,14 @@ export default function FleetPage() {
 
       {dialog?.type === "editDriver" && <EditDriver driver={dialog.item} onClose={close} />}
       {dialog?.type === "editTruck" && <EditTruck truck={dialog.item} onClose={close} />}
+      {dialog?.type === "move" && <MoveStop binId={dialog.item} onClose={close} />}
+      {dialog?.type === "release" && (
+        <ConfirmDialog
+          title={t("releaseAll")} text={t("releaseAllText", { name: dialog.item.name })} action={t("releaseAll")}
+          onConfirm={() => run(() => api.releaseAllStops(dialog.item.id), t("savedToast", { id: dialog.item.name }))}
+          onClose={close}
+        />
+      )}
       {dialog?.type === "deleteDriver" && (
         <ConfirmDialog
           title={t("deleteItem", { x: dialog.item.name })} text={t("deleteDriverText")} action={t("delete")}
