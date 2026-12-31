@@ -20,7 +20,9 @@ loginType roleDriver roleHandler password logIn logOut wrongLogin tooManyTries l
 dutyOn dutyOff myStops noStopsOn noStopsOff needTruck gpsOn gpsOff farTitle farText notYourStop
 passwordHint badUsername badPassword usernameUsed noLogin deleteItem deleteDriverText trucks wentOffline
 moveStop anyDriver releaseAll releaseAllText toCheck checked
-settings sensorInterval sensorNote simulateNow simulateDone resetNote`.split(/\s+/);
+settings sensorInterval sensorNote simulateNow simulateDone resetNote
+manage reassign createLogin driversOnline assignedStops waitingBins collectedToday navigate nextStop laterStops undo undone
+undoTooLate progressText turnOnGps gpsBlocked gpsInsecure gpsUnavailable allDone releaseOneText truck stop nothingYet`.split(/\s+/);
 
 // In alphabetical order of the English name.
 export const LANGUAGES = [
@@ -48,7 +50,7 @@ export function setLanguage(code) {
   language = tables[code] ? code : "en";
   document.documentElement.lang = language;
   document.documentElement.dir = RIGHT_TO_LEFT.includes(language) ? "rtl" : "ltr";
-  document.title = t("app");
+  document.title = "CivicLoop";
 }
 
 // t("showing", { shown: 3, total: 15 }) fills in {shown} and {total}.

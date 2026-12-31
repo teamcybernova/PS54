@@ -14,6 +14,7 @@ export function LocationProvider({ children }) {
   // "asking", "shared", "denied", "unavailable" or "insecure"
   const [status, setStatus] = useState("asking");
   const [position, setPosition] = useState(null);
+  const [blocked, setBlocked] = useState(false); // the browser will not ask again by itself
   const loggedIn = Boolean(useAuth().user);
   const watch = useRef(null);
   const latest = useRef(null);
@@ -27,12 +28,16 @@ export function LocationProvider({ children }) {
         latest.current = { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy };
         setPosition(latest.current);
         setStatus("shared");
+        setBlocked(false);
       },
       (error) => {
         if (error.code === error.PERMISSION_DENIED) {
           latest.current = null;
           setPosition(null);
           setStatus("denied");
+          // Closing the pop-up also counts as denied, but then the browser can still ask again.
+          const asked = navigator.permissions?.query({ name: "geolocation" }) ?? Promise.reject();
+          asked.then(({ state }) => setBlocked(state === "denied")).catch(() => setBlocked(true));
           const id = localStorage.getItem(ID_KEY);
           if (id) deleteLocation(id).then(() => localStorage.removeItem(ID_KEY)).catch(() => {});
         } else if (!latest.current) {
@@ -73,5 +78,5 @@ export function LocationProvider({ children }) {
     return () => clearInterval(timer);
   }, [status, loggedIn]);
 
-  return <LocationContext.Provider value={{ status, position, share }}>{children}</LocationContext.Provider>;
+  return <LocationContext.Provider value={{ status, position, blocked, share }}>{children}</LocationContext.Provider>;
 }

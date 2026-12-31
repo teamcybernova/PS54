@@ -33,6 +33,7 @@ export const myRoute = (req, res) =>
 export const setMyDuty = (req, res) => res.json(fleet.setDuty(req.user.driverId, req.body?.isOnline, req.point));
 export const collect = (req, res) =>
   res.json(fleet.collectStop(req.user.driverId, req.params.binId, { point: req.point, confirmed: req.body?.confirmed }));
+export const undoCollect = (req, res) => res.json(fleet.undoCollect(req.user.driverId, req.params.binId));
 
 export const saveMyPosition = (req, res) => {
   fleet.savePosition(req.user.driverId, req.cleanBody);

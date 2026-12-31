@@ -155,7 +155,13 @@ export default function RouteMap({ bins, depot, me, driver, onRouteReady }) {
           </button>
         )}
       </div>
-      <div ref={box} className="route-map-canvas" dir="ltr" />
+      <div ref={box} className="route-map-canvas" dir="ltr" role="region" aria-label={t("routeMap")} />
+      <ul className="map-legend">
+        {driver && <li><span className="route-pin driver" aria-hidden="true">🚚</span> {t("truck")}</li>}
+        <li><span className="route-pin depot" aria-hidden="true">D</span> {t("depot")}</li>
+        <li><span className="route-pin high" aria-hidden="true">1</span> {t("stop")}</li>
+        {me && <li><span className="route-pin me" aria-hidden="true" /> {text.here}</li>}
+      </ul>
       <p className="muted">{text.note}{driver && ` ${ft("endsAtDepot")}`}</p>
       {route.skipped.length > 0 && (
         <p className="muted">{text.skipped} {route.skipped.map((bin) => bin.id).join(", ")}</p>

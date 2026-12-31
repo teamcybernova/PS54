@@ -11,7 +11,7 @@ const REFRESH_EVERY = 10_000; // milliseconds
 export function DataProvider({ load, children }) {
   const [data, setData] = useState(null); // what load returned
   const [error, setError] = useState("");
-  const [toast, setToast] = useState(null); // { text, isError }
+  const [toast, setToast] = useState(null); // see components/Toast.jsx
   const latest = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -39,12 +39,6 @@ export function DataProvider({ load, children }) {
     const timer = setTimeout(refresh, data.nextUpdateAt - Date.now() + 250);
     return () => clearTimeout(timer);
   }, [data?.nextUpdateAt, refresh]);
-
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 5000);
-    return () => clearTimeout(timer);
-  }, [toast]);
 
   // Runs a change, reloads the data, then shows a message.
   // Returns true if it worked.

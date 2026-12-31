@@ -58,6 +58,11 @@ export const LOCATION_KEEP_HOURS = 24;
 // and the handler sees it.
 export const FAR_FROM_BIN_METRES = 100;
 
+// How long a driver can undo "Mark as collected". The backend allows a little longer,
+// because the button is pressed before the request arrives.
+export const UNDO_SECONDS = 10;
+export const UNDO_EXTRA_SECONDS = 20;
+
 // A driver's GPS position counts as live for this long.
 export const GPS_FRESH_MINUTES = 2;
 

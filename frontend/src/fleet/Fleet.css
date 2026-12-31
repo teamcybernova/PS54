@@ -1,15 +1,27 @@
 /* Fleet & Duty page, and the driver highlights on the Dashboard and Route map. */
 .fleet-forms { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
-.fleet-table td { vertical-align: top; }
-.fleet-table .plate { white-space: nowrap; }
-.fleet-table .fill-cell { flex-direction: column; gap: 6px; align-items: flex-start; }
-.driver-tools { display: flex; margin-inline-start: -11px; }
+.fleet-table tbody > tr > * { vertical-align: top; }
+.fleet-table .offline { background: var(--mint); color: var(--soft); }
+.fleet-table .offline th > strong { font-weight: 600; }
+.fleet-table th > strong { font-weight: 700; }
+.fleet-summary .card { padding: 16px 20px; gap: 2px; }
+.fleet-summary .card strong { font-size: 34px; }
+.fleet-summary .card svg { top: 18px; }
+.fleet-table .plate { display: block; font-size: 15px; white-space: nowrap; }
+.fleet-table .plate svg { vertical-align: -3px; }
+.fleet-table .route-cell { width: 42%; }
+.fleet-table .route-cell .fill-cell { margin-bottom: 8px; }
+.fleet-table .fill-cell .number { width: auto; }
+.fleet-table .fill-bar { flex: 1; max-width: 220px; }
+.no-login { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-top: 4px; }
+.badge { display: inline-block; padding: 1px 10px; border: 1px solid var(--edge); border-radius: 99px; background: var(--white); color: var(--soft); font-size: 14px; font-weight: 600; white-space: nowrap; }
 .cell-note { display: block; color: var(--soft); font-size: 14px; line-height: 1.35; }
 .cell-note svg { vertical-align: -2px; }
-.route-stops { display: grid; gap: 3px; padding-inline-start: 22px; list-style: decimal; }
+.route-stops { display: grid; gap: 4px; }
+.route-stops li { display: grid; grid-template-columns: auto minmax(0, 1fr) fit-content(50%); gap: 6px; overflow-wrap: anywhere; align-items: center; text-align: start; }
 .route-done { background: var(--teal); }
 
-.duty-switch { display: inline-flex; gap: 9px; align-items: center; min-height: 40px; padding: 0; border: 0; background: none; font-weight: 600; }
+.duty-switch { display: inline-flex; gap: 9px; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; font-weight: 600; }
 .duty-switch i { position: relative; flex: none; width: 46px; height: 26px; border: 2px solid var(--edge); border-radius: 99px; background: var(--white); }
 .duty-switch i::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--edge); }
 .duty-switch[aria-checked="true"] i { border-color: var(--teal); background: var(--teal); }
@@ -25,43 +37,70 @@
 .route-pin.driver { border-color: var(--teal); border-radius: 8px; outline-color: var(--white); background: var(--white); color: var(--teal); font-size: 14px; }
 .route-pin.off-route { opacity: 0.35; }
 
-.route-stops .icon-button { width: 32px; height: 28px; vertical-align: middle; }
-.stop-buttons { display: grid; gap: 8px; }
-.stop-buttons .button { padding-inline: 10px; white-space: normal; }
 .check-list li { flex-wrap: wrap; align-items: center; }
-.truck-list li { align-items: center; padding: 2px 0; }
-.truck-list .actions { margin-inline-start: auto; }
+.visit-list:is(.truck-list, .waiting-list) li { flex-wrap: wrap; align-items: center; }
+.truck-list .button-row { margin-inline-start: auto; }
 
 /* The driver's own screen, made for a phone first. */
-.driver-bar { position: sticky; top: 0; z-index: 2; display: flex; gap: 10px; align-items: center; padding: 8px 16px; background: var(--teal); color: var(--white); }
+.driver-bar { position: sticky; top: 0; z-index: 2; display: flex; gap: 6px; align-items: center; padding: 8px 16px; background: var(--teal); color: var(--white); }
 .driver-bar strong { margin-inline-end: auto; font-size: 20px; }
-.driver-bar button { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: inherit; font-weight: 600; }
+.driver-bar button { display: inline-flex; gap: 6px; align-items: center; min-height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: inherit; font-weight: 600; text-align: start; line-height: 1.2; }
+.driver-bar button svg { flex: none; }
 .driver-bar button:hover { color: var(--marigold); }
 .driver-bar :focus-visible { outline-color: var(--marigold); }
-.driver-page main { max-width: 1200px; margin: 0 auto; }
 .driver-page .top-bar { margin-bottom: 0; }
 .driver-page h1 { font-size: 28px; overflow-wrap: anywhere; }
-.driver-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.driver-layout, .driver-column { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .duty-panel { gap: 8px; }
+.duty-line { display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: center; justify-content: space-between; }
 .duty-panel p svg { vertical-align: -3px; }
 .duty-panel .duty-switch { gap: 14px; min-height: 56px; font-size: 22px; font-weight: 700; }
 .duty-panel .duty-switch i { width: 68px; height: 38px; }
 .duty-panel .duty-switch i::after { top: 5px; inset-inline-start: 5px; width: 24px; height: 24px; }
 .duty-panel .duty-switch[aria-checked="true"] i::after { inset-inline-start: 35px; }
-.my-stops { display: grid; }
-.my-stops li { display: grid; grid-template-columns: 36px 1fr auto; gap: 10px 12px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
-.my-stops .route-pin { width: 36px; height: 36px; }
-.my-stops div { display: grid; }
-.my-stops strong { overflow-wrap: anywhere; font-size: 18px; line-height: 1.35; }
-.my-stops .button { grid-column: 1 / -1; min-height: 50px; white-space: normal; }
+.gps-off { display: grid; gap: 8px; justify-items: start; padding: 12px 14px; border-radius: 12px; background: var(--mint); }
 
-@media (max-width: 900px) { .driver-layout { grid-template-columns: minmax(0, 1fr); } }
+.progress-panel { gap: 8px; }
+.progress-panel strong { font-size: 18px; }
+progress { appearance: none; width: 100%; height: 14px; border: 0; border-radius: 99px; background: var(--line); overflow: hidden; }
+progress::-webkit-progress-bar { background: var(--line); }
+progress::-webkit-progress-value { background: var(--teal); }
+progress::-moz-progress-bar { background: var(--teal); }
+
+.next-stop { border: 3px solid var(--marigold); }
+.stop-line { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.stop-line .route-pin { width: 36px; height: 36px; }
+.stop-name { display: grid; }
+.stop-name strong { overflow-wrap: anywhere; font-weight: 600; line-height: 1.35; }
+.next-stop .stop-line { grid-template-columns: 48px minmax(0, 1fr) auto; }
+.next-stop .route-pin { width: 48px; height: 48px; font-size: 22px; }
+.next-stop .stop-name strong { font-size: 24px; font-weight: 700; }
+.stop-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 10px; }
+.stop-actions .button { min-height: 48px; padding-inline: 10px; white-space: normal; line-height: 1.25; }
+.stop-actions svg { flex: none; }
+.next-stop .stop-actions .button { min-height: 58px; font-size: 18px; }
+
+.later-stops li { border-top: 1px solid var(--line); }
+.later-stops summary { grid-template-columns: 30px minmax(0, 1fr) auto 18px; min-height: 56px; padding: 6px 0; cursor: pointer; list-style: none; }
+.later-stops summary::-webkit-details-marker { display: none; }
+.later-stops .route-pin { width: 30px; height: 30px; }
+.later-stops .stop-actions { padding: 6px 0 14px; }
+.later-stops details[open] .chevron { transform: rotate(180deg); }
+.driver-page .route-map-canvas { flex: none; height: clamp(380px, 62vh, 620px); }
+
+@media (min-width: 900px) {
+  .driver-layout { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+  .driver-map { position: sticky; top: 76px; }
+}
+/* The logo is enough on a small phone, so both buttons keep their words. */
+@media (max-width: 480px) { .driver-bar strong { width: 0; overflow: hidden; } .driver-bar { padding-inline: 12px; } }
 @media (max-width: 1100px) { .fleet-forms { grid-template-columns: 1fr; } }
-@media (max-width: 720px) {
-  .fleet-table td > :not(.fill-cell, button) { text-align: end; }
+@container rows (width < 860px) {
   .fleet-table .route-cell:has(.route-stops) { display: block; }
-  .fleet-table td > .route-stops { margin-top: 4px; text-align: start; }
-  .fleet-table .fill-cell { align-items: flex-end; }
-  .fleet-table .fill-cell .number { width: auto; }
-  .fleet-table td:has(.cell-note) { flex-wrap: wrap; }
+  .fleet-table .route-cell { width: auto; }
+  .fleet-table .route-cell:has(.fill-cell)::before { display: block; max-width: none; margin-bottom: 4px; }
+  .fleet-table .route-cell:has(.fill-cell) { display: block; }
+  .fleet-table .fill-bar { max-width: none; }
+  .fleet-table .menu-button { width: 100%; }
+  .fleet-table tbody .offline { background: var(--mint); }
 }

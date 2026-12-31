@@ -27,7 +27,7 @@ The login is a cookie named `session` (HttpOnly, SameSite=Strict, 12 hours). Pro
 | PATCH | `/bins/:id/fill` | Change only the fill level (like a sensor would) |
 | PATCH | `/bins/:id/status` | Change only the status |
 | GET | `/dashboard/stats` | Numbers for the dashboard |
-| GET | `/collections` | Collection totals and the last 10 collections |
+| GET | `/collections` | Collection totals, how many today (`collectedToday`) and the last 10 collections |
 | GET | `/settings` | Priority limits, status names, the depot, the sensor time and the time left |
 | PUT | `/settings` | `{ "sensorMinutes": 5 }`, a whole number from 1 to 60. The countdown restarts at once |
 | POST | `/simulate` | Add 3 to 15% waste to every bin |
@@ -55,6 +55,7 @@ The driver always comes from the login, so nobody can ask for another driver's r
 | PUT | `/my/duty` | `{ "isOnline": true }`, with `latitude` and `longitude` if known |
 | PUT | `/my/position` | `{ "latitude", "longitude" }` from the device |
 | POST | `/my/stops/:binId/collect` | Mark an own stop as collected. Send `latitude` and `longitude` if known |
+| POST | `/my/stops/:binId/undo` | Undo that, within `undoSeconds` from the answer of `collect`. Later, or if the dustbin has changed since: 409 with `"code": "undoTooLate"` |
 
 If GPS shows the driver more than 100 m from the dustbin, `collect` answers 409 with `"code": "farAway"` and `distanceM`. Send it again with `"confirmed": true` to continue. The handler then sees it in `toCheck` of `GET /fleet`.
 

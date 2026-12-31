@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { Truck, Trash2, CircleAlert, CircleCheck } from "lucide-react";
 import BinGauge from "../components/BinGauge.jsx";
 import { PriorityLabel, PriorityLegend } from "../components/Labels.jsx";
+import { Empty } from "../components/States.jsx";
 import { useData } from "../services/DataContext.jsx";
 import { setStatus } from "../services/api.js";
 import DriverPicker from "../fleet/DriverPicker.jsx";
@@ -61,7 +62,7 @@ export default function Dashboard() {
           <PriorityLegend thresholds={settings.priorityThresholds} />
         </div>
         {bins.length === 0 ? (
-          <p>{t("noBins")} <Link to="/bins">{t("addBin")}</Link></p>
+          <Empty Icon={Trash2} text={t("noBins")}><Link className="button" to="/bins">{t("addBin")}</Link></Empty>
         ) : (
           <ul className="line-up">
             {fullestFirst.map((bin) => {
@@ -89,7 +90,7 @@ export default function Dashboard() {
       <section className="panel">
         <h2>{t("waiting")}</h2>
         {toCollect.length === 0 ? (
-          <p className="muted">{t("noneWaiting")}</p>
+          <Empty text={t("noneWaiting")} />
         ) : (
           <ul className="queue">
             {toCollect.map((bin) => (

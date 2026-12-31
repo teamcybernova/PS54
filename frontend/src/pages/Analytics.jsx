@@ -1,5 +1,7 @@
 import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { ChartColumn, Clock } from "lucide-react";
 import { PriorityLegend } from "../components/Labels.jsx";
+import { Empty } from "../components/States.jsx";
 import { PRIORITY_COLOURS, formatTime } from "../services/format.js";
 import { useData } from "../services/DataContext.jsx";
 import { t, tv, tp } from "../i18n/index.js";
@@ -54,7 +56,7 @@ export default function Analytics() {
           <h2>{t("fillEach")}</h2>
           <PriorityLegend thresholds={settings.priorityThresholds} />
         </div>
-        {bins.length === 0 ? <p className="muted">{t("noneToShow")}</p> : (
+        {bins.length === 0 ? <Empty Icon={ChartColumn} text={t("noneToShow")} /> : (
           <div className="chart-scroll">
             <div style={{ minWidth: bins.length * 40 }}>
               <ResponsiveContainer width="100%" height={300}>
@@ -100,7 +102,7 @@ export default function Analytics() {
           </div>
         </dl>
         {collections.recent.length === 0 ? (
-          <p className="muted">{t("noHistory")}</p>
+          <Empty Icon={Clock} text={t("noHistory")} />
         ) : (
           <div className="table-wrap">
             <table>

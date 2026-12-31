@@ -16,13 +16,16 @@ export function getDashboardStats() {
 }
 
 export function getCollectionHistory() {
+  const midnight = new Date();
+  midnight.setHours(0, 0, 0, 0);
   const totals = db
     .prepare(
       `SELECT COUNT(*) AS totalCollections,
-              ROUND(AVG(fillPercentage), 1) AS averageFillAtCollection
+              ROUND(AVG(fillPercentage), 1) AS averageFillAtCollection,
+              COUNT(CASE WHEN collectedAt >= ? THEN 1 END) AS collectedToday
        FROM collections`
     )
-    .get();
+    .get(midnight.toISOString());
   const recent = db
     .prepare(
       `SELECT binId, location, fillPercentage, collectedAt

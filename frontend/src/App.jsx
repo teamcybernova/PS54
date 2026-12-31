@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Routes, Route, Link } from "react-router-dom";
 import Sidebar from "./components/Sidebar.jsx";
 import Countdown from "./components/Countdown.jsx";
+import { Loading } from "./components/States.jsx";
 import Toast from "./components/Toast.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import Bins from "./pages/Bins.jsx";
@@ -27,7 +28,7 @@ export default function App() {
   const [choosing, setChoosing] = useState(false);
 
   setLanguage(language);
-  if (user === undefined) return <p className="muted loading">{t("loading")}</p>;
+  if (user === undefined) return <Loading />;
   if (!user || choosing) {
     return (
       <Login
@@ -46,7 +47,7 @@ export default function App() {
   return (
     <DataProvider key={user.username} load={isDriver ? loadForDriver : loadForHandler}>
       {isDriver
-        ? <DriverPage onChangeLanguage={() => setChoosing(true)} />
+        ? <DriverPage language={language} onChangeLanguage={() => setChoosing(true)} />
         : <HandlerPages user={user} onChangeLanguage={() => setChoosing(true)} />}
     </DataProvider>
   );
@@ -65,7 +66,7 @@ function HandlerPages({ user, onChangeLanguage }) {
               <button className="button" onClick={refresh}>{t("tryAgain")}</button>
             </div>
           )}
-          {!ready && !error && <p className="muted">{t("loading")}</p>}
+          {!ready && !error && <Loading />}
           {ready && !error && (
             <div className="top-bar">
               <strong>{t("hello", { name: user.name })}</strong>

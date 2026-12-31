@@ -38,9 +38,9 @@ Open http://localhost:5173. You only need `npm install` and `npm run setup` the 
 | Role | How to get a login | What they can do |
 |---|---|---|
 | **Handler** (admin) | `npm run setup` in the `backend` folder asks for a username and password | All pages. Add, edit and delete dustbins, trucks and drivers; release or move stops; settings, simulate and reset |
-| **Driver** | The handler creates it on **Fleet & Duty**: click the pencil beside a driver, or fill in username and password when registering a new one | One screen, made for a phone: duty switch, own stops, own map, **Mark as collected** |
+| **Driver** | The handler creates it on **Fleet & Duty**: press **Create login** beside a driver, or fill in username and password when registering a new one | One screen, made for a phone: duty switch, own stops, own map, **Mark as collected** |
 
-Choose **Driver** or **Handler** on the login page first. No password is stored in the code, and nobody can read a password back. If the handler forgets theirs, run `npm run setup` again with the same username and choose a new one. If a driver forgets theirs, the handler types a new one with the pencil.
+Choose **Driver** or **Handler** on the login page first. No password is stored in the code, and nobody can read a password back. If the handler forgets theirs, run `npm run setup` again with the same username and choose a new one. If a driver forgets theirs, the handler types a new one under **Manage > Edit**.
 
 After 5 wrong passwords for one username, that computer or phone must wait 15 minutes. A login lasts 12 hours. The settings are at the top of `backend/config.js`.
 
@@ -122,8 +122,9 @@ The **Fleet & Duty** page registers trucks and drivers and switches drivers Onli
 
 - Going Offline keeps the stops. Going Online gives a driver only bins that nobody has.
 - The database itself refuses a second driver for the same bin (`binId` is the primary key of the `assignments` table).
-- The handler can release or move one stop (the arrows beside it) or press **Release all stops**, for example after a breakdown. A released stop goes to another online driver, or waits. It does not go back to the same driver until they go Offline and Online again.
+- The handler can release or move one stop (**Reassign** beside it) or press **Manage > Release all stops**, for example after a breakdown. A released stop goes to another online driver, or waits. It does not go back to the same driver until they go Offline and Online again.
 - A driver completes a stop with **Mark as collected**. If GPS shows them more than 100 m away (`FAR_FROM_BIN_METRES`), they must confirm, and the handler sees it on Fleet & Duty until they press **Checked**. A device without GPS is not checked.
+- **Undo** appears for 10 seconds after collecting (`UNDO_SECONDS`). It puts back the waste, the lock, the place in the route and the history. It is refused if the bin has changed hands or was collected again, or after a restart of the backend.
 - The handler can also mark a bin as collected, for example when a driver's phone is broken.
 
 The sample drivers start Offline, because a bin given to somebody who cannot log in would stay locked.
@@ -163,10 +164,10 @@ By hand:
 9. **Analytics:** check that the charts match your changes.
 10. **Route map:** numbered markers and a line show the route, and the side panel lists the same stops. Tick "Also collect Medium bins" and the route grows.
 11. **Two roles:** on Fleet & Duty, give a sample driver a username and password. Log in as that driver in a private window or on a phone, switch to **On duty**, and collect a stop. The handler sees the progress.
-12. **Locking:** switch a second driver Online. The first driver keeps every stop. Then press **Release all stops** for the first driver, and the second one gets them.
+12. **Locking:** switch a second driver Online. The first driver keeps every stop. Then press **Manage > Release all stops** for the first driver, and the second one gets them.
 13. **Backend off:** stop the backend. A red message appears within 10 seconds. Start it and press "Try again".
 
-"Reset sample data" in the side menu puts the first 15 bins and the sample trucks and drivers back. Use it before a demo. The logins of the handler and the sample drivers stay; drivers you added are deleted with their logins.
+"Reset fleet data" on the Settings page restores only the trucks and drivers. "Reset sample data" in the side menu puts the first 15 bins and the sample trucks and drivers back. Use it before a demo. The logins of the handler and the sample drivers stay; drivers you added are deleted with their logins.
 
 ## 5. Problems and fixes
 

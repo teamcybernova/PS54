@@ -1,6 +1,6 @@
 .route-map { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.route-map-tools { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; min-height: 42px; }
-.route-map label { display: flex; gap: 8px; align-items: center; font-weight: 600; }
+.route-map-tools { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; min-height: 44px; }
+.route-map label { display: flex; gap: 8px; align-items: center; min-height: 44px; font-weight: 600; }
 .route-map-canvas { flex: 1; min-height: 480px; border: 2px solid var(--line); border-radius: 16px; z-index: 0; }
 .route-line { stroke: var(--teal); }
 .route-pin { display: grid; place-items: center; border: 2px solid var(--white); border-radius: 50%; outline: 1px solid var(--teal); background: var(--teal); color: var(--white); font-size: 16px; font-weight: 700; line-height: 1; }
@@ -10,10 +10,15 @@
 .route-pin.depot { border-radius: 8px; }
 .route-pin.me { border: 7px solid var(--teal); outline-color: var(--white); border-radius: 5px; background: var(--white); transform: rotate(45deg); }
 
+.map-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 15px; }
+.map-legend li { display: flex; gap: 8px; align-items: center; }
+.map-legend .route-pin { width: 24px; height: 24px; font-size: 12px; }
+.map-legend .route-pin.me { width: 18px; height: 18px; border-width: 5px; }
+
 /* Leaflet's own colours, replaced. The map pictures keep their own colours. */
 .route-map-canvas.leaflet-container { background: var(--mint); color: var(--teal); font: inherit; }
 .route-map-canvas .leaflet-bar { border: 2px solid var(--teal); border-radius: 8px; box-shadow: none; overflow: hidden; }
-.route-map-canvas .leaflet-bar a { background: var(--white); border-color: var(--line); color: var(--teal); }
+.route-map-canvas.leaflet-container .leaflet-bar a { width: 44px; height: 44px; line-height: 42px; font-size: 24px; background: var(--white); border-color: var(--line); color: var(--teal); }
 .route-map-canvas .leaflet-bar a:hover { background: var(--mint); }
 .route-map-canvas .leaflet-bar a:focus-visible { outline-offset: -4px; }
 .route-map-canvas :is(.leaflet-popup-content-wrapper, .leaflet-popup-tip) { background: var(--white); color: var(--teal); }

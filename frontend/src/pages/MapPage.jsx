@@ -43,6 +43,7 @@ export default function MapPage() {
           <h2>{t("startPoint")}</h2>
           <p>{driver ? driver.name : t("depot")}<br /><span className="muted">{start.latitude}, {start.longitude}</span></p>
           <h2>{t("toVisit")} ({toCollect.length})</h2>
+          {toCollect.length === 0 && <p className="muted">{t("noneWaiting")}</p>}
           <ul className="visit-list">
             {toCollect.map((bin) => (
               <li key={bin.id}><strong>{bin.id}</strong> {tp(bin.location)}<span className="number">{bin.fillPercentage}%</span></li>

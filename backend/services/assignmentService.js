@@ -78,6 +78,16 @@ export function giveStop(bin, driver) {
   });
 }
 
+// Undo of a collection: the driver gets the dustbin back at the same place in the route.
+export function lockAgain({ binId, driverId, position, assignedAt }) {
+  // New stops may have taken that place since.
+  if (db.prepare("SELECT 1 FROM assignments WHERE driverId = ? AND position = ?").get(driverId, position)) {
+    db.prepare("UPDATE assignments SET position = position + 1 WHERE driverId = ? AND position >= ?").run(driverId, position);
+  }
+  db.prepare("INSERT INTO assignments (binId, driverId, position, assignedAt) VALUES (?, ?, ?, ?)")
+    .run(binId, driverId, position, assignedAt);
+}
+
 // The dustbin was collected: it leaves the route and counts in the driver's progress.
 export function completeStop(bin, driverId, { distanceM = null, needsCheck = false } = {}) {
   unlock(bin.id);

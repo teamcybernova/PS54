@@ -1,9 +1,11 @@
 // The "Fleet & Duty" page: who is on duty, their routes, and registering trucks and drivers.
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeftRight, Check, KeyRound, Map, MapPin, Pencil, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowLeftRight, Check, Clock, KeyRound, ListChecks, Map, MapPin, Pencil, Route, Trash2, Truck, Undo2, UserCheck, Users } from "lucide-react";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import { PriorityLabel } from "../components/Labels.jsx";
+import Menu from "../components/Menu.jsx";
+import { Empty } from "../components/States.jsx";
 import { useData } from "../services/DataContext.jsx";
 import * as api from "../services/api.js";
 import { formatTime } from "../services/format.js";
@@ -14,11 +16,39 @@ import { driverOfTruck, routeOf } from "./fleet.js";
 import { ft } from "./text.js";
 
 function MoveButton({ id, onClick }) {
-  const label = t("moveStop", { id });
-  return <button className="icon-button" aria-label={label} title={label} onClick={onClick}><ArrowLeftRight size={17} /></button>;
+  return (
+    <button className="button small" aria-label={`${t("reassign")}: ${id}`} title={t("moveStop", { id })} onClick={onClick}>
+      <ArrowLeftRight size={16} aria-hidden="true" /> {t("reassign")}
+    </button>
+  );
 }
 
-function DriverRow({ driver, busy, onCollect, onEdit, onDelete, onMove, onRelease }) {
+// The four numbers at the top.
+function Summary() {
+  const { collections } = useData();
+  const { fleet, waiting } = useFleet();
+  const online = fleet.drivers.filter((driver) => driver.isOnline).length;
+  const assigned = Object.values(fleet.routes).reduce((sum, { stops }) => sum + stops.length, 0);
+  const cards = [
+    { label: t("driversOnline"), value: `${online}/${fleet.drivers.length}`, Icon: UserCheck },
+    { label: t("assignedStops"), value: assigned, Icon: Route },
+    { label: t("waitingBins"), value: waiting.length, Icon: Clock, tone: waiting.length > 0 ? "medium" : "" },
+    { label: t("collectedToday"), value: collections.collectedToday ?? "-", Icon: ListChecks },
+  ];
+  return (
+    <section className="cards fleet-summary" aria-label={ft("fleet")}>
+      {cards.map(({ label, value, Icon, tone = "" }) => (
+        <div key={label} className={`card plain ${tone}`}>
+          <Icon size={22} aria-hidden="true" />
+          <strong dir="ltr">{value}</strong>
+          <span className="label">{label}</span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function DriverRow({ driver, busy, onCollect, onDialog }) {
   const { bins, run } = useData();
   const { fleet, select } = useFleet();
   const navigate = useNavigate();
@@ -33,34 +63,31 @@ function DriverRow({ driver, busy, onCollect, onEdit, onDelete, onMove, onReleas
       : t("wentOffline", { name: driver.name, n: result.stops }));
 
   return (
-    <tr>
-      <td data-label={ft("driver")}>
-        <div>
-          <strong>{driver.name}</strong>
-          <small className="cell-note"><KeyRound size={14} aria-hidden="true" /> {driver.username ?? t("noLogin")}</small>
-          <span className="driver-tools">
-            {driver.isOnline && (
-              <button
-                className="icon-button" aria-label={ft("showOnMap", { name: driver.name })} title={ft("showOnMap", { name: driver.name })}
-                onClick={() => { select(driver.id); navigate("/map"); }}
-              >
-                <Map size={18} />
+    <tr className={driver.isOnline ? undefined : "offline"}>
+      <th scope="row">
+        <strong>{driver.name}</strong>
+        <span className="plate"><Truck size={16} aria-label={ft("assignedTruck")} /> {truck ? <span dir="ltr">{truck.plate}</span> : ft("noTruck")}</span>
+        {driver.username
+          ? <small className="cell-note"><KeyRound size={14} aria-hidden="true" /> <span dir="ltr">{driver.username}</span></small>
+          : (
+            <span className="no-login">
+              <span className="badge">{t("noLogin")}</span>
+              <button className="button small" aria-label={`${t("createLogin")}: ${driver.name}`} onClick={() => onDialog("createLogin", driver)}>
+                <KeyRound size={16} aria-hidden="true" /> {t("createLogin")}
               </button>
-            )}
-            <button className="icon-button" aria-label={`${t("edit")}: ${driver.name}`} title={t("edit")} onClick={onEdit}><Pencil size={18} /></button>
-            <button className="icon-button" aria-label={`${t("delete")}: ${driver.name}`} title={t("delete")} onClick={onDelete}><Trash2 size={18} /></button>
-          </span>
-        </div>
-      </td>
-      <td data-label={ft("assignedTruck")} className="plate">{truck?.plate ?? <span className="muted">{ft("noTruck")}</span>}</td>
+            </span>
+          )}
+      </th>
       <td data-label={ft("duty")}>
-        <button
-          role="switch" className="duty-switch" aria-checked={driver.isOnline} aria-label={ft("dutyOf", { name: driver.name })}
-          disabled={blocked} title={blocked ? ft("giveTruck") : undefined} onClick={toggle}
-        >
-          <i aria-hidden="true" /> {ft(driver.isOnline ? "online" : "offline")}
-        </button>
-        {blocked && <small className="cell-note">{ft("giveTruck")}</small>}
+        <div>
+          <button
+            role="switch" className="duty-switch" aria-checked={driver.isOnline} aria-label={ft("dutyOf", { name: driver.name })}
+            disabled={blocked} title={blocked ? ft("giveTruck") : undefined} onClick={toggle}
+          >
+            <i aria-hidden="true" /> {ft(driver.isOnline ? "online" : "offline")}
+          </button>
+          {blocked && <small className="cell-note">{ft("giveTruck")}</small>}
+        </div>
       </td>
       <td data-label={ft("lastGps")}>
         <div>
@@ -70,27 +97,35 @@ function DriverRow({ driver, busy, onCollect, onEdit, onDelete, onMove, onReleas
         </div>
       </td>
       <td data-label={ft("route")} className="route-cell">
+        {total > 0 && (
+          <span className="fill-cell" title={ft("progress")}>
+            <span className="number">{done.length}/{total}</span>
+            <span className="fill-bar" aria-hidden="true"><i className="route-done" style={{ width: `${(done.length / total) * 100}%` }} /></span>
+          </span>
+        )}
         {stops.length === 0 ? <span className="muted">{ft("noStops")}</span> : (
           <ol className="route-stops">
-            {stops.map((id) => <li key={id}><strong>{id}</strong> {tp(bins.find((bin) => bin.id === id)?.location ?? "")} <MoveButton id={id} onClick={() => onMove(id)} /></li>)}
+            {stops.map((id, index) => (
+              <li key={id}>
+                <span className="number">{index + 1}.</span>
+                <span><strong>{id}</strong> {tp(bins.find((bin) => bin.id === id)?.location ?? "")}</span>
+                <MoveButton id={id} onClick={() => onDialog("move", id)} />
+              </li>
+            ))}
           </ol>
         )}
       </td>
-      <td data-label={ft("progress")}>
-        <span className="fill-cell">
-          <span className="number">{done.length}/{total}</span>
-          <span className="fill-bar" aria-hidden="true"><i className="route-done" style={{ width: `${total ? (done.length / total) * 100 : 0}%` }} /></span>
-        </span>
-      </td>
-      <td data-label={ft("action")}>
-        {stops.length > 0
-          ? (
-            <div className="stop-buttons">
-              <button className="button" disabled={busy} onClick={() => onCollect(stops[0])}><Check size={17} aria-hidden="true" /> {ft("mark", { id: stops[0] })}</button>
-              <button className="button" onClick={onRelease}>{t("releaseAll")}</button>
-            </div>
-          )
-          : <span className="muted">-</span>}
+      <td className="actions">
+        <Menu
+          label={t("manage")} name={driver.name}
+          items={[
+            stops.length > 0 && { label: ft("mark", { id: stops[0] }), Icon: Check, disabled: busy, onClick: () => onCollect(stops[0]) },
+            driver.isOnline && { label: t("routeMap"), Icon: Map, onClick: () => { select(driver.id); navigate("/map"); } },
+            { label: t("edit"), Icon: Pencil, onClick: () => onDialog("editDriver", driver) },
+            stops.length > 0 && { label: t("releaseAll"), Icon: Undo2, onClick: () => onDialog("release", driver) },
+            { label: t("delete"), Icon: Trash2, danger: true, onClick: () => onDialog("deleteDriver", driver) },
+          ]}
+        />
       </td>
     </tr>
   );
@@ -100,10 +135,18 @@ export default function FleetPage() {
   const { run } = useData();
   const { fleet, waiting } = useFleet();
   const [busy, setBusy] = useState(false);
-  // { type: "reset", "editDriver", "deleteDriver", "editTruck", "deleteTruck", "move" or "release", item }
+  // { type: "createLogin", "editDriver", "deleteDriver", "editTruck", "deleteTruck", "move" or "release", item }
   const [dialog, setDialog] = useState(null);
+  const open = (type, item) => setDialog({ type, item });
   const close = () => setDialog(null);
   const nobody = !fleet.drivers.some((driver) => driver.isOnline);
+  const onlineFirst = [...fleet.drivers].sort((a, b) => b.isOnline - a.isOnline);
+
+  // The dustbins that lose their driver, for the questions before releasing and deleting.
+  const stopsOf = (driver) => {
+    const { stops } = routeOf(fleet, driver.id);
+    return stops.length > 0 && `${t("assignedStops")}: ${stops.join(", ")}`;
+  };
 
   // The handler can do this for a driver, for example when a phone is broken.
   async function collect(id) {
@@ -114,32 +157,25 @@ export default function FleetPage() {
 
   return (
     <>
-      <header className="page-header">
-        <h1>{ft("fleet")}</h1>
-        <button className="button" onClick={() => setDialog({ type: "reset" })}><RotateCcw size={17} aria-hidden="true" /> {ft("reset")}</button>
-      </header>
+      <header className="page-header"><h1>{ft("fleet")}</h1></header>
       <p className="muted">{ft("intro")}<br />{ft("sample")}</p>
+
+      <Summary />
 
       <section className="panel">
         <h2>{ft("tableTitle")}</h2>
-        <div className="table-wrap">
-          <table className="bins-table fleet-table">
-            <thead>
-              <tr>{["driver", "assignedTruck", "duty", "lastGps", "route", "progress", "action"].map((key) => <th key={key}>{ft(key)}</th>)}</tr>
-            </thead>
-            <tbody>
-              {fleet.drivers.map((driver) => (
-                <DriverRow
-                  key={driver.id} driver={driver} busy={busy} onCollect={collect}
-                  onEdit={() => setDialog({ type: "editDriver", item: driver })}
-                  onDelete={() => setDialog({ type: "deleteDriver", item: driver })}
-                  onMove={(id) => setDialog({ type: "move", item: id })}
-                  onRelease={() => setDialog({ type: "release", item: driver })}
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {fleet.drivers.length === 0 ? <Empty Icon={Users} text={t("nothingYet")} /> : (
+          <div className="table-wrap rows">
+            <table className="card-table fleet-table">
+              <thead>
+                <tr>{["driver", "duty", "lastGps", "route", "action"].map((key) => <th key={key}>{ft(key)}</th>)}</tr>
+              </thead>
+              <tbody>
+                {onlineFirst.map((driver) => <DriverRow key={driver.id} driver={driver} busy={busy} onCollect={collect} onDialog={open} />)}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       {fleet.toCheck.length > 0 && (
@@ -166,11 +202,13 @@ export default function FleetPage() {
       <section className="panel">
         <h2>{ft("waiting", { n: waiting.length })}</h2>
         {nobody && waiting.length > 0 && <p role="status">{ft("nobody")}</p>}
-        {waiting.length === 0 ? <p className="muted">{ft("waitingNone")}</p> : (
-          <ul className="visit-list">
+        {waiting.length === 0 ? <Empty text={ft("waitingNone")} /> : (
+          <ul className="visit-list waiting-list">
             {waiting.map((bin) => (
-              <li key={bin.id}><strong>{bin.id}</strong> {tp(bin.location)}<span className="number">{bin.fillPercentage}%</span> <PriorityLabel priority={bin.priority} />
-                {!nobody && <MoveButton id={bin.id} onClick={() => setDialog({ type: "move", item: bin.id })} />}
+              <li key={bin.id}>
+                <span><strong>{bin.id}</strong> {tp(bin.location)}</span>
+                <span className="number">{bin.fillPercentage}%</span> <PriorityLabel priority={bin.priority} />
+                {!nobody && <MoveButton id={bin.id} onClick={() => open("move", bin.id)} />}
               </li>
             ))}
           </ul>
@@ -179,34 +217,37 @@ export default function FleetPage() {
 
       <section className="panel">
         <h2>{t("trucks")}</h2>
-        <ul className="visit-list truck-list">
-          {fleet.trucks.map((truck) => (
-            <li key={truck.id}>
-              <strong dir="ltr">{truck.plate}</strong> <span className="muted">{driverOfTruck(fleet, truck.id)?.name}</span>
-              <span className="actions">
-                <button className="icon-button" aria-label={`${t("edit")}: ${truck.plate}`} title={t("edit")} onClick={() => setDialog({ type: "editTruck", item: truck })}><Pencil size={18} /></button>
-                <button className="icon-button" aria-label={`${t("delete")}: ${truck.plate}`} title={t("delete")} onClick={() => setDialog({ type: "deleteTruck", item: truck })}><Trash2 size={18} /></button>
-              </span>
-            </li>
-          ))}
-        </ul>
+        {fleet.trucks.length === 0 ? <Empty Icon={Truck} text={t("nothingYet")} /> : (
+          <ul className="visit-list truck-list">
+            {fleet.trucks.map((truck) => (
+              <li key={truck.id}>
+                <span><strong dir="ltr">{truck.plate}</strong> <span className="muted">{driverOfTruck(fleet, truck.id)?.name}</span></span>
+                <span className="button-row">
+                  <button className="button small" aria-label={`${t("edit")}: ${truck.plate}`} onClick={() => open("editTruck", truck)}><Pencil size={16} aria-hidden="true" /> {t("edit")}</button>
+                  <button className="button small" aria-label={`${t("delete")}: ${truck.plate}`} onClick={() => open("deleteTruck", truck)}><Trash2 size={16} aria-hidden="true" /> {t("delete")}</button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <FleetForms />
 
+      {dialog?.type === "createLogin" && <EditDriver driver={dialog.item} loginOnly onClose={close} />}
       {dialog?.type === "editDriver" && <EditDriver driver={dialog.item} onClose={close} />}
       {dialog?.type === "editTruck" && <EditTruck truck={dialog.item} onClose={close} />}
       {dialog?.type === "move" && <MoveStop binId={dialog.item} onClose={close} />}
       {dialog?.type === "release" && (
         <ConfirmDialog
-          title={t("releaseAll")} text={t("releaseAllText", { name: dialog.item.name })} action={t("releaseAll")}
+          title={t("releaseAll")} text={t("releaseAllText", { name: dialog.item.name })} detail={stopsOf(dialog.item)} action={t("releaseAll")}
           onConfirm={() => run(() => api.releaseAllStops(dialog.item.id), t("savedToast", { id: dialog.item.name }))}
           onClose={close}
         />
       )}
       {dialog?.type === "deleteDriver" && (
         <ConfirmDialog
-          title={t("deleteItem", { x: dialog.item.name })} text={t("deleteDriverText")} action={t("delete")}
+          title={t("deleteItem", { x: dialog.item.name })} text={t("deleteDriverText")} detail={stopsOf(dialog.item)} action={t("delete")}
           onConfirm={() => run(() => api.deleteDriver(dialog.item.id), t("deletedToast", { id: dialog.item.name }))}
           onClose={close}
         />
@@ -214,14 +255,8 @@ export default function FleetPage() {
       {dialog?.type === "deleteTruck" && (
         <ConfirmDialog
           title={t("deleteItem", { x: dialog.item.plate })} text={t("deleteText", { id: dialog.item.plate })} action={t("delete")}
+          detail={driverOfTruck(fleet, dialog.item.id) && `${t("roleDriver")}: ${driverOfTruck(fleet, dialog.item.id).name}`}
           onConfirm={() => run(() => api.deleteTruck(dialog.item.id), t("deletedToast", { id: dialog.item.plate }))}
-          onClose={close}
-        />
-      )}
-      {dialog?.type === "reset" && (
-        <ConfirmDialog
-          title={ft("resetAsk")} text={`${ft("resetText")} ${t("resetNote")}`} action={ft("reset")}
-          onConfirm={() => run(api.resetFleet, ft("resetDone"))}
           onClose={close}
         />
       )}

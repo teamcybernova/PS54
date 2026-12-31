@@ -1,30 +1,38 @@
 // The only screen of a driver: duty switch, their own stops and their own map.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Languages, LogOut, MapPin, Truck } from "lucide-react";
+import { Check, ChevronDown, CircleCheck, Coffee, Languages, LogOut, MapPin, MapPinOff, Navigation, Truck } from "lucide-react";
 import logo from "../assets/logo-white.png";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import Countdown from "../components/Countdown.jsx";
 import { PriorityLabel } from "../components/Labels.jsx";
 import RouteMap from "../components/RouteMap.jsx";
+import { Empty, Loading } from "../components/States.jsx";
 import Toast from "../components/Toast.jsx";
 import * as api from "../services/api.js";
 import { useAuth } from "../services/AuthContext.jsx";
 import { useData } from "../services/DataContext.jsx";
 import { useLocationSharing } from "../services/LocationContext.jsx";
 import { pointOf } from "../fleet/fleet.js";
-import { t, tp } from "../i18n/index.js";
+import { LANGUAGES, t, tp } from "../i18n/index.js";
 
 const POSITION_EVERY = 30_000; // milliseconds
+const PAUSE_AFTER_COLLECT = 800; // milliseconds, so a double tap never collects the next stop too
 
-export default function DriverPage({ onChangeLanguage }) {
+const directions = ({ latitude, longitude }) =>
+  `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}&travelmode=driving`;
+
+export default function DriverPage({ language, onChangeLanguage }) {
   const { ready, error, refresh } = useData();
   const { logout } = useAuth();
+  const languageName = LANGUAGES.find(({ code }) => code === language)?.native ?? "English";
   return (
     <div className="driver-page">
       <header className="driver-bar">
-        <img src={logo} alt="" width="44" height="44" />
+        <img src={logo} alt="" width="40" height="40" />
         <strong>CivicLoop</strong>
-        <button onClick={onChangeLanguage} aria-label={t("changeLanguage")} title={t("changeLanguage")}><Languages size={22} aria-hidden="true" /></button>
+        <button onClick={onChangeLanguage} aria-label={`${t("changeLanguage")}: ${languageName}`} title={t("changeLanguage")}>
+          <Languages size={20} aria-hidden="true" /> {languageName}
+        </button>
         <button onClick={logout}><LogOut size={20} aria-hidden="true" /> {t("logOut")}</button>
       </header>
       <main>
@@ -34,11 +42,58 @@ export default function DriverPage({ onChangeLanguage }) {
             <button className="button" onClick={refresh}>{t("tryAgain")}</button>
           </div>
         )}
-        {!ready && !error && <p className="muted">{t("loading")}</p>}
+        {!ready && !error && <Loading />}
         {ready && <MyRoute />}
       </main>
       <Toast />
     </div>
+  );
+}
+
+// Says whether GPS works. If not: a button to turn it on. If that does not help, how to allow it.
+function GpsStatus() {
+  const { status, position, blocked, share } = useLocationSharing();
+  const [tried, setTried] = useState(false);
+  if (position) return <p className="muted"><MapPin size={16} aria-hidden="true" /> {t("gpsOn")}</p>;
+
+  const help = status === "insecure" ? "gpsInsecure" : blocked ? "gpsBlocked" : status === "unavailable" ? "gpsUnavailable" : null;
+  return (
+    <div className="gps-off">
+      <p><MapPinOff size={16} aria-hidden="true" /> {t("gpsOff")}</p>
+      <div role="status">{help && (tried || status === "insecure") && <p className="muted">{t(help)}</p>}</div>
+      {status !== "insecure" && (
+        <button className="button" onClick={() => { setTried(true); share(); }}><MapPin size={18} aria-hidden="true" /> {t("turnOnGps")}</button>
+      )}
+    </div>
+  );
+}
+
+function StopButtons({ bin, busy, onCollect, primary }) {
+  return (
+    <div className="stop-actions">
+      <a className="button" href={directions(bin)} target="_blank" rel="noreferrer" aria-label={`${t("navigate")}: ${bin.id}`}>
+        <Navigation size={18} aria-hidden="true" /> {t("navigate")}
+      </a>
+      <button
+        className={primary ? "button primary" : "button"} disabled={busy}
+        aria-label={`${t("markCollected")}: ${bin.id}`} onClick={() => onCollect(bin)}
+      >
+        <Check size={18} aria-hidden="true" /> {t("markCollected")}
+      </button>
+    </div>
+  );
+}
+
+function StopName({ bin, number }) {
+  return (
+    <>
+      <span className={`route-pin ${bin.priority.toLowerCase()}`}>{number}</span>
+      <span className="stop-name">
+        <strong>{tp(bin.location)}</strong>
+        <span>{bin.id} · <span className="number">{bin.fillPercentage}%</span></span>
+      </span>
+      <PriorityLabel priority={bin.priority} />
+    </>
   );
 }
 
@@ -49,6 +104,8 @@ function MyRoute() {
   const [busy, setBusy] = useState(false);
   const [far, setFar] = useState(null); // { bin, distanceM } while the driver is asked to confirm
   const { isOnline } = driver;
+  const total = done.length + stops.length;
+  const [next, ...later] = stops;
 
   // While on duty, this device's position goes to the backend: at once, then every 30 seconds.
   const latest = useRef(position);
@@ -72,14 +129,25 @@ function MyRoute() {
 
   async function collect(bin, confirmed) {
     setBusy(true);
+    const pause = new Promise((resolve) => setTimeout(resolve, PAUSE_AFTER_COLLECT));
     try {
-      await api.collectStop(bin.id, position, confirmed);
-      setToast({ text: t("collectedToast", { id: bin.id }) });
+      const { undoSeconds } = await api.collectStop(bin.id, position, confirmed);
+      setToast({
+        text: t("collectedToast", { id: bin.id }), seconds: undoSeconds,
+        action: { label: t("undo"), onClick: () => undo(bin) },
+      });
     } catch (problem) {
       if (problem.code === "farAway") setFar({ bin, distanceM: problem.distanceM });
       else setToast({ text: problem.message, isError: true });
     }
-    await refresh(); // also after an error: the handler may have moved this stop
+    await Promise.all([refresh(), pause]); // also after an error: the handler may have moved this stop
+    setBusy(false);
+  }
+
+  async function undo(bin) {
+    setBusy(true);
+    await run(() => api.undoCollect(bin.id), t("undone", { id: bin.id }));
+    await refresh();
     setBusy(false);
   }
 
@@ -90,49 +158,67 @@ function MyRoute() {
         {!error && <Countdown />}
       </div>
 
-      <section className="panel duty-panel">
-        <button
-          role="switch" className="duty-switch" aria-checked={isOnline} disabled={busy || (!isOnline && !plate)}
-          onClick={toggleDuty}
-        >
-          <i aria-hidden="true" /> {t(isOnline ? "dutyOn" : "dutyOff")}
-        </button>
-        <p>{plate ? <><Truck size={18} aria-hidden="true" /> <span dir="ltr">{plate}</span></> : t("needTruck")}</p>
-        {isOnline && <p className="muted"><MapPin size={16} aria-hidden="true" /> {t(position ? "gpsOn" : "gpsOff")}</p>}
-      </section>
-
       <div className="driver-layout">
-        <section className="panel">
-          <div className="panel-header">
-            <h2>{t("myStops")}</h2>
-            <span className="number">{done.length}/{done.length + stops.length}</span>
-          </div>
-          {stops.length === 0 ? <p className="muted">{t(isOnline ? "noStopsOn" : "noStopsOff")}</p> : (
-            <ol className="my-stops">
-              {stops.map((bin, index) => (
-                <li key={bin.id}>
-                  <span className={`route-pin ${bin.priority.toLowerCase()}`}>{index + 1}</span>
-                  <div>
-                    <strong>{tp(bin.location)}</strong>
-                    <span>{bin.id} · <span className="number">{bin.fillPercentage}%</span></span>
-                  </div>
-                  <PriorityLabel priority={bin.priority} />
-                  <button
-                    className={index === 0 ? "button primary" : "button"} disabled={busy}
-                    aria-label={`${t("markCollected")}: ${bin.id}`} onClick={() => collect(bin)}
-                  >
-                    <Check size={18} aria-hidden="true" /> {t("markCollected")}
-                  </button>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
+        <div className="driver-column">
+          <section className="panel duty-panel">
+            <div className="duty-line">
+              <button
+                role="switch" className="duty-switch" aria-checked={isOnline} disabled={busy || (!isOnline && !plate)}
+                onClick={toggleDuty}
+              >
+                <i aria-hidden="true" /> {t(isOnline ? "dutyOn" : "dutyOff")}
+              </button>
+              <p>{plate ? <><Truck size={18} aria-hidden="true" /> <span dir="ltr">{plate}</span></> : t("needTruck")}</p>
+            </div>
+            <GpsStatus />
+          </section>
 
-        <section className="panel">
+          {total > 0 && (
+            <section className="panel progress-panel">
+              <p id="progress-text"><strong>{t("progressText", { x: done.length, y: total })}</strong></p>
+              <progress aria-labelledby="progress-text" value={done.length} max={total} />
+            </section>
+          )}
+
+          {next ? (
+            <section className="panel next-stop">
+              <h2>{t("nextStop")}</h2>
+              <div className="stop-line"><StopName bin={next} number={1} /></div>
+              <StopButtons bin={next} busy={busy} onCollect={collect} primary />
+            </section>
+          ) : (
+            <section className="panel">
+              <h2>{t("myStops")}</h2>
+              {!isOnline
+                ? <Empty Icon={Coffee} text={t("noStopsOff")} />
+                : <Empty Icon={CircleCheck} text={done.length > 0 ? `${t("allDone")} ${t("noStopsOn")}` : t("noStopsOn")} />}
+            </section>
+          )}
+
+          {later.length > 0 && (
+            <section className="panel">
+              <div className="panel-header"><h2>{t("laterStops")}</h2><span className="number">{later.length}</span></div>
+              <ol className="later-stops">
+                {later.map((bin, index) => (
+                  <li key={bin.id}>
+                    <details name="later-stop">
+                      <summary className="stop-line">
+                        <StopName bin={bin} number={index + 2} />
+                        <ChevronDown className="chevron" size={18} aria-hidden="true" />
+                      </summary>
+                      <StopButtons bin={bin} busy={busy} onCollect={collect} />
+                    </details>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+        </div>
+
+        <section className="panel driver-map">
           <div className="panel-header">
             <h2>{t("routeMap")}</h2>
-            {route && <span>{t("km", { x: route.distanceKm })}</span>}
+            {route && <span className="number">{t("km", { x: route.distanceKm })}</span>}
           </div>
           <RouteMap bins={stops} depot={depot} me={position} driver={onMap} onRouteReady={setRoute} />
         </section>

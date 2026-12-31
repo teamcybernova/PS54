@@ -1,12 +1,12 @@
 // Trucks, drivers, duty and what a driver does with a stop.
 import { db, inTransaction } from "../database/db.js";
-import { FAR_FROM_BIN_METRES, GPS_FRESH_MINUTES } from "../config.js";
+import { FAR_FROM_BIN_METRES, GPS_FRESH_MINUTES, UNDO_SECONDS, UNDO_EXTRA_SECONDS } from "../config.js";
 import { distanceKm } from "../../frontend/src/services/collectionOrder.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { nearestArea } from "./dispatch.js";
 import { getAllBins, getBin, updateBin } from "./binService.js";
 import {
-  assignWaitingBins, completedOf, forgetReleased, giveStop, ownerOf, releaseStops, stopsOf,
+  assignWaitingBins, completedOf, forgetReleased, giveStop, lockAgain, ownerOf, releaseStops, stopsOf,
 } from "./assignmentService.js";
 import { checkNewPassword, checkUsername, hashPassword, saveDriverAccount } from "./authService.js";
 
@@ -181,7 +181,7 @@ export function savePosition(id, point) {
 
 // A driver collects one of their own stops. If GPS shows them far away, they must confirm.
 export function collectStop(driverId, binId, { point, confirmed }) {
-  return inTransaction(() => {
+  const { bin, undo } = inTransaction(() => {
     const old = getBin(binId);
     if (ownerOf(old.id) !== driverId) fail(403, "notYourStop", "This dustbin is not on your route.");
     const driver = getDriver(driverId);
@@ -195,6 +195,7 @@ export function collectStop(driverId, binId, { point, confirmed }) {
       throw error;
     }
 
+    const stop = db.prepare("SELECT * FROM assignments WHERE binId = ?").get(old.id);
     const bin = updateBin(old.id, { status: "Collected", fillPercentage: 0 }, { distanceM, needsCheck: isFar });
     if (point) {
       savePosition(driverId, point);
@@ -203,8 +204,51 @@ export function collectStop(driverId, binId, { point, confirmed }) {
       db.prepare("UPDATE drivers SET lat = ?, lng = ?, area = ?, lastSeenAt = ? WHERE id = ?")
         .run(bin.latitude, bin.longitude, bin.location, now(), driverId);
     }
-    return bin;
+    return { bin, undo: { stop, fillPercentage: old.fillPercentage, driver, ...latestRows(bin.id) } };
   });
+  undos.set(bin.id, { ...undo, until: Date.now() + (UNDO_SECONDS + UNDO_EXTRA_SECONDS) * 1000 });
+  return { ...bin, undoSeconds: UNDO_SECONDS };
+}
+
+// What is needed to undo the latest collection of each dustbin. It is only kept in memory:
+// after a restart of the backend it is simply too late to undo.
+const undos = new Map();
+
+// The newest history rows of a dustbin. If they changed, something else happened to it since.
+const latestRows = (binId) => ({
+  completed: db.prepare("SELECT MAX(number) AS number FROM completedStops WHERE binId = ?").get(binId).number,
+  collection: db.prepare("SELECT MAX(number) AS number FROM collections WHERE binId = ?").get(binId).number,
+});
+
+// Puts everything back as if the driver never pressed "Mark as collected": the waste, the lock,
+// the progress and the history. Refused if the dustbin has changed hands or was collected again.
+export function undoCollect(driverId, binId) {
+  for (const [id, { until }] of undos) if (until < Date.now()) undos.delete(id);
+  const id = binId.toUpperCase();
+  const undo = undos.get(id);
+  if (undo?.stop.driverId !== driverId) fail(409, "undoTooLate", "It is too late to undo this.");
+
+  const bin = inTransaction(() => {
+    const current = getBin(id);
+    const { completed, collection } = latestRows(id);
+    const changed = completed !== undo.completed || collection !== undo.collection
+      || ownerOf(id) !== null || current.status === "Collection Required";
+    if (changed) fail(409, "undoTooLate", "It is too late to undo this.");
+
+    db.prepare("DELETE FROM completedStops WHERE number = ?").run(completed);
+    db.prepare("DELETE FROM collections WHERE number = ?").run(collection);
+    // The lock comes first, so nobody else can be given the dustbin in between.
+    lockAgain(undo.stop);
+    // Without GPS, collecting moved the driver to this dustbin. Move them back.
+    const { lat, lng, area, lastSeenAt, gpsAt } = undo.driver;
+    db.prepare("UPDATE drivers SET lat = ?, lng = ?, area = ?, lastSeenAt = ? WHERE id = ? AND gpsAt IS ?")
+      .run(lat, lng, area, lastSeenAt, driverId, gpsAt);
+    // Waste that the sensor added in these seconds is kept.
+    const fillPercentage = Math.min(100, undo.fillPercentage + current.fillPercentage);
+    return updateBin(id, { status: "Collection Required", fillPercentage });
+  });
+  undos.delete(id);
+  return bin;
 }
 
 // ---- The handler moves stops ----

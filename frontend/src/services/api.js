@@ -3,7 +3,7 @@ import { ft } from "../fleet/text.js";
 import { t } from "../i18n/index.js";
 
 // The backend sends a short code with these errors, so they can be shown in the user's language.
-const IN_APP = ["wrongLogin", "tooManyTries", "loginNeeded", "notYourStop", "badUsername", "badPassword", "usernameUsed"];
+const IN_APP = ["wrongLogin", "tooManyTries", "loginNeeded", "notYourStop", "badUsername", "badPassword", "usernameUsed", "undoTooLate"];
 const IN_FLEET = ["needsPlate", "plateUsed", "needsName", "needsPlace", "needsTruck", "needsDriver", "truckUsed", "onDuty"];
 const errorText = ({ error, code }) => (code === "badMinutes" ? t("sensorNote") : IN_APP.includes(code) ? t(code) : IN_FLEET.includes(code) ? ft(code) : error);
 
@@ -77,6 +77,7 @@ export const resetFleet = () => request("/fleet/reset", "POST");
 export const setMyDuty = (isOnline, position) => request("/my/duty", "PUT", { isOnline, ...position });
 export const saveMyPosition = (position) => request("/my/position", "PUT", position);
 export const collectStop = (id, position, confirmed) => request(`/my/stops/${id}/collect`, "POST", { ...position, confirmed });
+export const undoCollect = (id) => request(`/my/stops/${id}/undo`, "POST");
 
 export const saveLocation = (deviceId, place) => request(`/locations/${deviceId}`, "PUT", place);
 export const deleteLocation = (deviceId) => request(`/locations/${deviceId}`, "DELETE");

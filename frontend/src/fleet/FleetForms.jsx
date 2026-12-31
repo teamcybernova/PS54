@@ -75,25 +75,33 @@ function LoginFields({ bind, hint }) {
   );
 }
 
-export function EditDriver({ driver, onClose }) {
+// loginOnly: just the username and password, for a driver who has no login yet.
+export function EditDriver({ driver, loginOnly, onClose }) {
   const { setToast } = useData();
   const form = useForm(
     { name: driver.name, truckId: driver.assignedTruckId ?? "", username: driver.username ?? "", password: "" },
     // Only what was changed: an unchanged username must not look like a new login.
-    ({ name, truckId, username, password }) => api.editDriver(driver.id, {
-      name, truckId: truckId || null, password: password || undefined,
-      username: username.trim() === (driver.username ?? "") ? undefined : username.trim(),
-    }),
+    ({ name, truckId, username, password }) => {
+      if (loginOnly && !(username.trim() && password)) throw new Error(t("enterLogin"));
+      return api.editDriver(driver.id, {
+        ...(!loginOnly && { name, truckId: truckId || null }), password: password || undefined,
+        username: username.trim() === (driver.username ?? "") ? undefined : username.trim(),
+      });
+    },
     ({ name }) => { setToast({ text: t("savedToast", { id: name.trim() }) }); onClose(); }
   );
   return (
-    <Dialog title={`${t("edit")}: ${driver.name}`} onClose={onClose}>
+    <Dialog title={`${t(loginOnly ? "createLogin" : "edit")}: ${driver.name}`} onClose={onClose}>
       <form onSubmit={form.submit} noValidate>
-        <label className="field">{ft("name")}<input maxLength={40} {...form.bind("name")} /></label>
-        <label className="field">
-          {ft("truck")}
-          <select {...form.bind("truckId")}><option value="">{ft("noTruck")}</option><TruckOptions driverId={driver.id} /></select>
-        </label>
+        {!loginOnly && (
+          <>
+            <label className="field">{ft("name")}<input maxLength={40} {...form.bind("name")} /></label>
+            <label className="field">
+              {ft("truck")}
+              <select {...form.bind("truckId")}><option value="">{ft("noTruck")}</option><TruckOptions driverId={driver.id} /></select>
+            </label>
+          </>
+        )}
         <LoginFields bind={form.bind} hint={driver.username && t("passwordHint")} />
         {form.error}
         <DialogButtons busy={form.busy} onClose={onClose} />
@@ -139,6 +147,7 @@ export function MoveStop({ binId, onClose }) {
           {owner && <option value="">{t("anyDriver")}</option>}
           {others.map((driver) => <option key={driver.id} value={driver.id}>{driver.name}</option>)}
         </select>
+        {owner && !form.values.driverId && <p>{t("releaseOneText", { id: binId, name: owner.name })}</p>}
         {form.error}
         <DialogButtons busy={form.busy} onClose={onClose} />
       </form>

@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowDown, ArrowUp, ArrowUpDown, Eye, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Eye, Pencil, Plus, Search, SearchX, Trash2 } from "lucide-react";
 import BinForm from "../components/BinForm.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import { PriorityLabel, StatusLabel } from "../components/Labels.jsx";
+import { Empty } from "../components/States.jsx";
 import { formatTime } from "../services/format.js";
 import { useData } from "../services/DataContext.jsx";
 import { deleteBin } from "../services/api.js";
@@ -93,17 +94,16 @@ export default function Bins() {
       {shown.length === 0 ? (
         <div className="panel">
           {bins.length === 0 ? (
-            <p>{t("noBins")}</p>
+            <Empty Icon={Trash2} text={t("noBins")} />
           ) : (
-            <>
-              <p>{t("noMatch")}</p>
+            <Empty Icon={SearchX} text={t("noMatch")}>
               <button className="button" onClick={() => setParams({})}>{t("clearFilters")}</button>
-            </>
+            </Empty>
           )}
         </div>
       ) : (
-        <div className="table-wrap">
-          <table className="bins-table">
+        <div className="table-wrap rows">
+          <table className="card-table bins-table">
             <thead>
               <tr>
                 <th>{t("id")}</th>
