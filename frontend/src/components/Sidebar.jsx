@@ -19,7 +19,8 @@ const links = [
 ];
 
 export default function Sidebar({ onChangeLanguage }) {
-  const { run } = useData();
+  const { run, bins = [] } = useData();
+  const real = bins.filter((bin) => bin.sensor.type === "real").map((bin) => bin.id);
   const { logout } = useAuth();
   const [asking, setAsking] = useState(false);
 
@@ -41,7 +42,7 @@ export default function Sidebar({ onChangeLanguage }) {
         ))}
       </nav>
       <div className="sidebar-note">
-        <p>{t("simulatedNote")}</p>
+        <p>{real.length > 0 ? t("realNote", { ids: real.join(", ") }) : t("simulatedNote")}</p>
         <button onClick={onChangeLanguage} title={t("changeLanguage")}>
           <Languages size={16} aria-hidden="true" /> {t("changeLanguage")}
         </button>

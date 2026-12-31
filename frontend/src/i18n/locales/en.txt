@@ -175,3 +175,28 @@ All stops are collected. Well done!
 Truck
 Stop
 Nothing here yet. Add the first one below.
+Sensor
+Simulated sensor
+Real sensor (ESP32)
+Online
+Offline
+No usable reading
+Waiting for the first reading
+Last reading
+Distance when empty (cm)
+Distance when full (cm)
+Connect a real sensor
+Enter 2 to 400 cm. “Empty” must be at least 10 cm more than “full”.
+Device key
+Copy this key into the ESP32 program now. It is shown only once.
+New key
+The old key stops working at once. The ESP32 needs the new one.
+Remove sensor
+{id} becomes a simulated dustbin again. The device key stops working.
+Copy
+Copied
+Reading history
+Readings ignored as impossible or strange: {n}
+No readings yet.
+Real sensor: {ids}. All other fill levels are simulated.
+This dustbin has a real sensor. Only the sensor changes its level.

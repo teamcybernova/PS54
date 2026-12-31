@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ArrowDown, ArrowUp, ArrowUpDown, Eye, Pencil, Plus, Search, SearchX, Trash2 } from "lucide-react";
 import BinForm from "../components/BinForm.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
-import { PriorityLabel, StatusLabel } from "../components/Labels.jsx";
+import { PriorityLabel, SensorState, StatusLabel } from "../components/Labels.jsx";
 import { Empty } from "../components/States.jsx";
 import { formatTime } from "../services/format.js";
 import { useData } from "../services/DataContext.jsx";
@@ -124,7 +124,7 @@ export default function Bins() {
               {shown.map((bin) => (
                 <tr key={bin.id}>
                   <td data-label={t("id")}><Link to={`/bins/${bin.id}`}>{bin.id}</Link></td>
-                  <td data-label={t("location")}>{tp(bin.location)}</td>
+                  <td data-label={t("location")}><span>{tp(bin.location)} <SensorState sensor={bin.sensor} /></span></td>
                   <td data-label={t("fillLevel")}>
                     <span className="fill-cell">
                       <span className="number">{bin.fillPercentage}%</span>

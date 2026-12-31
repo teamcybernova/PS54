@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import authRoutes from "./routes/authRoutes.js";
 import binRoutes from "./routes/binRoutes.js";
+import ingestRoutes from "./routes/ingestRoutes.js";
 import fleetRoutes from "./routes/fleetRoutes.js";
 import locationRoutes from "./routes/locationRoutes.js";
 import myRoutes from "./routes/myRoutes.js";
@@ -23,6 +24,7 @@ app.use(addUser);
 
 // Each route file says which logins may use it.
 app.use("/api/auth", authRoutes);
+app.use("/api/ingest", ingestRoutes);
 app.use("/api/my", myRoutes);
 app.use("/api/fleet", fleetRoutes);
 app.use("/api/bins", binRoutes);

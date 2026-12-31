@@ -22,7 +22,9 @@ passwordHint badUsername badPassword usernameUsed noLogin deleteItem deleteDrive
 moveStop anyDriver releaseAll releaseAllText toCheck checked
 settings sensorInterval sensorNote simulateNow simulateDone resetNote
 manage reassign createLogin driversOnline assignedStops waitingBins collectedToday navigate nextStop laterStops undo undone
-undoTooLate progressText turnOnGps gpsBlocked gpsInsecure gpsUnavailable allDone releaseOneText truck stop nothingYet`.split(/\s+/);
+undoTooLate progressText turnOnGps gpsBlocked gpsInsecure gpsUnavailable allDone releaseOneText truck stop nothingYet
+sensor sensorSimulated sensorReal sensorOnline sensorOffline sensorFaulty sensorWaiting lastReading emptyCm fullCm connectSensor badDistances
+deviceKey keyOnce newKey newKeyText removeSensor removeSensorText copy copied history ignoredReadings noReadings realNote realSensor`.split(/\s+/);
 
 // In alphabetical order of the English name.
 export const LANGUAGES = [

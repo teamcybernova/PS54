@@ -42,6 +42,21 @@ export const SENSOR_MINUTES_MIN = 1;
 export const SENSOR_MINUTES_MAX = 60;
 export const SENSOR_MAX_RISE = 25;
 
+// REAL SENSORS (ESP32 with an ultrasonic sensor, see docs/SENSOR_SETUP.md)
+// Distances in cm that the sensor can measure. HC-SR04: 2 to 400.
+export const SENSOR_MIN_CM = 2;
+export const SENSOR_MAX_CM = 400;
+export const SENSOR_MIN_RANGE_CM = 10; // "empty" and "full" must differ by at least this much
+export const SENSOR_TOLERANCE_CM = 10; // farther than "empty" by more than this is ignored
+// A level that differs more than SENSOR_JUMP from the last one counts only when the next
+// reading is within SENSOR_CONFIRM_WITHIN of it.
+export const SENSOR_JUMP = 25;
+export const SENSOR_CONFIRM_WITHIN = 10;
+export const SENSOR_OFFLINE_MINUTES = 3;
+export const INGEST_MIN_SECONDS = 3;
+export const INGEST_WRONG_KEYS = 30; // from one address in 15 minutes
+export const READINGS_KEEP_DAYS = 30;
+
 // PICKUP DETECTION
 // A sensor knows the bin was emptied when its level falls by at least
 // PICKUP_MIN_DROP percent and ends at PICKUP_MAX_LEFT percent or lower.

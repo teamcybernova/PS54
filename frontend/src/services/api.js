@@ -3,7 +3,8 @@ import { ft } from "../fleet/text.js";
 import { t } from "../i18n/index.js";
 
 // The backend sends a short code with these errors, so they can be shown in the user's language.
-const IN_APP = ["wrongLogin", "tooManyTries", "loginNeeded", "notYourStop", "badUsername", "badPassword", "usernameUsed", "undoTooLate"];
+const IN_APP = ["wrongLogin", "tooManyTries", "loginNeeded", "notYourStop", "badUsername", "badPassword", "usernameUsed", "undoTooLate",
+  "realSensor", "badDistances"];
 const IN_FLEET = ["needsPlate", "plateUsed", "needsName", "needsPlace", "needsTruck", "needsDriver", "truckUsed", "onDuty"];
 const errorText = ({ error, code }) => (code === "badMinutes" ? t("sensorNote") : IN_APP.includes(code) ? t(code) : IN_FLEET.includes(code) ? ft(code) : error);
 
@@ -59,6 +60,11 @@ export const deleteBin = (id) => request(`/bins/${id}`, "DELETE");
 export const setFill = (id, fillPercentage) => request(`/bins/${id}/fill`, "PATCH", { fillPercentage });
 export const setStatus = (id, status) =>
   request(`/bins/${id}/status`, "PATCH", { status, emptyBin: status === "Collected" });
+
+export const getReadings = (id) => request(`/bins/${id}/readings`);
+export const saveSensor = (id, distances) => request(`/bins/${id}/sensor`, "PUT", distances); // the answer has the key only the first time
+export const newSensorKey = (id) => request(`/bins/${id}/sensor/key`, "POST");
+export const removeSensor = (id) => request(`/bins/${id}/sensor`, "DELETE");
 
 export const addTruck = (truck) => request("/fleet/trucks", "POST", truck);
 export const editTruck = (id, changes) => request(`/fleet/trucks/${id}`, "PUT", changes);

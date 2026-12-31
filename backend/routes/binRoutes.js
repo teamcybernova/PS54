@@ -1,5 +1,6 @@
 import { Router } from "express";
 import * as bin from "../controllers/binController.js";
+import * as sensor from "../controllers/sensorController.js";
 import { allow } from "../middleware/auth.js";
 import {
   validateNewBin, validateBinChanges, validateFill, validateStatus, validateFilters,
@@ -16,5 +17,10 @@ router.delete("/:id", bin.remove);
 
 router.patch("/:id/fill", validateFill, bin.update);
 router.patch("/:id/status", validateStatus, bin.updateStatus);
+
+router.get("/:id/readings", sensor.readings);
+router.put("/:id/sensor", sensor.save);
+router.post("/:id/sensor/key", sensor.newKey);
+router.delete("/:id/sensor", sensor.remove);
 
 export default router;

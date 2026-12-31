@@ -4,6 +4,7 @@ import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
 import BinForm from "../components/BinForm.jsx";
 import BinGauge from "../components/BinGauge.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
+import SensorPanel, { ReadingHistory } from "../components/SensorPanel.jsx";
 import { PriorityLabel, StatusLabel } from "../components/Labels.jsx";
 import { formatTime } from "../services/format.js";
 import { useData } from "../services/DataContext.jsx";
@@ -61,7 +62,9 @@ export default function BinDetails() {
           </div>
           <p className="muted">{t("collectedHint")}</p>
         </div>
+        <SensorPanel bin={bin} />
       </div>
+      <ReadingHistory bin={bin} />
 
       {dialog === "edit" && <BinForm bin={bin} onClose={() => setDialog(null)} />}
       {dialog === "delete" && (

@@ -2,6 +2,7 @@
 import { db, inTransaction } from "../database/db.js";
 import { assignWaitingBins, completeStop, ownerOf, unlock } from "./assignmentService.js";
 import { calculatePriority } from "./priorityService.js";
+import { addReading } from "./readingService.js";
 import { COLLECTION_REQUIRED_AT, PICKUP_MIN_DROP, PICKUP_MAX_LEFT } from "../config.js";
 import { AppError } from "../middleware/errorHandler.js";
 
@@ -22,6 +23,9 @@ export function getBin(id) {
   return bin;
 }
 
+// A dustbin with a real sensor. Only that sensor may change its level.
+export const isReal = (id) => Boolean(db.prepare("SELECT 1 FROM devices WHERE binId = ?").get(id));
+
 export function createBin(input) {
   const id = input.id ?? nextId();
   if (db.prepare("SELECT 1 FROM bins WHERE id = ?").get(id)) {
@@ -41,14 +45,15 @@ export function createBin(input) {
     `INSERT INTO bins VALUES
      (:id, :location, :latitude, :longitude, :fillPercentage, :priority, :status, :lastUpdated)`
   ).run(bin);
+  addReading(id, bin.fillPercentage, "manual");
   assignWaitingBins();
   return getBin(id);
 }
 
-// stop: what completeStop saves about a driver's collection.
-export function updateBin(id, changes, stop) {
+// details: { source, distanceCm } of a reading, and { distanceM, needsCheck } of a driver's collection.
+export function updateBin(id, changes, details) {
   return inTransaction(() => {
-    const bin = changeBin(id, changes, stop);
+    const bin = changeBin(id, changes, details);
     assignWaitingBins(); // it may be full now
     return bin;
   });
@@ -56,8 +61,11 @@ export function updateBin(id, changes, stop) {
 
 // Every change to a bin goes through here, so the priority, the timestamp
 // and the driver's route can never be forgotten.
-function changeBin(id, changes, stop) {
+function changeBin(id, changes, { source = "manual", distanceCm, ...stop } = {}) {
   const old = getBin(id);
+  if (isReal(old.id) && source !== "sensor" && "fillPercentage" in changes) {
+    throw new AppError(409, `Dustbin ${old.id} has a real sensor. Only the sensor can change its level.`, undefined, "realSensor");
+  }
   const driverId = ownerOf(old.id);
   const bin = { ...old, ...changes, id: old.id };
 
@@ -75,6 +83,7 @@ function changeBin(id, changes, stop) {
        lastUpdated = :lastUpdated
      WHERE id = :binId`
   ).run({ ...rest, binId });
+  if ("fillPercentage" in changes) addReading(binId, bin.fillPercentage, source, { distanceCm });
 
   if (driverId && bin.status === "Collected") completeStop(bin, driverId, stop);
   else if (driverId && bin.status !== "Collection Required") unlock(bin.id); // the handler cancelled it
@@ -96,14 +105,15 @@ export function deleteBin(id) {
   return bin;
 }
 
-// Pretends time has passed: every bin gains between min% and max% waste.
-export function simulateAll(min = 3, max = 15) {
+// Pretends time has passed: every simulated bin gains between min% and max% waste.
+export function simulateAll(min = 3, max = 15, source = "demo") {
   return inTransaction(() => {
     const changed = getAllBins().map((bin) => {
-      if (bin.fillPercentage >= 100) return bin;
-      const added = min + Math.floor(Math.random() * (max - min + 1));
-      if (added === 0) return bin;
-      return changeBin(bin.id, { fillPercentage: Math.min(100, bin.fillPercentage + added) });
+      if (isReal(bin.id)) return bin;
+      const added = Math.min(100 - bin.fillPercentage, min + Math.floor(Math.random() * (max - min + 1)));
+      if (added > 0) return changeBin(bin.id, { fillPercentage: bin.fillPercentage + added }, { source });
+      addReading(bin.id, bin.fillPercentage, source); // nothing new, but the sensor did report
+      return bin;
     });
     assignWaitingBins(); // once, so the fullest of all new bins is given out first
     return changed;

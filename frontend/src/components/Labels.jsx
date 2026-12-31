@@ -1,4 +1,4 @@
-import { CircleCheck, Clock, Truck } from "lucide-react";
+import { CircleCheck, Clock, Truck, Wifi, WifiOff } from "lucide-react";
 import { t, tv } from "../i18n/index.js";
 
 // The priority always comes from the backend. This only picks its colour.
@@ -11,6 +11,15 @@ const statusIcons = { Pending: Clock, "Collection Required": Truck, Collected: C
 export function StatusLabel({ status }) {
   const Icon = statusIcons[status];
   return <span className="status"><Icon size={16} aria-hidden="true" /> {tv(status)}</span>;
+}
+
+// Only a real sensor can be offline.
+const SENSOR_TEXT = { online: "sensorOnline", offline: "sensorOffline", faulty: "sensorFaulty", waiting: "sensorWaiting" };
+export function SensorState({ sensor }) {
+  if (sensor.type !== "real") return null;
+  const works = sensor.state === "online";
+  const Icon = works ? Wifi : WifiOff;
+  return <span className={works ? "badge" : "badge alert"}><Icon size={15} aria-hidden="true" /> {t(SENSOR_TEXT[sensor.state])}</span>;
 }
 
 export function PriorityLegend({ thresholds: { lowMax, mediumMax } }) {

@@ -110,6 +110,31 @@ db.exec(`
     value          TEXT NOT NULL
   );
 
+  -- A real sensor. A dustbin without a row here is simulated.
+  CREATE TABLE IF NOT EXISTS devices (
+    binId          TEXT PRIMARY KEY REFERENCES bins (id) ON DELETE CASCADE,
+    keyHash        TEXT NOT NULL UNIQUE,
+    emptyCm        REAL NOT NULL, -- distance from the sensor to the bottom
+    fullCm         REAL NOT NULL, -- distance when the dustbin is full
+    createdAt      TEXT NOT NULL,
+    lastContactAt  TEXT,          -- when it last sent anything
+    lastReadingAt  TEXT           -- when it last sent something that could be used
+  );
+
+  -- Every reading of every sensor. accepted = 0: ignored, for the reason beside it.
+  CREATE TABLE IF NOT EXISTS readings (
+    number         INTEGER PRIMARY KEY AUTOINCREMENT,
+    binId          TEXT NOT NULL REFERENCES bins (id) ON DELETE CASCADE,
+    level          REAL,
+    distanceCm     REAL,
+    source         TEXT NOT NULL,
+    accepted       INTEGER NOT NULL DEFAULT 1,
+    reason         TEXT,
+    at             TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS readingsOfBin ON readings (binId, number);
+  CREATE INDEX IF NOT EXISTS readingsByTime ON readings (at);
+
   -- Only a hash of the cookie is saved, so a copy of this file cannot be used to log in.
   CREATE TABLE IF NOT EXISTS sessions (
     tokenHash      TEXT PRIMARY KEY,
@@ -137,18 +162,22 @@ export function inTransaction(work) {
   }
 }
 
-// Deletes everything and puts the simulated sample bins back.
+// Deletes everything and puts the simulated sample bins back. A dustbin with a real sensor stays,
+// with its level and its key: otherwise the ESP32 would need a new program after every reset.
 export function loadSampleData() {
   inTransaction(() => {
-    db.exec("DELETE FROM collections; DELETE FROM bins;");
+    db.exec("DELETE FROM collections; DELETE FROM bins WHERE id NOT IN (SELECT binId FROM devices);");
+    db.prepare("UPDATE bins SET status = CASE WHEN fillPercentage >= ? THEN 'Collection Required' ELSE 'Pending' END").run(COLLECTION_REQUIRED_AT);
     const insert = db.prepare(
       `INSERT INTO bins (id, location, latitude, longitude, fillPercentage, priority, status, lastUpdated)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`
     );
+    const firstReading = db.prepare("INSERT INTO readings (binId, level, source, at) VALUES (?, ?, 'manual', ?)");
     const now = new Date().toISOString();
     for (const [id, location, latitude, longitude, fill] of sampleBins) {
       const status = fill >= COLLECTION_REQUIRED_AT ? "Collection Required" : "Pending";
-      insert.run(id, location, latitude, longitude, fill, calculatePriority(fill), status, now);
+      const { changes } = insert.run(id, location, latitude, longitude, fill, calculatePriority(fill), status, now);
+      if (changes) firstReading.run(id, fill, now);
     }
   });
 }

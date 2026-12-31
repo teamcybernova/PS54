@@ -12,6 +12,8 @@ const { default: app } = await import("./app.js");
 const { startSensors } = await import("./services/sensorService.js");
 const { assignWaitingBins } = await import("./services/assignmentService.js");
 const { hasHandler, removeOldLogins } = await import("./services/authService.js");
+const { removeOldCounters } = await import("./services/limitService.js");
+const { removeOldReadings } = await import("./services/readingService.js");
 const { removeOldLocations } = await import("./services/locationService.js");
 
 const server = app.listen(PORT);
@@ -20,7 +22,7 @@ server.on("listening", () => {
   if (!hasHandler()) console.log("Nobody can log in yet. Run this in the backend folder: npm run setup");
   startSensors();
   assignWaitingBins();
-  const cleanUp = () => { removeOldLocations(); removeOldLogins(); };
+  const cleanUp = () => { removeOldLocations(); removeOldLogins(); removeOldCounters(); removeOldReadings(); };
   cleanUp();
   setInterval(cleanUp, 3_600_000); // every hour
 });

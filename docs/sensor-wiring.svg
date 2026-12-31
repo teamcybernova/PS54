@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 470" font-family="Inter, Arial, sans-serif" font-size="16" fill="#0b3b3c" role="img" aria-label="Wiring of the HC-SR04 ultrasonic sensor to the ESP32 with a voltage divider">
+  <rect width="860" height="470" fill="#f2f7f4"/>
+  <text x="30" y="38" font-size="22" font-weight="700">HC-SR04 to ESP32, with a voltage divider on ECHO</text>
+
+  <rect x="40" y="90" width="180" height="270" rx="12" fill="#fff" stroke="#0b3b3c" stroke-width="3"/>
+  <text x="130" y="122" text-anchor="middle" font-weight="700">HC-SR04</text>
+  <text x="130" y="143" text-anchor="middle" font-size="13">(5 V sensor)</text>
+  <g text-anchor="end" font-weight="600"><text x="204" y="185">VCC</text><text x="204" y="230">TRIG</text><text x="204" y="275">ECHO</text><text x="204" y="335">GND</text></g>
+
+  <rect x="630" y="90" width="190" height="270" rx="12" fill="#0b3b3c"/>
+  <text x="725" y="122" text-anchor="middle" font-weight="700" fill="#fff">ESP32</text>
+  <text x="725" y="143" text-anchor="middle" font-size="13" fill="#fff">(3.3 V pins)</text>
+  <g font-weight="600" fill="#fff"><text x="646" y="185">5V / VIN</text><text x="646" y="230">GPIO 5</text><text x="646" y="275">GPIO 18</text><text x="646" y="335">GND</text></g>
+
+  <g fill="none" stroke-width="4" stroke-linecap="round">
+    <path d="M220 180H630" stroke="#c93222"/>
+    <path d="M220 225H630" stroke="#1f8a5b"/>
+    <path d="M220 270H300M380 270H630" stroke="#ffb000"/>
+    <path d="M220 330H630" stroke="#0b3b3c"/>
+    <path d="M460 270V278M460 322V330" stroke="#0b3b3c"/>
+  </g>
+  <circle cx="460" cy="270" r="6"/><circle cx="460" cy="330" r="6"/>
+  <g fill="#fff" stroke="#0b3b3c" stroke-width="3"><rect x="300" y="258" width="80" height="24" rx="4"/><rect x="449" y="278" width="22" height="44" rx="4"/></g>
+  <text x="340" y="250" text-anchor="middle" font-size="14" font-weight="700">R1 = 1 kΩ</text>
+  <text x="480" y="306" font-size="14" font-weight="700">R2 = 2 kΩ</text>
+  <text x="250" y="262" text-anchor="middle" font-size="13">5 V</text><text x="560" y="262" text-anchor="middle" font-size="13">3.3 V</text>
+
+  <text x="40" y="400">5 V × R2 / (R1 + R2) = 5 V × 2 / 3 = 3.3 V. 10 kΩ and 20 kΩ also work.</text>
+  <text x="40" y="425" fill="#c93222" font-weight="700">Never connect a 5 V ECHO pin straight to the ESP32. It can destroy the pin.</text>
+  <text x="40" y="450">A 3.3 V sensor (HC-SR04P, RCWL-1601): VCC to 3V3 and ECHO straight to GPIO 18, without R1 and R2.</text>
+</svg>
