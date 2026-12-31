@@ -120,7 +120,7 @@ function StopName({ bin, number }) {
 }
 
 function MyRoute() {
-  const { driver, plate, stops: allStops, checks, rejected, done, depot, load, nextTrip, laterTrips, mustUnload, unloadAskedAt, problems, error, run, refresh, setToast } = useData();
+  const { driver, plate, stops: allStops, checks, rejected, done, depot, load, nextTrip, laterTrips, mustUnload, unloadAskedAt, problems, messages, error, run, refresh, setToast } = useData();
   const { position } = useLocationSharing();
   const [route, setRoute] = useState(null); // filled in by RouteMap
   const [busy, setBusy] = useState(false);
@@ -221,6 +221,13 @@ function MyRoute() {
         </button>
         <p>{plate ? <><Truck size={18} aria-hidden="true" /> <span dir="ltr">{plate}</span></> : t("needTruck")}</p>
       </div>
+
+      {messages.map(({ number, kind, details }) => (
+        <div key={number} className="driver-message" role="status">
+          <p>{t(`note_${kind}`, details)}</p>
+          <button className="button" onClick={() => run(() => api.closeMyMessage(number), t("seen"))}><Check size={18} aria-hidden="true" /> {t("seen")}</button>
+        </div>
+      ))}
 
       {/* The stops come first in the page, so a phone shows the next stop at the top and the map
           below. On a wide screen Fleet.css puts the map on the left. */}

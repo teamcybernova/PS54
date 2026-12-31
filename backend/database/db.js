@@ -215,6 +215,15 @@ db.exec(`
     createdAt      TEXT NOT NULL,
     seenAt         TEXT
   );
+  -- Messages for a driver, shown in their app until they close them.
+  CREATE TABLE IF NOT EXISTS driverMessages (
+    number         INTEGER PRIMARY KEY AUTOINCREMENT,
+    driverId       TEXT NOT NULL REFERENCES drivers (id) ON DELETE CASCADE,
+    kind           TEXT NOT NULL,
+    details        TEXT NOT NULL,
+    createdAt      TEXT NOT NULL,
+    seenAt         TEXT
+  );
   -- Actions of drivers that were already done, so one that is sent twice counts once.
   CREATE TABLE IF NOT EXISTS syncedActions (
     id             TEXT PRIMARY KEY,
@@ -355,7 +364,7 @@ export function loadSampleFleet() {
     const marks = (list) => list.map(() => "?").join(", ");
     const ids = (list) => list.map(([id]) => id);
     db.exec("UPDATE bins SET status = 'Collection Required' WHERE status IN ('Verifying', 'Partly collected'); DELETE FROM verifications; DELETE FROM problems; DELETE FROM alerts; UPDATE bins SET onHold = 0, wanted = 0;");
-    db.exec("DELETE FROM assignments; DELETE FROM releasedStops; DELETE FROM completedStops; DELETE FROM dutyPeriods; UPDATE drivers SET assignedTruckId = NULL;");
+    db.exec("DELETE FROM assignments; DELETE FROM releasedStops; DELETE FROM completedStops; DELETE FROM dutyPeriods; DELETE FROM driverMessages; UPDATE drivers SET assignedTruckId = NULL;");
     db.prepare(`DELETE FROM drivers WHERE id NOT IN (${marks(sampleDrivers)})`).run(...ids(sampleDrivers));
     db.exec("DELETE FROM trucks");
     for (const truck of sampleTrucks) db.prepare("INSERT INTO trucks (id, plate, type, capacityL) VALUES (?, ?, ?, ?)").run(...truck);

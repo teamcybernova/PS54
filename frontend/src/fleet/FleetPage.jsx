@@ -1,7 +1,7 @@
 // The "Fleet & Duty" page: who is on duty, their routes, and registering trucks and drivers.
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlarmClock, ArrowLeftRight, Check, Clock, KeyRound, ListChecks, Map, MapPin, Pencil, Route, Trash2, Truck, Undo2, UserCheck, Users } from "lucide-react";
+import { AlarmClock, ArrowLeftRight, UserRoundX, Check, Clock, KeyRound, ListChecks, Map, MapPin, Pencil, Route, Trash2, Truck, Undo2, UserCheck, Users } from "lucide-react";
 import CapacityBar from "../components/CapacityBar.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import { OverdueLabel, PriorityLabel, StatusLabel } from "../components/Labels.jsx";
@@ -15,6 +15,7 @@ import { t, tp } from "../i18n/index.js";
 import { useFleet } from "./FleetContext.jsx";
 import FleetForms, { EditDriver, EditTruck, MoveStop } from "./FleetForms.jsx";
 import { driverOfTruck, routeOf } from "./fleet.js";
+import HandoverDialog, { HandoverCountdown } from "./HandoverDialog.jsx";
 import { ft } from "./text.js";
 
 function MoveButton({ id, onClick }) {
@@ -130,17 +131,25 @@ function DriverRow({ driver, onDialog }) {
         ))}
       </td>
       <td className="actions">
-        <Menu
-          label={t("manage")} name={driver.name}
-          items={[
-            driver.isOnline && { label: t("routeMap"), Icon: Map, onClick: () => { select(driver.id); navigate("/map"); } },
-            { label: t("edit"), Icon: Pencil, onClick: () => onDialog("editDriver", driver) },
-            driver.load.collectedL > 0 && { label: t("confirmUnloaded"), Icon: Truck, onClick: () => run(() => api.confirmUnloaded(truck.id), t("unloadedToast", { id: truck.plate })) },
-            driver.isOnline && { label: t("newShift"), Icon: AlarmClock, onClick: () => run(() => api.startNewShift(driver.id), t("savedToast", { id: driver.name })) },
-            stops.length > 0 && { label: t("releaseAll"), Icon: Undo2, onClick: () => onDialog("release", driver) },
-            { label: t("delete"), Icon: Trash2, danger: true, onClick: () => onDialog("deleteDriver", driver) },
-          ]}
-        />
+        <div className="row-actions">
+          {stops.length > 0 && (
+            <button className="button hand-over" aria-label={`${t("handOver")}: ${driver.name}`} onClick={() => onDialog("handover", driver)}>
+              <UserRoundX size={17} aria-hidden="true" /> {t("handOver")}
+            </button>
+          )}
+          <HandoverCountdown driver={driver} />
+          <Menu
+            label={t("manage")} name={driver.name}
+            items={[
+              driver.isOnline && { label: t("routeMap"), Icon: Map, onClick: () => { select(driver.id); navigate("/map"); } },
+              { label: t("edit"), Icon: Pencil, onClick: () => onDialog("editDriver", driver) },
+              driver.load.collectedL > 0 && { label: t("confirmUnloaded"), Icon: Truck, onClick: () => run(() => api.confirmUnloaded(truck.id), t("unloadedToast", { id: truck.plate })) },
+              driver.isOnline && { label: t("newShift"), Icon: AlarmClock, onClick: () => run(() => api.startNewShift(driver.id), t("savedToast", { id: driver.name })) },
+              stops.length > 0 && { label: t("releaseAll"), Icon: Undo2, onClick: () => onDialog("release", driver) },
+              { label: t("delete"), Icon: Trash2, danger: true, onClick: () => onDialog("deleteDriver", driver) },
+            ]}
+          />
+        </div>
       </td>
     </tr>
   );
@@ -149,7 +158,7 @@ function DriverRow({ driver, onDialog }) {
 export default function FleetPage() {
   const { bins, run } = useData();
   const { fleet, waiting } = useFleet();
-  // { type: "createLogin", "editDriver", "deleteDriver", "editTruck", "deleteTruck", "move" or "release", item }
+  // { type: "createLogin", "editDriver", "deleteDriver", "editTruck", "deleteTruck", "move", "handover" or "release", item }
   const [dialog, setDialog] = useState(null);
   const open = (type, item) => setDialog({ type, item });
   const close = () => setDialog(null);
@@ -258,6 +267,7 @@ export default function FleetPage() {
       {dialog?.type === "editDriver" && <EditDriver driver={dialog.item} onClose={close} />}
       {dialog?.type === "editTruck" && <EditTruck truck={dialog.item} onClose={close} />}
       {dialog?.type === "move" && <MoveStop binId={dialog.item} onClose={close} />}
+      {dialog?.type === "handover" && <HandoverDialog driverId={dialog.item.id} onClose={close} />}
       {dialog?.type === "release" && (
         <ConfirmDialog
           title={t("releaseAll")} text={t("releaseAllText", { name: dialog.item.name })} detail={stopsOf(dialog.item, true)} action={t("releaseAll")}

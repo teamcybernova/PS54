@@ -5,7 +5,7 @@ import { VERIFY_READING_SECONDS } from "../config.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { getBin, isReal, updateBin } from "./binService.js";
 import { describeSensor } from "./deviceService.js";
-import { logDecision, getDecisions } from "./decisionLog.js";
+import { checkReason, logDecision, getDecisions } from "./decisionLog.js";
 import { addRemoved, truckOf } from "./loadService.js";
 import { addReading } from "./readingService.js";
 import { getSetting } from "./settingsService.js";
@@ -102,15 +102,10 @@ export function reportForChecks() {
 
 const reasonOf = (check) => (check.state === "partly" ? "partly" : check.reason);
 
-const REASON_LENGTH = { min: 3, max: 200 };
-
 // Only for a stop that is in review: the sensor or GPS could not prove it.
 export function decide(number, approve, reason, actor) {
   if (typeof approve !== "boolean") throw new AppError(400, "approve must be true or false.");
-  const note = typeof reason === "string" ? reason.trim() : "";
-  if (note.length < REASON_LENGTH.min || note.length > REASON_LENGTH.max) {
-    throw new AppError(400, `Enter a reason (${REASON_LENGTH.min} to ${REASON_LENGTH.max} characters).`, undefined, "needsReason");
-  }
+  const note = checkReason(reason);
   inTransaction(() => {
     const check = db.prepare(`SELECT * FROM verifications WHERE number = ? AND state IN ${OPEN}`).get(Number(number) || 0);
     if (!check) throw new AppError(409, "This was already decided.", undefined, "alreadyDecided");

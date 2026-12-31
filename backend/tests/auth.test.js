@@ -18,7 +18,7 @@ const HANDLER_ONLY = [
   ["GET", "/fleet"], ["POST", "/fleet/reset"], ["POST", "/fleet/trucks"], ["PUT", "/fleet/trucks/T1"], ["DELETE", "/fleet/trucks/T1"],
   ["POST", "/fleet/trucks/T1/unloaded"], ["POST", "/fleet/drivers/D1/new-shift"],
   ["POST", "/fleet/drivers"], ["PUT", "/fleet/drivers/D1"], ["DELETE", "/fleet/drivers/D1"], ["PUT", "/fleet/drivers/D1/duty"],
-  ["POST", "/fleet/drivers/D1/release"], ["PUT", "/fleet/stops/B005"], ["POST", "/fleet/stops/B005/release"], ["POST", "/fleet/checks/1"],
+  ["POST", "/fleet/drivers/D1/release"], ["POST", "/fleet/drivers/D1/handover"], ["POST", "/fleet/drivers/D1/handover/plan"], ["PUT", "/fleet/stops/B005"], ["POST", "/fleet/stops/B005/release"], ["POST", "/fleet/checks/1"],
 ];
 const DRIVER_ONLY = [
   ["GET", "/my/route"], ["PUT", "/my/duty"], ["PUT", "/my/position"], ["POST", "/my/stops/B001/collect"], ["POST", "/my/stops/B001/undo"], ["POST", "/my/unload"], ["POST", "/my/stops/B001/problem"],

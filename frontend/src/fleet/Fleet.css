@@ -61,6 +61,20 @@
 .badge.overdue svg { vertical-align: -2px; }
 .stop-actions .link-like { grid-column: 1 / -1; border-color: transparent; text-decoration: underline; }
 
+/* "Hand over": who gets each stop, and the time until it happens by itself. */
+@media (max-width: 480px) { .handover-choices { grid-template-columns: 1fr; } }
+.row-actions { display: grid; gap: 8px; white-space: normal; justify-items: stretch; min-width: 0; max-width: 190px; margin-inline-start: auto; }
+.handover-countdown { display: flex; gap: 6px; align-items: center; color: var(--coral); font-size: 15px; font-weight: 600; text-align: start; font-variant-numeric: tabular-nums; }
+.handover-countdown svg { flex: none; }
+.handover-list { display: grid; grid-auto-rows: max-content; max-height: 38vh; padding: 0 12px; border: 2px solid var(--line); border-radius: 10px; overflow-y: auto; }
+.handover-list li { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: center; justify-content: space-between; min-height: 44px; padding: 6px 0; overflow-wrap: anywhere; }
+.handover-list li + li { border-top: 1px solid var(--line); }
+.handover-list .priority { margin-inline-start: 6px; }
+.handover-to { font-weight: 600; }
+[dir="rtl"] .handover-to > span { display: inline-block; transform: scaleX(-1); }
+.driver-message { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 12px 16px; border: 3px solid var(--marigold); border-radius: 12px; background: var(--white); font-weight: 600; }
+.driver-message p { flex: 1 1 200px; }
+
 /* The route in Google Maps. */
 .maps-route ol { margin: 0 0 12px; padding-inline-start: 24px; list-style: decimal; }
 .maps-route > .button { width: 100%; min-height: 52px; white-space: normal; }
@@ -167,5 +181,6 @@ progress::-moz-progress-bar { background: var(--teal); }
   .fleet-table .route-cell:has(.fill-cell) { display: block; }
   .fleet-table .fill-bar { max-width: none; }
   .fleet-table .menu-button { width: 100%; }
+  .fleet-table .row-actions { width: 100%; max-width: none; }
   .fleet-table tbody .offline { background: var(--mint); }
 }

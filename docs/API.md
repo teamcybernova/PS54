@@ -43,6 +43,8 @@ The login is a cookie named `session` (HttpOnly, SameSite=Strict, 12 hours). Pro
 | DELETE | `/fleet/drivers/:id` | Delete a driver and their login. Their stops are shared out again. Refused (409, `driverChecked`) while one of their stops is being checked |
 | PUT | `/fleet/drivers/:id/duty` | `{ "isOnline": true }` |
 | POST | `/fleet/drivers/:id/release` | Release all stops of a driver |
+| POST | `/fleet/drivers/:id/handover/plan` | Who would get the stops of this driver: `{ "scope": "high" }` or `"all"`, and `driverId` for one chosen driver. Answers `moves` (`binId`, `driverId`) and `stuck` (`binId`, `reason`). Changes nothing |
+| POST | `/fleet/drivers/:id/handover` | Do it: the same fields, a `reason` and `plan`, for example `{ "B003": "D2" }`, exactly as `moves` said. 409 `planChanged` if that is no longer true, 409 `nobodyCanTake` if nothing can move. The driver goes off duty |
 | POST | `/fleet/stops/:binId/release` | Release one stop. Refused (409, `beingChecked`) while it is being checked |
 | PUT | `/fleet/stops/:binId` | `{ "driverId": "D2" }`. Give a full dustbin to a driver who is online |
 | POST | `/fleet/checks/:number` | The handler has looked at a collection from far away (collections saved before the sensor check existed) |
@@ -72,6 +74,7 @@ The driver always comes from the login, so nobody can ask for another driver's r
 | POST | `/my/stops/:binId/collect` | Mark an own stop as collected. Send `latitude` and `longitude` if known. Only on duty: otherwise 409 with `"code": "offDuty"`. For a saved action, the time `at` must be from the time on duty |
 | POST | `/my/stops/:binId/undo` | Undo that, within `undoSeconds` from the answer of `collect`. Later, or if the dustbin has changed since: 409 with `"code": "undoTooLate"` |
 | POST | `/my/stops/:binId/problem` | `{ "type", "photo" }`. `type`: blocked, damaged, truckFull or breakdown. `photo` is optional: base64, JPEG, PNG or WebP, up to 1 MB |
+| POST | `/my/messages/:number/seen` | Close one of the own `messages` from `/my/route` |
 | POST | `/my/unload` | The truck is empty. Counts at once if GPS is at the depot, otherwise the handler confirms |
 
 `collect` starts the check by sensor and GPS: the stop becomes `Verifying`. It never answers "collected" by itself.

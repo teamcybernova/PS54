@@ -189,12 +189,12 @@ function DecisionLog() {
                 <tr key={row.number}>
                   <td data-label={t("time")}>{formatTime(row.at)}</td>
                   <td data-label={t("bin")}>{row.binId ? `${row.binId}, ${tp(row.location ?? "")}` : "-"}</td>
-                  <td data-label={t("driverName")}>{row.driverName ?? "-"}</td>
+                  <td data-label={t("driverName")}>{[row.fromName, row.driverName].filter(Boolean).join(" → ") || "-"}</td>
                   <td data-label={t("result")}>
                     <span>
-                      <strong>{resultText(row.result)}</strong>
+                      <strong>{resultText(row.result, row.reason)}</strong>
                       {row.baseline !== null && <span className="number"> {row.baseline}%{row.level !== null && ` → ${row.level}%`}</span>}
-                      {row.reason && <small className="cell-note">{reasonText(row)}</small>}
+                      {reasonText(row) && <small className="cell-note">{reasonText(row)}</small>}
                       {row.note && <small className="cell-note">{t("reason")}: <bdi>{row.note}</bdi></small>}
                     </span>
                   </td>

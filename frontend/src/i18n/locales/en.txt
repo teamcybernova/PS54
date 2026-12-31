@@ -397,3 +397,24 @@ Google Maps does not mark a stop as collected. Do that here.
 You are off duty. Go on duty to mark stops as collected.
 Stops of this driver are being checked. Decide about them first.
 Pickup made while off duty. It does not count. Please check the dustbin.
+Hand over
+Hand over the stops of {name}
+Automatic handover in {time}
+The time is over. The automatic handover keeps trying.
+Only High priority
+All stops
+Which stops?
+Who gets them?
+The best driver, automatically
+Stays with {name}
+It is not High.
+The driver reported a problem. Decide about it first.
+Assign now
+Keep waiting
+{name} goes off duty and gets no stops until they go on duty again.
+No driver can take these stops now. Nothing changes.
+Something changed in the meantime. Check who gets the stops now.
+Stops handed over: {n}
+New stops from {name}: {n}
+Stops given to other drivers: {n}. Go on duty again when you can continue.
+Choose a driver who is on duty.

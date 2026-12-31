@@ -18,7 +18,8 @@ const RESULTS = {
   "problem-full": "do_full", "problem-releaseAll": "do_releaseAll",
   overdue: "overdue", "report-collect": "do_collect", "report-done": "do_done",
 };
-export const resultText = (result) => (RESULTS[result] ? t(RESULTS[result]) : result);
+export const resultText = (result, reason) =>
+  reason === "byHandler" ? t("handOver") : RESULTS[result] ? t(RESULTS[result]) : result;
 
 // Why a dustbin waits without a driver.
 const WAITING = {

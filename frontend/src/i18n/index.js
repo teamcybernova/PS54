@@ -46,7 +46,8 @@ qrCodes print qrNote qrLocal publicUrl reports savings estimate period lastDays 
 savingsNote savingsRoad savingsStraight daySummary dayCollected dayPartial dayRejected dayMissed missedNote fuelTitle kmPerLitre fuelPrice
 phoneSms badPhone handlerPhones smsTest smsNote smsTestNote smsWaiting smsSentOk smsLogged smsFailed
 reason reasonNote needsReason notInReview statusNote openInMaps legOf previousLeg nextLeg routeUpdated mapsNote
-offDuty driverChecked alert_offDutyCollect`.split(/\s+/);
+offDuty driverChecked alert_offDutyCollect
+handOver handoverOf autoHandover autoHandoverDue onlyHigh allStops whichStops whoGets bestDriver staysWith whyNotHigh whyReported assignNow keepWaiting offDutyAfter nobodyCanTake planChanged handedOver note_handoverIn note_handoverOut chooseOnline`.split(/\s+/);
 
 // In alphabetical order of the English name.
 export const LANGUAGES = [

@@ -198,16 +198,20 @@ export function giveStop(bin, driver) {
   });
 }
 
-// Moves a stop to the closest of these drivers who has space and time for it.
-// Returns that driver's ID, or null: then nothing changes.
-export function handTo(drivers, bin) {
+// Who of these drivers has space and time for these stops, the most urgent stop first. Changes nothing.
+// Returns the new routes, takers: { binId: driverId }, and the reasons for the stops that nobody can take.
+export function planHandTo(drivers, bins) {
   const current = Object.fromEntries(drivers.map(({ id }) => [id, stopsOf(id).filter(isActive)]));
-  const { routes } = assignRoutesToOnlineDrivers(drivers.map(planned), [bin], { ...planTools(), current });
-  const [receiver] = Object.entries(routes).find(([, binIds]) => binIds.includes(bin.id)) ?? [null];
-  if (receiver === null) return null;
-  unlock(bin.id);
-  saveRoute(receiver, routes[receiver]);
-  return receiver;
+  const { routes, reasons } = assignRoutesToOnlineDrivers(drivers.map(planned), bins, { ...planTools(), current });
+  const moving = new Set(bins.map((bin) => bin.id));
+  const takers = Object.fromEntries(Object.entries(routes).flatMap(([id, binIds]) => binIds.filter((binId) => moving.has(binId)).map((binId) => [binId, id])));
+  return { routes, takers, reasons };
+}
+
+// Does what planHandTo found, in the same transaction.
+export function handTo({ routes, takers }) {
+  Object.keys(takers).forEach(unlock);
+  for (const id of new Set(Object.values(takers))) saveRoute(id, routes[id]);
 }
 
 // The dustbin was collected: it leaves the route and counts in the driver's progress.

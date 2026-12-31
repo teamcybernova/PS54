@@ -6,6 +6,8 @@ import { AppError } from "../middleware/errorHandler.js";
 import { logDecision } from "./decisionLog.js";
 import { nearestArea } from "./dispatch.js";
 import { addAlert } from "./alertService.js";
+import { msToHandover } from "./handoverService.js";
+import { forgetLostStops, messagesOf } from "./messageService.js";
 import { problemsOf } from "./problemService.js";
 import { getAllBins, getBin } from "./binService.js";
 import { cancelCheck, checksOf, openCheck, startCheck } from "./verificationService.js";
@@ -43,7 +45,7 @@ export function getFleet() {
   const drivers = db.prepare(
     `SELECT drivers.*, users.username FROM drivers LEFT JOIN users ON users.driverId = drivers.id
      ORDER BY LENGTH(drivers.id), drivers.id`
-  ).all().map((driver) => ({ ...describe(driver), load: describeLoad(driver) }));
+  ).all().map((driver) => ({ ...describe(driver), load: describeLoad(driver), handoverMs: msToHandover(driver) }));
   return {
     trucks: db.prepare("SELECT * FROM trucks ORDER BY LENGTH(id), id").all(),
     drivers,
@@ -75,7 +77,7 @@ export function getMyRoute(driverId) {
     driver, plate: truck?.plate ?? null, stops, load, nextTrip: nextTrip.length, laterTrips, unloadAskedAt: truck?.unloadAskedAt ?? null,
     // Nothing more fits, or nothing is left to do before the depot.
     mustUnload: !hasWork && load.collectedL > 0 && (nextTrip.length > 0 || load.collectedL >= load.limitL * NEARLY_FULL),
-    done: completedOf(driverId), ...checksOf(driverId), problems: problemsOf(driverId),
+    done: completedOf(driverId), ...checksOf(driverId), problems: problemsOf(driverId), messages: messagesOf(driverId),
   };
 }
 
@@ -272,7 +274,10 @@ export function setDuty(id, isOnline, point) {
       db.prepare("UPDATE dutyPeriods SET endedAt = ? WHERE driverId = ? AND endedAt IS NULL").run(now(), id);
     }
     if (point) savePosition(id, point);
-    if (isOnline && !driver.isOnline) forgetReleased(id);
+    if (isOnline && !driver.isOnline) {
+      forgetReleased(id);
+      forgetLostStops(id);
+    }
     assignWaitingBins();
     return { ...getDriver(id), stops: stopsOf(id).length };
   });

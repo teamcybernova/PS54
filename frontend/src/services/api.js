@@ -8,7 +8,7 @@ const IN_APP = ["wrongLogin", "tooManyTries", "loginNeeded", "notYourStop", "bad
   "loadLimit", "stopLimit", "shiftLimit", "needsVolume", "badCompaction",
   "alreadyReported", "onHold", "silent", "badPhoto",
   "badPhone", "tooManyReports", "needsReason", "notInReview",
-  "offDuty", "driverChecked"];
+  "offDuty", "driverChecked", "chooseOnline", "planChanged", "nobodyCanTake"];
 const IN_FLEET = ["needsPlate", "plateUsed", "needsName", "needsPlace", "needsTruck", "needsDriver", "truckUsed", "onDuty"];
 const errorText = ({ error, code }) => (code === "badMinutes" ? t("sensorNote") : code === "badSetting" ? t("checkValue") : IN_APP.includes(code) ? t(code) : IN_FLEET.includes(code) ? ft(code) : error);
 
@@ -98,6 +98,9 @@ export const deleteDriver = (id) => request(`/fleet/drivers/${id}`, "DELETE");
 export const setDuty = (id, isOnline) => request(`/fleet/drivers/${id}/duty`, "PUT", { isOnline });
 export const releaseStop = (binId) => request(`/fleet/stops/${binId}/release`, "POST");
 export const releaseAllStops = (driverId) => request(`/fleet/drivers/${driverId}/release`, "POST");
+// options: { scope: "high" or "all", driverId } and, to do it, { reason, plan: { binId: driverId } }
+export const previewHandover = (driverId, options) => request(`/fleet/drivers/${driverId}/handover/plan`, "POST", options);
+export const handOver = (driverId, options) => request(`/fleet/drivers/${driverId}/handover`, "POST", options);
 export const moveStop = (binId, driverId) => request(`/fleet/stops/${binId}`, "PUT", { driverId });
 export const confirmUnloaded = (truckId) => request(`/fleet/trucks/${truckId}/unloaded`, "POST");
 export const startNewShift = (driverId) => request(`/fleet/drivers/${driverId}/new-shift`, "POST");
@@ -110,6 +113,7 @@ export const saveMyPosition = (position) => request("/my/position", "PUT", posit
 export const collectStop = (id, details) => request(`/my/stops/${id}/collect`, "POST", details); // GPS position, confirmed, actionId, at
 export const reportProblem = (id, details) => request(`/my/stops/${id}/problem`, "POST", details);
 export const unload = (details) => request("/my/unload", "POST", details);
+export const closeMyMessage = (number) => request(`/my/messages/${number}/seen`, "POST");
 export const undoCollect = (id) => request(`/my/stops/${id}/undo`, "POST");
 
 export const saveLocation = (deviceId, place) => request(`/locations/${deviceId}`, "PUT", place);

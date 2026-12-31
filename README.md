@@ -175,6 +175,7 @@ On the driver's screen, **Open route in Google Maps** opens the stops in the ord
 ### When something goes wrong
 
 - **Can't collect:** the driver reports a blocked road, a damaged bin, a full truck or a breakdown, with a photo if they like. The handler decides on **To decide**.
+- **Hand over:** the button beside every driver with open stops on **Fleet & Duty**. The window shows who would get each stop, which stops cannot move and why, and the time until the automatic handover. The handler chooses High priority only or all stops, the best driver or one driver on duty, and must give a reason. **Keep waiting** changes nothing. **Assign now** moves the stops, switches the old driver to off duty, tells both drivers in their app (the new one also by SMS) and logs every stop. If something changed since the window showed it, nothing moves and the handler looks again.
 - **Driver away:** after 5 minutes off duty or without a sign of life, only their **High** bins go to nearby drivers with space. Verifying and Partly collected bins never move. If nobody can take one, the handler gets a message.
 - **No connection:** the driver's actions are saved on the phone with their time, shown as **Pending**, and sent later. They are never verified offline. The driver page must already be open: it cannot be loaded without a connection.
 - **Overdue:** a bin that is High for more than 2 hours is marked and given out first.

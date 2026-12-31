@@ -1,4 +1,6 @@
 import * as fleet from "../services/fleetService.js";
+import * as handover from "../services/handoverService.js";
+import { closeMessage } from "../services/messageService.js";
 import * as problems from "../services/problemService.js";
 import { loadSampleFleet } from "../database/db.js";
 import { assignWaitingBins } from "../services/assignmentService.js";
@@ -19,6 +21,8 @@ export const setDuty = (req, res) => res.json(fleet.setDuty(req.params.id, req.b
 const thenFleet = (change) => (req, res) => { change(req); res.json(fleet.getFleet()); };
 export const releaseStop = thenFleet((req) => fleet.releaseStop(req.params.binId));
 export const releaseAllStops = thenFleet((req) => fleet.releaseAllStops(req.params.id));
+export const previewHandover = (req, res) => res.json(handover.previewHandover(req.params.id, req.body ?? {}));
+export const handOver = thenFleet((req) => handover.handOverNow(req.params.id, req.body ?? {}, req.user.username));
 export const moveStop = thenFleet((req) => fleet.moveStop(req.params.binId, req.body?.driverId));
 export const confirmUnloaded = thenFleet((req) => fleet.confirmUnloaded(req.params.id, req.user.username));
 export const newShift = thenFleet((req) => fleet.startNewShift(req.params.id));
@@ -46,6 +50,10 @@ export const reportProblem = (req, res) => {
   res.status(201).json(problems.reportProblem(driverId, req.params.binId, { type, photo, actionAt: req.actionAt }));
 };
 export const unload = (req, res) => res.json(fleet.unload(req.user.driverId, req.isLate ? undefined : req.point));
+export const closeMyMessage = (req, res) => {
+  closeMessage(req.user.driverId, req.params.number);
+  res.json({ message: "The message was closed." });
+};
 export const undoCollect = (req, res) => res.json(fleet.undoCollect(req.user.driverId, req.params.binId));
 
 export const saveMyPosition = (req, res) => {
