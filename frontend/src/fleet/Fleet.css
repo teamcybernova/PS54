@@ -51,17 +51,20 @@
 .driver-page .top-bar { margin-bottom: 0; }
 .driver-page h1 { font-size: 28px; overflow-wrap: anywhere; }
 .driver-layout, .driver-column { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
-.duty-panel { gap: 8px; }
 .duty-line { display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: center; justify-content: space-between; }
-.duty-panel p svg { vertical-align: -3px; }
-.duty-panel .duty-switch { gap: 14px; min-height: 56px; font-size: 22px; font-weight: 700; }
-.duty-panel .duty-switch i { width: 68px; height: 38px; }
-.duty-panel .duty-switch i::after { top: 5px; inset-inline-start: 5px; width: 24px; height: 24px; }
-.duty-panel .duty-switch[aria-checked="true"] i::after { inset-inline-start: 35px; }
+.driver-page .duty-line p svg { vertical-align: -3px; }
+.driver-page .duty-line .duty-switch { gap: 14px; min-height: 56px; font-size: 22px; font-weight: 700; }
+.driver-page .duty-line .duty-switch i { width: 68px; height: 38px; }
+.driver-page .duty-line .duty-switch i::after { top: 5px; inset-inline-start: 5px; width: 24px; height: 24px; }
+.driver-page .duty-line .duty-switch[aria-checked="true"] i::after { inset-inline-start: 35px; }
 .gps-off { display: grid; gap: 8px; justify-items: start; padding: 12px 14px; border-radius: 12px; background: var(--mint); }
 
-.progress-panel { gap: 8px; }
-.progress-panel strong { font-size: 18px; }
+h3 { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.3; }
+.stops-header { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; align-items: baseline; }
+.stops-header p { text-align: end; font-weight: 600; }
+.stops-header progress { grid-column: 1 / -1; }
+.gps-panel { padding-block: 14px; }
+.gps-panel .gps-off { padding: 0; background: none; }
 progress { appearance: none; width: 100%; height: 14px; border: 0; border-radius: 99px; background: var(--line); overflow: hidden; }
 progress::-webkit-progress-bar { background: var(--line); }
 progress::-webkit-progress-value { background: var(--teal); }
@@ -89,8 +92,10 @@ progress::-moz-progress-bar { background: var(--teal); }
 .driver-page .route-map-canvas { flex: none; height: clamp(380px, 62vh, 620px); }
 
 @media (min-width: 900px) {
-  .driver-layout { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
-  .driver-map { position: sticky; top: 76px; }
+  /* The map on the left and wider, the stops on the right. */
+  .driver-layout { grid-template-columns: minmax(0, 3fr) minmax(340px, 2fr); gap: 24px; }
+  .driver-map { grid-area: 1 / 1; position: sticky; top: 76px; }
+  .driver-column { grid-area: 1 / 2; }
 }
 /* The logo is enough on a small phone, so both buttons keep their words. */
 @media (max-width: 480px) { .driver-bar strong { width: 0; overflow: hidden; } .driver-bar { padding-inline: 12px; } }

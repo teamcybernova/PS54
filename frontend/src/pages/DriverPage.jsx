@@ -158,37 +158,38 @@ function MyRoute() {
         {!error && <Countdown />}
       </div>
 
-      <div className="driver-layout">
-        <div className="driver-column">
-          <section className="panel duty-panel">
-            <div className="duty-line">
-              <button
-                role="switch" className="duty-switch" aria-checked={isOnline} disabled={busy || (!isOnline && !plate)}
-                onClick={toggleDuty}
-              >
-                <i aria-hidden="true" /> {t(isOnline ? "dutyOn" : "dutyOff")}
-              </button>
-              <p>{plate ? <><Truck size={18} aria-hidden="true" /> <span dir="ltr">{plate}</span></> : t("needTruck")}</p>
-            </div>
-            <GpsStatus />
-          </section>
+      <div className="duty-line">
+        <button
+          role="switch" className="duty-switch" aria-checked={isOnline} disabled={busy || (!isOnline && !plate)}
+          onClick={toggleDuty}
+        >
+          <i aria-hidden="true" /> {t(isOnline ? "dutyOn" : "dutyOff")}
+        </button>
+        <p>{plate ? <><Truck size={18} aria-hidden="true" /> <span dir="ltr">{plate}</span></> : t("needTruck")}</p>
+      </div>
 
-          {total > 0 && (
-            <section className="panel progress-panel">
-              <p id="progress-text"><strong>{t("progressText", { x: done.length, y: total })}</strong></p>
-              <progress aria-labelledby="progress-text" value={done.length} max={total} />
-            </section>
-          )}
+      {/* The stops come first in the page, so a phone shows the next stop at the top and the map
+          below. On a wide screen Fleet.css puts the map on the left. */}
+      <div className="driver-layout">
+        <section className="driver-column" aria-labelledby="my-stops">
+          <div className="stops-header">
+            <h2 id="my-stops">{t("myStops")}</h2>
+            {total > 0 && (
+              <>
+                <p id="progress-text">{t("progressText", { x: done.length, y: total })}</p>
+                <progress aria-labelledby="progress-text" value={done.length} max={total} />
+              </>
+            )}
+          </div>
 
           {next ? (
             <section className="panel next-stop">
-              <h2>{t("nextStop")}</h2>
+              <h3>{t("nextStop")}</h3>
               <div className="stop-line"><StopName bin={next} number={1} /></div>
               <StopButtons bin={next} busy={busy} onCollect={collect} primary />
             </section>
           ) : (
             <section className="panel">
-              <h2>{t("myStops")}</h2>
               {!isOnline
                 ? <Empty Icon={Coffee} text={t("noStopsOff")} />
                 : <Empty Icon={CircleCheck} text={done.length > 0 ? `${t("allDone")} ${t("noStopsOn")}` : t("noStopsOn")} />}
@@ -197,7 +198,7 @@ function MyRoute() {
 
           {later.length > 0 && (
             <section className="panel">
-              <div className="panel-header"><h2>{t("laterStops")}</h2><span className="number">{later.length}</span></div>
+              <div className="panel-header"><h3>{t("laterStops")}</h3><span className="number">{later.length}</span></div>
               <ol className="later-stops">
                 {later.map((bin, index) => (
                   <li key={bin.id}>
@@ -213,7 +214,9 @@ function MyRoute() {
               </ol>
             </section>
           )}
-        </div>
+
+          <section className="panel gps-panel"><GpsStatus /></section>
+        </section>
 
         <section className="panel driver-map">
           <div className="panel-header">
