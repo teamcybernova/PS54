@@ -12,7 +12,7 @@ const asha = await loginAs("asha");
 const HANDLER_ONLY = [
   ["GET", "/bins"], ["GET", "/bins/B001"], ["POST", "/bins"], ["PUT", "/bins/B001"], ["DELETE", "/bins/B001"],
   ["PATCH", "/bins/B001/fill"], ["PATCH", "/bins/B001/status"],
-  ["GET", "/settings"], ["GET", "/dashboard/stats"], ["GET", "/collections"], ["POST", "/simulate"], ["POST", "/reset"],
+  ["GET", "/settings"], ["PUT", "/settings"], ["GET", "/dashboard/stats"], ["GET", "/collections"], ["POST", "/simulate"], ["POST", "/reset"],
   ["GET", "/fleet"], ["POST", "/fleet/reset"], ["POST", "/fleet/trucks"], ["PUT", "/fleet/trucks/T1"], ["DELETE", "/fleet/trucks/T1"],
   ["POST", "/fleet/drivers"], ["PUT", "/fleet/drivers/D1"], ["DELETE", "/fleet/drivers/D1"], ["PUT", "/fleet/drivers/D1/duty"],
   ["POST", "/fleet/drivers/D1/release"], ["PUT", "/fleet/stops/B005"], ["POST", "/fleet/stops/B005/release"], ["POST", "/fleet/checks/1"],

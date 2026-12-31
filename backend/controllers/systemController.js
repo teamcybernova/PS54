@@ -1,6 +1,6 @@
 import { getDashboardStats, getCollectionHistory } from "../services/statsService.js";
 import { simulateAll } from "../services/binService.js";
-import { msToNextUpdate } from "../services/sensorService.js";
+import { getSensorMinutes, msToNextUpdate, setSensorMinutes } from "../services/sensorService.js";
 import { assignWaitingBins } from "../services/assignmentService.js";
 import { inTransaction, loadSampleData, loadSampleFleet } from "../database/db.js";
 import { PRIORITY_THRESHOLDS, COLLECTION_REQUIRED_AT, STATUSES, PRIORITIES, DEPOT } from "../config.js";
@@ -27,5 +27,11 @@ export const settings = (req, res) =>
     priorities: PRIORITIES,
     depot: DEPOT,
     dataIsSimulated: true,
+    sensorMinutes: getSensorMinutes(),
     msToNextUpdate: msToNextUpdate(),
   });
+
+export const changeSettings = (req, res) => {
+  setSensorMinutes(req.body?.sensorMinutes);
+  settings(req, res);
+};

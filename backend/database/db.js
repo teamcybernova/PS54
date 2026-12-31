@@ -104,6 +104,12 @@ db.exec(`
     CHECK ((role = 'driver') = (driverId IS NOT NULL))
   );
 
+  -- Settings that the handler changes on the website.
+  CREATE TABLE IF NOT EXISTS settings (
+    name           TEXT PRIMARY KEY,
+    value          TEXT NOT NULL
+  );
+
   -- Only a hash of the cookie is saved, so a copy of this file cannot be used to log in.
   CREATE TABLE IF NOT EXISTS sessions (
     tokenHash      TEXT PRIMARY KEY,

@@ -33,9 +33,13 @@ export const PRIORITY_THRESHOLDS = {
 export const COLLECTION_REQUIRED_AT = 76;
 
 // SIMULATED SENSORS
-// Every SENSOR_INTERVAL_MS, each bin's sensor reports a new fill level that is
+// At every update, each bin's sensor reports a new fill level that is
 // 0 to SENSOR_MAX_RISE percent higher than the last one.
-export const SENSOR_INTERVAL_MS = 3 * 60_000;
+// The handler sets the minutes between updates on the Settings page, and the database
+// keeps them. DEFAULT_SENSOR_MINUTES is used until then.
+export const DEFAULT_SENSOR_MINUTES = 3;
+export const SENSOR_MINUTES_MIN = 1;
+export const SENSOR_MINUTES_MAX = 60;
 export const SENSOR_MAX_RISE = 25;
 
 // PICKUP DETECTION

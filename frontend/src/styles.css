@@ -308,3 +308,6 @@ form .dialog-buttons { margin-top: 4px; }
 }
 
 @media (prefers-reduced-motion: reduce) { .gauge-fill { transition: none; } }
+
+/* Settings */
+.settings-form .field { max-width: 360px; }

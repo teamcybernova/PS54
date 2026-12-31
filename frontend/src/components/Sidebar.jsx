@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
-import { LayoutDashboard, Trash2, ChartColumn, Map, RotateCcw, Languages, LogOut, Truck } from "lucide-react";
+import { LayoutDashboard, Trash2, ChartColumn, Map, RotateCcw, Languages, LogOut, Settings, Truck } from "lucide-react";
 import logo from "../assets/logo-white.png";
 import ConfirmDialog from "./ConfirmDialog.jsx";
 import { useData } from "../services/DataContext.jsx";
@@ -15,6 +15,7 @@ const links = [
   { to: "/analytics", label: "analytics", Icon: ChartColumn },
   { to: "/map", label: "routeMap", Icon: Map },
   { to: "/fleet", label: "fleet", Icon: Truck, text: ft },
+  { to: "/settings", label: "settings", Icon: Settings },
 ];
 
 export default function Sidebar({ onChangeLanguage }) {

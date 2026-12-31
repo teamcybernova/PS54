@@ -38,11 +38,15 @@ The side panel then shows the distance and the numbered stops.
 
 ## If you write your route code separately
 
-Any program can read the bins from the backend, for example Python:
+A program must log in as the handler first. For example in Python:
 
 ```python
-import requests
-bins = requests.get(
+import os, requests
+session = requests.Session()  # keeps the login cookie
+session.post("http://localhost:5000/api/auth/login", json={
+    "username": os.environ["HANDLER_USERNAME"], "password": os.environ["HANDLER_PASSWORD"], "role": "handler",
+}).raise_for_status()
+bins = session.get(
     "http://localhost:5000/api/bins",
     params={"status": "Collection Required"},
 ).json()

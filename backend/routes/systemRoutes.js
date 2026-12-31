@@ -8,6 +8,7 @@ router.get("/health", system.health); // the only one here that works without a 
 
 router.use(allow("handler"));
 router.get("/settings", system.settings);
+router.put("/settings", system.changeSettings);
 router.get("/dashboard/stats", system.stats);
 router.get("/collections", system.collections);
 router.post("/simulate", system.simulate);

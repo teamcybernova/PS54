@@ -5,7 +5,7 @@ import { t } from "../i18n/index.js";
 // The backend sends a short code with these errors, so they can be shown in the user's language.
 const IN_APP = ["wrongLogin", "tooManyTries", "loginNeeded", "notYourStop", "badUsername", "badPassword", "usernameUsed"];
 const IN_FLEET = ["needsPlate", "plateUsed", "needsName", "needsPlace", "needsTruck", "needsDriver", "truckUsed", "onDuty"];
-const errorText = ({ error, code }) => (IN_APP.includes(code) ? t(code) : IN_FLEET.includes(code) ? ft(code) : error);
+const errorText = ({ error, code }) => (code === "badMinutes" ? t("sensorNote") : IN_APP.includes(code) ? t(code) : IN_FLEET.includes(code) ? ft(code) : error);
 
 let loginEnded = () => {};
 export const onLoginEnded = (action) => { loginEnded = action; };
@@ -81,5 +81,6 @@ export const collectStop = (id, position, confirmed) => request(`/my/stops/${id}
 export const saveLocation = (deviceId, place) => request(`/locations/${deviceId}`, "PUT", place);
 export const deleteLocation = (deviceId) => request(`/locations/${deviceId}`, "DELETE");
 
+export const saveSettings = (settings) => request("/settings", "PUT", settings);
 export const simulate = () => request("/simulate", "POST");
 export const resetData = () => request("/reset", "POST");

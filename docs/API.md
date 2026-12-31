@@ -2,6 +2,21 @@
 
 Base address: `http://localhost:5000/api`. Everything is sent and received as JSON.
 
+## Logging in
+
+Every address needs a login, except `/health` and `/auth`. The backend checks the role on every call.
+
+| Method | Address | Who | What it does |
+|---|---|---|---|
+| POST | `/auth/login` | everyone | `{ "username", "password", "role" }`. `role` is `driver` or `handler`. Sets the cookie |
+| POST | `/auth/logout` | everyone | Ends the login |
+| GET | `/auth/me` | everyone | `{ "user": { "username", "role", "driverId", "name" } }`, or `{ "user": null }` |
+| GET | `/health` | everyone | Check that the backend is running |
+
+The login is a cookie named `session` (HttpOnly, SameSite=Strict, 12 hours). Programs must send it back with every call. Other websites cannot use the API, unless their address is in `ALLOWED_ORIGINS`.
+
+## Addresses for the handler
+
 | Method | Address | What it does |
 |---|---|---|
 | GET | `/bins` | All dustbins |
@@ -13,13 +28,43 @@ Base address: `http://localhost:5000/api`. Everything is sent and received as JS
 | PATCH | `/bins/:id/status` | Change only the status |
 | GET | `/dashboard/stats` | Numbers for the dashboard |
 | GET | `/collections` | Collection totals and the last 10 collections |
-| GET | `/settings` | Priority limits, status names and the depot |
+| GET | `/settings` | Priority limits, status names, the depot, the sensor time and the time left |
+| PUT | `/settings` | `{ "sensorMinutes": 5 }`, a whole number from 1 to 60. The countdown restarts at once |
 | POST | `/simulate` | Add 3 to 15% waste to every bin |
-| POST | `/reset` | Delete everything and restore the sample data |
+| POST | `/reset` | Restore the sample dustbins, trucks and drivers. Logins of added drivers are deleted |
+| GET | `/fleet` | Trucks, drivers, routes and collections to check |
+| POST | `/fleet/reset` | Restore only the sample trucks and drivers |
+| POST | `/fleet/trucks` | `{ "plate" }` |
+| PUT, DELETE | `/fleet/trucks/:id` | Change or delete a truck |
+| POST | `/fleet/drivers` | `{ "name", "placeId", "truckId", "username", "password" }`. `placeId` is the dustbin where the driver starts. The last three are optional |
+| PUT | `/fleet/drivers/:id` | Send only what changes: `name`, `truckId` (or null), `username`, `password` |
+| DELETE | `/fleet/drivers/:id` | Delete a driver and their login. Their stops are shared out again |
+| PUT | `/fleet/drivers/:id/duty` | `{ "isOnline": true }` |
+| POST | `/fleet/drivers/:id/release` | Release all stops of a driver |
+| POST | `/fleet/stops/:binId/release` | Release one stop |
+| PUT | `/fleet/stops/:binId` | `{ "driverId": "D2" }`. Give a full dustbin to a driver who is online |
+| POST | `/fleet/checks/:number` | The handler has looked at a collection from far away |
+
+## Addresses for a driver
+
+The driver always comes from the login, so nobody can ask for another driver's route.
+
+| Method | Address | What it does |
+|---|---|---|
+| GET | `/my/route` | Own details, stops in visit order, finished stops, depot and time to the next update |
+| PUT | `/my/duty` | `{ "isOnline": true }`, with `latitude` and `longitude` if known |
+| PUT | `/my/position` | `{ "latitude", "longitude" }` from the device |
+| POST | `/my/stops/:binId/collect` | Mark an own stop as collected. Send `latitude` and `longitude` if known |
+
+If GPS shows the driver more than 100 m from the dustbin, `collect` answers 409 with `"code": "farAway"` and `distanceM`. Send it again with `"confirmed": true` to continue. The handler then sees it in `toCheck` of `GET /fleet`.
+
+## Addresses for both
+
+| Method | Address | What it does |
+|---|---|---|
 | PUT | `/locations/:deviceId` | Save the location a browser shared |
 | GET | `/locations/:deviceId` | Read that location |
 | DELETE | `/locations/:deviceId` | Delete that location |
-| GET | `/health` | Check that the backend is running |
 
 ## The dustbin record
 
@@ -43,7 +88,7 @@ Base address: `http://localhost:5000/api`. Everything is sent and received as JS
 | latitude, longitude | number | Required |
 | fillPercentage | number | 0 to 100 |
 | priority | text | Low, Medium or High. **Calculated by the backend. Ignored if you send it** |
-| status | text | Pending, Collection Required or Collected |
+| status | text | Pending, Collection Required or Collected. While a driver has the dustbin it stays Collection Required, whatever the sensor says |
 | lastUpdated | text | Set by the backend, in UTC |
 
 ## Filter the list
@@ -100,8 +145,11 @@ Answer: code 201 and the full record, with `"priority": "Medium"`.
 | Code | Meaning |
 |---|---|
 | 400 | Something you sent is wrong |
+| 401 | Not logged in, or a wrong password |
+| 403 | This login may not do that, or the call comes from another website |
 | 404 | That dustbin or address does not exist |
-| 409 | That dustbin ID is already used |
+| 409 | Something is already used or taken, or the driver must confirm |
+| 429 | Too many wrong passwords. Wait 15 minutes |
 | 500 | A problem inside the server |
 
 ```json
@@ -110,3 +158,5 @@ Answer: code 201 and the full record, with `"priority": "Medium"`.
   "fields": { "fillPercentage": "Fill percentage must be a number from 0 to 100." }
 }
 ```
+
+Many errors also have a `code`, such as `usernameUsed`. The website uses it to show the message in the chosen language.

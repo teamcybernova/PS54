@@ -4,9 +4,13 @@
 // about that pickup: it notices it from the sensor's sudden drop to 0%.
 import { simulateAll, getAllBins, updateBin } from "./binService.js";
 import { ownerOf } from "./assignmentService.js";
-import { inTransaction } from "../database/db.js";
-import { SENSOR_INTERVAL_MS, SENSOR_MAX_RISE, TRUCK_BINS_PER_UPDATE } from "../config.js";
+import { db, inTransaction } from "../database/db.js";
+import { AppError } from "../middleware/errorHandler.js";
+import {
+  DEFAULT_SENSOR_MINUTES, SENSOR_MINUTES_MIN, SENSOR_MINUTES_MAX, SENSOR_MAX_RISE, TRUCK_BINS_PER_UPDATE,
+} from "../config.js";
 
+let timer = null;
 let nextUpdateAt = null;
 
 // How long until the next readings arrive (null if the sensors are not running).
@@ -26,14 +30,38 @@ export function runSensorUpdate() {
   });
 }
 
+export function getSensorMinutes() {
+  const saved = db.prepare("SELECT value FROM settings WHERE name = 'sensorMinutes'").get();
+  return saved ? Number(saved.value) : DEFAULT_SENSOR_MINUTES;
+}
+
+// Saves the new time and starts counting again from now, without a restart of the backend.
+export function setSensorMinutes(minutes) {
+  if (!Number.isInteger(minutes) || minutes < SENSOR_MINUTES_MIN || minutes > SENSOR_MINUTES_MAX) {
+    throw new AppError(400, `Enter a whole number from ${SENSOR_MINUTES_MIN} to ${SENSOR_MINUTES_MAX}.`, undefined, "badMinutes");
+  }
+  db.prepare("INSERT INTO settings (name, value) VALUES ('sensorMinutes', ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value")
+    .run(String(minutes));
+  if (timer) startSensors();
+}
+
+// Starts the timer, or starts it again with the newest setting.
 export function startSensors() {
-  nextUpdateAt = Date.now() + SENSOR_INTERVAL_MS;
-  setInterval(() => {
-    nextUpdateAt = Date.now() + SENSOR_INTERVAL_MS;
+  stopSensors();
+  const wait = getSensorMinutes() * 60_000;
+  nextUpdateAt = Date.now() + wait;
+  timer = setInterval(() => {
+    nextUpdateAt = Date.now() + wait;
     try {
       runSensorUpdate();
     } catch (error) {
       console.error("Sensor reading failed:", error.message); // try again next time
     }
-  }, SENSOR_INTERVAL_MS);
+  }, wait);
+}
+
+export function stopSensors() {
+  clearInterval(timer);
+  timer = null;
+  nextUpdateAt = null;
 }

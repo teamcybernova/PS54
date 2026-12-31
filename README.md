@@ -10,7 +10,7 @@ This folder contains **Member 1 (frontend)**, **Member 2 (backend)** and **Membe
 
 You need **Node.js 22.13 or newer**. Check with `node -v`. If it is missing or older, install the LTS version from https://nodejs.org and reopen VS Code.
 
-**Easy way (Windows):** double-click `start.bat`. The first run installs the packages, so it needs internet. Two black windows open (keep both open) and the website opens in your browser.
+**Easy way (Windows):** double-click `start.bat`. The first run installs the packages, so it needs internet, and asks you to choose the handler's username and password. Two black windows open (keep both open) and the website opens in your browser.
 
 **Manual way:** open two terminals in VS Code.
 
@@ -19,6 +19,7 @@ Terminal 1, the backend:
 ```
 cd backend
 npm install
+npm run setup
 npm start
 ```
 
@@ -30,7 +31,18 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. You only need `npm install` the first time. Press Ctrl+C in a terminal to stop it.
+Open http://localhost:5173. You only need `npm install` and `npm run setup` the first time. Press Ctrl+C in a terminal to stop it.
+
+### Log in
+
+| Role | How to get a login | What they can do |
+|---|---|---|
+| **Handler** (admin) | `npm run setup` in the `backend` folder asks for a username and password | All pages. Add, edit and delete dustbins, trucks and drivers; release or move stops; settings, simulate and reset |
+| **Driver** | The handler creates it on **Fleet & Duty**: click the pencil beside a driver, or fill in username and password when registering a new one | One screen, made for a phone: duty switch, own stops, own map, **Mark as collected** |
+
+Choose **Driver** or **Handler** on the login page first. No password is stored in the code, and nobody can read a password back. If the handler forgets theirs, run `npm run setup` again with the same username and choose a new one. If a driver forgets theirs, the handler types a new one with the pencil.
+
+After 5 wrong passwords for one username, that computer or phone must wait 15 minutes. A login lasts 12 hours. The settings are at the top of `backend/config.js`.
 
 ### How the two parts connect
 
@@ -48,15 +60,18 @@ PS54-WASTE-MANAGEMENT/
 │   ├── routes/            which address runs which function
 │   ├── controllers/       receives requests and sends answers
 │   ├── services/          the real logic (priority is here)
-│   ├── middleware/        checks input and handles errors
-│   ├── database/          SQLite setup and the sample bins
+│   │   ├── dispatch.js            which driver gets which bin
+│   │   └── assignmentService.js   locks a bin to its driver
+│   ├── middleware/        checks logins, roles and input, handles errors
+│   ├── database/          SQLite setup, sample bins and sample fleet
+│   ├── scripts/           creates the handler login
 │   └── tests/             automatic API tests
 ├── frontend/src/
 │   ├── App.jsx            page list
-│   ├── pages/             Dashboard, Dustbins, Details, Analytics, Map
+│   ├── pages/             Login, Dashboard, Dustbins, Details, Analytics, Map, Settings, Driver
 │   ├── components/        reusable parts (RouteMap.jsx is the map)
 │   ├── services/          calls to the backend, route planning (planRoute.js)
-│   ├── fleet/             trucks, drivers and who collects what (dispatch.js)
+│   ├── fleet/             the Fleet & Duty page
 │   └── styles.css         all the styling
 └── docs/
     ├── API.md             every API address
@@ -89,21 +104,33 @@ The status changes by itself when the fill level changes:
 
 You can also choose any status yourself, or press **Mark as collected**, which sets the bin to 0% and saves the pickup.
 
-Collection is also detected automatically. When a level falls by 20% or more and ends at 10% or lower, the bin becomes **Collected** and the pickup is saved in the history. Change these limits with `PICKUP_MIN_DROP` and `PICKUP_MAX_LEFT` in `config.js`.
+Collection is also detected automatically for bins that no driver has. When a level falls by 20% or more and ends at 10% or lower, the bin becomes **Collected** and the pickup is saved in the history. Change these limits with `PICKUP_MIN_DROP` and `PICKUP_MAX_LEFT` in `config.js`.
 
 ### Simulated sensors
 
-The backend acts as a sensor in every bin. Every 3 minutes each bin reports a level 0 to 25% higher, up to 100%, and a countdown on screen shows when. Nobody has to press anything. At the same moment a simulated truck empties up to 3 of the fullest waiting bins (`TRUCK_BINS_PER_UPDATE`), and the sensor detects it. Change `SENSOR_INTERVAL_MS` and `SENSOR_MAX_RISE` in `backend/config.js` to make it faster or slower.
+The backend acts as a sensor in every bin. Every 3 minutes each bin reports a level 0 to 25% higher, up to 100%, and a countdown on screen shows when. Nobody has to press anything. At the same moment a simulated truck empties up to 3 of the fullest waiting bins **that no driver has** (`TRUCK_BINS_PER_UPDATE`), and the sensor detects it.
+
+The handler changes the time on the **Settings** page, from 1 to 60 minutes. It is saved in the database and the countdown starts again at once, without a restart. Other open screens follow within 10 seconds. `SENSOR_MAX_RISE` in `backend/config.js` sets how much waste is added.
 
 ### Map and route
 
 The **Route map** page shows every bin and a suggested round trip from the depot through all bins marked **Collection Required**. Tick "Also collect Medium bins" to add those. The order comes from nearest neighbour, then 2-opt; see [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md). Lines and distances are straight-line, not by road. The background map comes from OpenStreetMap and needs internet; the markers and route work without it.
 
-The **Fleet & Duty** page registers trucks and drivers and switches drivers Online or Offline. Every bin marked **Collection Required** goes to one online driver: the fullest bin is given out first, to the closest driver, and each stop a driver already has counts as 1.5 km extra so the work is shared. When a driver goes Offline, their unfinished stops move to the others, or wait in a queue if nobody is online. Choose a driver on the Dashboard or Route map to highlight their stops. Trucks, drivers and progress are saved only in this browser (`localStorage`, key `fleet`), so two devices do not share them. One driver at a time can follow the device's GPS.
+The **Fleet & Duty** page registers trucks and drivers and switches drivers Online or Offline. Every bin marked **Collection Required** goes to one online driver: the fullest bin is given out first, to the closest driver, and each stop a driver already has counts as 1.5 km extra so the work is shared. Choose a driver on the Dashboard or Route map to highlight their stops. Everything is saved in the database, so all devices show the same.
 
-### Login and languages
+**A bin stays locked to its driver until it is collected:**
 
-The website first asks for a name and a language (the 22 scheduled Indian languages and English). There is no password, so it does not protect anything. The choice is remembered in the browser; use **Change name or language** in the side menu.
+- Going Offline keeps the stops. Going Online gives a driver only bins that nobody has.
+- The database itself refuses a second driver for the same bin (`binId` is the primary key of the `assignments` table).
+- The handler can release or move one stop (the arrows beside it) or press **Release all stops**, for example after a breakdown. A released stop goes to another online driver, or waits. It does not go back to the same driver until they go Offline and Online again.
+- A driver completes a stop with **Mark as collected**. If GPS shows them more than 100 m away (`FAR_FROM_BIN_METRES`), they must confirm, and the handler sees it on Fleet & Duty until they press **Checked**. A device without GPS is not checked.
+- The handler can also mark a bin as collected, for example when a driver's phone is broken.
+
+The sample drivers start Offline, because a bin given to somebody who cannot log in would stay locked.
+
+### Languages
+
+Choose a language on the login page (the 22 scheduled Indian languages and English). The choice is remembered in the browser; use **Change language** to change it.
 
 The fonts (Inter, and Noto Sans for the other scripts) come from Google Fonts and need internet. Without it, the computer's own fonts are used.
 
@@ -115,16 +142,18 @@ The browser asks for your location as soon as the website opens. If you allow it
 
 The backend keeps only the latest position of each browser, under a random ID, and removes it after 24 hours without an update (`LOCATION_KEEP_HOURS` in `config.js`). No address lists everyone's location.
 
+While a driver is on duty, their own device also sends its position every 30 seconds. Only the latest one is kept, and the handler sees it on Fleet & Duty.
+
 Browsers allow location only on `localhost` or an `https` address, so a phone that opens `http://<your laptop's IP>:5173` cannot share it. If you once chose "Never allow", click the icon beside the web address and allow location there.
 
 ## 4. Test every feature
 
-Automatic tests: run `npm test` in the `backend` folder (API) and in the `frontend` folder (route and fleet). They use a temporary database, so your data is safe.
+Automatic tests: run `npm test` in the `backend` folder (API, logins and roles, locking, timer and dispatch) and in the `frontend` folder (route). They use a temporary database, so your data is safe.
 
 By hand:
 
 1. **Dashboard:** check that the numbers load. Click a card to see only those bins.
-2. **Sensors:** wait for the countdown to reach zero (3 minutes). Fill levels rise by themselves, and colours and numbers change.
+2. **Sensors:** set the time to 1 minute on **Settings**, then wait for the countdown to reach zero. Fill levels rise by themselves, and colours and numbers change.
 3. **Automatic collection:** at the same update, up to 3 waiting bins drop to 0%, leaves the list and appears in the history on Analytics.
 4. **Dustbins:** bins are listed High, Medium, Low, closest to the driver first. Change "Driver location", try search, and click "Fill level" to sort.
 5. **Add dustbin:** enter 150 as the fill level. It is refused. Then enter 55, and it is saved as Medium.
@@ -133,9 +162,11 @@ By hand:
 8. **View (eye icon):** watch the fill level and "Last updated" change.
 9. **Analytics:** check that the charts match your changes.
 10. **Route map:** numbered markers and a line show the route, and the side panel lists the same stops. Tick "Also collect Medium bins" and the route grows.
-11. **Backend off:** stop the backend. A red message appears within 10 seconds. Start it and press "Try again".
+11. **Two roles:** on Fleet & Duty, give a sample driver a username and password. Log in as that driver in a private window or on a phone, switch to **On duty**, and collect a stop. The handler sees the progress.
+12. **Locking:** switch a second driver Online. The first driver keeps every stop. Then press **Release all stops** for the first driver, and the second one gets them.
+13. **Backend off:** stop the backend. A red message appears within 10 seconds. Start it and press "Try again".
 
-"Reset sample data" in the side menu puts the first 15 bins back. Use it before a demo.
+"Reset sample data" in the side menu puts the first 15 bins and the sample trucks and drivers back. Use it before a demo. The logins of the handler and the sample drivers stay; drivers you added are deleted with their logins.
 
 ## 5. Problems and fixes
 
@@ -144,17 +175,20 @@ By hand:
 | `npm` or `node` is not recognised | Install Node.js, then close and reopen VS Code |
 | "This project needs Node.js 22.13 or newer" | Install the LTS version from nodejs.org |
 | "Cannot reach the backend" on the website | Run `npm start` in the `backend` folder and keep that terminal open |
+| "Nobody can log in yet" or no login works | Run `npm run setup` in the `backend` folder |
+| "Too many wrong passwords" | Wait 15 minutes, or restart the backend |
 | "Port 5000 is already in use" | The backend is already running in another terminal. Close that one |
 | PowerShell says "running scripts is disabled" | Use a Command Prompt terminal, or type `npm.cmd` instead of `npm` |
 | Port 5173 is busy | Vite picks another port. Use the address it prints |
-| The data is a mess | Press "Reset sample data", or stop the backend, delete `backend/database/waste.db` and start again |
+| The data is a mess | Press "Reset sample data", or stop the backend, delete `backend/database/waste.db` and start again. Deleting the file also deletes all logins |
 
 ## 6. What is done and what is not
 
-**Done:** dashboard, dustbin table (search, filter, sort, add, edit, delete, view), priority calculation, collection status, simulation, charts, collection history, map with route optimisation, error messages, phone and tablet layouts, API tests.
+**Done:** driver and handler logins, shared fleet with locked stops, adjustable sensor time, dashboard, dustbin table (search, filter, sort, add, edit, delete, view), priority calculation, collection status, simulation, charts, collection history, map with route optimisation, error messages, phone and tablet layouts, API tests.
 
 **Not done:**
 
 - Routes that follow roads, truck capacity and traffic. The route uses straight lines.
 - Real sensors. The fill levels are simulated.
-- Login. Anyone who can open the website can change the data, so do not put it on the public internet like this.
+- HTTPS. Inside a local network, passwords travel unencrypted. Before putting this on the public internet, serve it over `https` (the cookie then becomes `Secure` by itself) and add the address to `ALLOWED_ORIGINS`.
+- A page where the handler changes their own password. Use `npm run setup`.
