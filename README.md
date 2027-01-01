@@ -79,7 +79,7 @@ PS54-WASTE-MANAGEMENT/
 ├── esp32/                 the program for the real sensor
 ├── frontend/src/
 │   ├── App.jsx            page list
-│   ├── pages/             Login, Dashboard, Dustbins, Details, Analytics, Map, To decide, Reports, QR codes, Settings, Driver, Citizen
+│   ├── pages/             Login, Dashboard, Dustbins, Details, Analytics, Map, To decide, Reports, Impact, Demo, QR codes, Settings, Driver, Citizen
 │   ├── components/        reusable parts (RouteMap.jsx is the map)
 │   ├── services/          calls to the backend, route planning (planRoute.js)
 │   ├── fleet/             the Fleet & Duty page
@@ -208,6 +208,16 @@ A phone may pause the website while another app, such as a map, is in front. Aft
 - **QR codes** (from **Dustbins**) prints one code for each bin. It opens a page without a login to report overflow or damage. A report needs a photo taken with the camera in the page (no gallery) and a phone within 10 m of the dustbin plus the GPS error, up to 20 m; the handler can change the 10 m. Each report gets a ticket number to follow on `/track`. For real phones, first enter the address of the website on **Settings**. Limits: 5 reports in 15 minutes from one address, 20 in an hour for one bin, photos up to 1 MB. Citizens on the same mobile network can share one address.
 - **SMS:** drivers with a phone number hear about new stops, and the handler numbers on **Settings** about bins from 95% or reported as overflowing. Each dustbin is announced once per person until it is collected. The default is a test mode that sends nothing. To use another SMS company, write a file like `backend/services/sms/twilio.js`.
 
+### Impact, hotspots, checklist, waste types, dumping site log and demo
+
+- **Impact** compares the drivers' routes with a fixed daily route for today, 7 or 30 days: km, fuel, CO2, money and overflow incidents. All are estimates, the page shows the calculation, and it says when there is too little data. The handler changes mileage, fuel price and CO2 per litre.
+- **Hotspots** (third button on **Route map**) shows the areas that fill fastest, a top 5, and where an extra or bigger bin would help. Collections and suspect readings do not count. Simulated data is marked.
+- **Voice guidance:** the driver turns it on with a tap. It speaks the next stop in the driver's language, or shows the text if the phone has no voice for it.
+- **Shift checklist:** fuel, tyres, brakes and lifting system before going on duty. A failed item blocks the driver until the handler approves it on **To decide**.
+- **Waste types:** each bin is wet, dry or hazardous, and each truck accepts some of them (both start with a default: bins dry, trucks wet and dry). A bin never goes to a truck that does not accept it, and the page says why it waits.
+- **Dumping site log** (on **Reports**): each unloading with truck, driver, time, site, type of waste and estimated volume, with filters. GPS at the site confirms it, or the handler.
+- **Play the demo** (on **Dashboard**) plays a whole collection with invented data. It writes nothing to the database and sends no SMS.
+
 ### Languages
 
 Choose a language on the login page (the 22 scheduled Indian languages and English). The choice is remembered in the browser; use **Change language** to change it.
@@ -228,7 +238,7 @@ Browsers allow location only on `localhost` or an `https` address, so a phone th
 
 ## 4. Test every feature
 
-Automatic tests: run `npm test` in the `backend` folder (API, roles, sensor checks, strange readings, capacity, handover, reports, SMS) and in the `frontend` folder (route, saved actions, languages). They use a temporary database, so your data is safe.
+Automatic tests: run `npm test` in the `backend` folder (API, roles, sensor checks, strange readings, capacity, handover, reports, SMS, checklist, waste types, dumping site log, hotspots, impact, demo) and in the `frontend` folder (route, saved actions, languages). They use a temporary database, so your data is safe.
 
 By hand:
 
@@ -248,7 +258,11 @@ By hand:
 14. **Truck space:** give a truck a small volume on Fleet & Duty. Its driver gets fewer stops, and the waiting bins say why.
 15. **Citizen report:** open `/report/B001` in a private window, take a photo and send the report. The phone must be at the dustbin, or raise the distance on **Settings** for the demo. It appears on **To decide**, and `/track` shows its status.
 16. **Strange reading:** open a simulated dustbin with a low level and press **Demo: sensor jumps to 100%**. It is marked **Suspect reading** and no driver gets it. Decide on **To decide**, or wait for the next update, which clears it.
-17. **Backend off:** stop the backend. A red message appears within 10 seconds. Start it and press "Try again".
+17. **Checklist:** as a driver switch to **On duty** and mark one item as failed. The handler gets an alert and decides on **To decide**.
+18. **Waste types:** set a bin to hazardous on **Dustbins**. No sample truck accepts it, and the reason is beside the bin on Fleet & Duty.
+19. **Dumping site log:** as a driver press **Unloaded**. Without GPS at the depot, the entry on **Reports > Dumping site log** waits for the handler.
+20. **Demo:** press **Play the demo** on the Dashboard. Try Pause and Start again.
+21. **Backend off:** stop the backend. A red message appears within 10 seconds. Start it and press "Try again".
 
 "Reset fleet data" on the Settings page restores only the trucks and drivers. "Reset sample data" in the side menu puts the first 15 bins and the sample trucks and drivers back. Use it before a demo. The logins of the handler and the sample drivers stay; drivers you added are deleted with their logins.
 
@@ -271,7 +285,7 @@ By hand:
 
 ## 6. What is done and what is not
 
-**Done:** driver and handler logins, shared fleet with locked stops, adjustable sensor time, dashboard, dustbin table (search, filter, sort, add, edit, delete, view), priority calculation, collection status, simulation, charts, collection history, map with road routes, a real ESP32 sensor, checks for strange readings, collections checked by sensor and GPS, truck capacity and trips, handover, offline actions, reports, QR codes, SMS, error messages, phone and tablet layouts, API tests.
+**Done:** driver and handler logins, shared fleet with locked stops, adjustable sensor time, dashboard, dustbin table (search, filter, sort, add, edit, delete, view), priority calculation, collection status, simulation, charts, collection history, map with road routes, a real ESP32 sensor, checks for strange readings, collections checked by sensor and GPS, truck capacity and trips, handover, offline actions, reports, QR codes, live citizen photos with tickets, impact dashboard, hotspots, voice guidance, shift checklist, waste types, dumping site log, demo mode, SMS, error messages, phone and tablet layouts, API tests.
 
 **Not done:**
 
