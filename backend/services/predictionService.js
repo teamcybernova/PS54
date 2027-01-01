@@ -18,9 +18,12 @@ const speeds = db.prepare(`
     AND rise >= :drop AND before < 100 AND minutes > 0 AND minutes <= :gap
   GROUP BY binId`);
 
+// [{ binId, steps, rise: points, minutes }] of every dustbin since a time.
+export const measureRises = (since) => speeds.all({ since, drop: -PREDICT_PICKUP_DROP, gap: PREDICT_MAX_GAP_MINUTES });
+
 // { binId: points per minute }. A dustbin without enough data is not in it.
 export function getSpeeds() {
-  const rows = speeds.all({ since: new Date(Date.now() - PREDICT_HOURS * 3_600_000).toISOString(), drop: -PREDICT_PICKUP_DROP, gap: PREDICT_MAX_GAP_MINUTES });
+  const rows = measureRises(new Date(Date.now() - PREDICT_HOURS * 3_600_000).toISOString());
   return Object.fromEntries(rows
     .filter(({ steps, rise, minutes }) => steps >= PREDICT_MIN_STEPS && minutes >= PREDICT_MIN_MINUTES - 0.01 && rise > 0)
     .map(({ binId, rise, minutes }) => [binId, rise / minutes]));

@@ -28,3 +28,10 @@
 .route-map-canvas .leaflet-control-attribution a { color: var(--teal); text-decoration: underline; }
 .route-map-canvas .leaflet-attribution-flag { display: none !important; }
 @media (max-width: 720px) { .route-map-canvas { min-height: 340px; } }
+
+/* Hotspots */
+.heat-spot { display: block; width: 100%; height: 100%; border-radius: 50%; background: radial-gradient(circle, var(--heat) 0%, color-mix(in srgb, var(--heat) 55%, transparent) 40%, transparent 70%); }
+.route-pin.spot { border-width: 2px; background: var(--teal); }
+.route-pin.no-data { border: 2px dashed var(--edge); background: var(--white); color: var(--teal); }
+.heat-legend i { display: inline-block; width: 110px; height: 14px; margin-inline: 4px; border-radius: 99px; background: linear-gradient(to right in oklab, var(--marigold), var(--coral)); vertical-align: -2px; }
+[dir="rtl"] .heat-legend i { background: linear-gradient(to left in oklab, var(--marigold), var(--coral)); }

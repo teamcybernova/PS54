@@ -111,7 +111,7 @@ export default function RouteMap({ bins, depot, me, driver, onRouteReady }) {
     const key = (driver?.id ?? "") + bins.map((bin) => `${bin.id}:${bin.latitude},${bin.longitude}`).join("|");
     if (key !== fitted.current) {
       const points = driver ? [start, ...stops, end] : [start, ...drawable.map((bin) => [bin.latitude, bin.longitude])];
-      map.current.fitBounds(points, { padding: [30, 30] });
+      map.current.fitBounds(points, { padding: [30, 30], animate: false });
       fitted.current = key;
     }
 

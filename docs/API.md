@@ -64,6 +64,7 @@ The login is a cookie named `session` (HttpOnly, SameSite=Strict, 12 hours). Pro
 | GET | `/photos/:number` | A photo of a problem or report |
 | GET | `/reports?days=7&date=2026-12-31` | `savings` (estimate for 1 to 90 days) and `day` (collected, partial, rejected, missed) |
 | GET | `/impact?days=7` | For 1 (today), 7 or 30 days: km, fuel, CO2 and cost of the driven routes against a fixed daily route, overflow incidents, both per day, and `data`: `none`, `limited` or `ok` |
+| GET | `/hotspots?days=7` | For 7 or 30 days: the areas, fastest filling first, with points per hour, hours until full, overflows and a suggestion. `perHour` is null without enough readings |
 | GET | `/sms` | SMS provider, test mode, and the last 10 messages |
 
 ## Addresses for a driver

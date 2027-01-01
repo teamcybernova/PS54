@@ -13,6 +13,7 @@ router.put("/settings", system.changeSettings);
 router.get("/dashboard/stats", system.stats);
 router.get("/reports", report.reports);
 router.get("/impact", report.impact);
+router.get("/hotspots", report.hotspots);
 router.get("/sms", report.sms);
 router.get("/collections", system.collections);
 router.post("/simulate", system.simulate);

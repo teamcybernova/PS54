@@ -482,3 +482,17 @@ Turn off voice
 Repeat
 Next stop: number {n}. {place}. {x}% full.
 This device has no voice for your language. Read the next stop here.
+Hotspots
+Fastest filling areas
+{x}% per hour
+Slower
+Faster
+From {n} hours of sensor readings. Collections and suspect readings are left out.
+There are readings for only {n} of {x} days.
+Put an extra dustbin here
+Put a bigger dustbin here
+The dustbin is big enough
+Full in about {x} hours. Even a dustbin twice as big would be full within a day.
+Full in about {x} hours. A dustbin twice as big would last a day.
+Full in about {x} hours. Emptying it once a day is enough.
+Simulated dustbins fill much faster than real ones. Do not buy dustbins because of these numbers.

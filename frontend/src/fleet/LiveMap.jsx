@@ -56,7 +56,7 @@ export default function LiveMap({ depot }) {
     // Zoom only when somebody or something is new, not whenever a truck moves.
     const key = [...drivers.map((item) => item.driver.id), ...drivers.flatMap((item) => item.stops.map((bin) => bin.id)).concat(urgent.map((bin) => bin.id)).sort()].join();
     if (key !== fitted.current) {
-      map.current.fitBounds(points, { padding: [30, 30], maxZoom: 15 });
+      map.current.fitBounds(points, { padding: [30, 30], maxZoom: 15, animate: false });
       fitted.current = key;
     }
   }, [drivers, waiting, depot]);

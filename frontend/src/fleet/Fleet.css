@@ -99,12 +99,12 @@
 .away-popup .button { flex: 1 1 150px; min-height: 48px; }
 
 /* The live map. */
-.map-header .button[aria-pressed="true"] { border-color: var(--teal); background: var(--teal); color: var(--white); }
+.button-row .button[aria-pressed="true"], .map-header .button[aria-pressed="true"] { border-color: var(--teal); background: var(--teal); color: var(--white); }
 .map-header { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; }
 .route-pin.driver.away { border-style: dashed; background: var(--line); }
 .route-pin.waits { outline: 3px dashed var(--high); outline-offset: 2px; }
 .live-list { max-height: 78vh; overflow-y: auto; }
-.live-list > ul > li { display: grid; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); }
+.live-list > :is(ul, ol) > li { display: grid; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); }
 .live-list h2:not(:first-child) { margin-top: 18px; }
 .live-list .route-pin { flex: none; min-width: 30px; height: 30px; padding: 0 4px; font-size: 13px; }
 .live-name, .live-stops li { display: flex; gap: 8px; align-items: center; min-width: 0; overflow-wrap: anywhere; }

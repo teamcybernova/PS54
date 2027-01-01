@@ -1,4 +1,5 @@
-// What both maps (RouteMap.jsx and LiveMap.jsx) need from Leaflet.
+// What the maps (RouteMap.jsx, LiveMap.jsx and HotspotMap.jsx) need from Leaflet. They move without an
+// animation (animate: false): one that still runs when the page changes throws an error.
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "../components/RouteMap.css";

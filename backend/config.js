@@ -165,6 +165,11 @@ export const OVERFLOW_ENDS_BELOW = 90; // a level that goes up and down around O
 export const IMPACT_MIN_DAYS = 3; // with fewer days (or stops) the page says that the data is limited
 export const IMPACT_MIN_STOPS = 5;
 
+// HOTSPOTS (services/hotspotService.js)
+export const HOTSPOT_MIN_STEPS = 10; // with less than this for a dustbin: "Not enough data"
+export const HOTSPOT_MIN_HOURS = 2;
+export const HOTSPOT_DAY_HOURS = 24; // a dustbin should last this long
+
 // SIMULATED TRUCK: how many waiting bins are emptied at each sensor update,
 // while no driver is on duty.
 export const TRUCK_BINS_PER_UPDATE = 3;

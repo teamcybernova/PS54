@@ -1,5 +1,7 @@
-// Two maps: where everybody is now (fleet/LiveMap.jsx), and one route (components/RouteMap.jsx).
+// Three maps: where everybody is now (fleet/LiveMap.jsx), one route (components/RouteMap.jsx) and where
+// dustbins fill fastest (components/HotspotMap.jsx).
 import { useMemo, useState } from "react";
+import HotspotMap from "../components/HotspotMap.jsx";
 import RouteMap from "../components/RouteMap.jsx";
 import { useData } from "../services/DataContext.jsx";
 import { useLocationSharing } from "../services/LocationContext.jsx";
@@ -12,17 +14,20 @@ import { t, tp } from "../i18n/index.js";
 export default function MapPage() {
   const { settings: { depot } } = useData();
   const { selected } = useFleet();
-  const [isLive, setLive] = useState(!selected); // somebody who chose a driver wants to see the route
+  const [view, setView] = useState(selected ? "routeMap" : "liveMap"); // somebody who chose a driver wants to see the route
   return (
     <>
       <header className="page-header map-header">
-        <h1>{t(isLive ? "liveMap" : "routeMap")}</h1>
+        <h1>{t(view)}</h1>
         <div className="button-row">
-          <button className="button" aria-pressed={isLive} onClick={() => setLive(true)}>{t("liveMap")}</button>
-          <button className="button" aria-pressed={!isLive} onClick={() => setLive(false)}>{t("routeMap")}</button>
+          {["liveMap", "routeMap", "hotspots"].map((name) => (
+            <button key={name} className="button" aria-pressed={view === name} onClick={() => setView(name)}>{t(name)}</button>
+          ))}
         </div>
       </header>
-      {isLive ? <LiveMap depot={depot} /> : <RouteView />}
+      {view === "liveMap" && <LiveMap depot={depot} />}
+      {view === "routeMap" && <RouteView />}
+      {view === "hotspots" && <HotspotMap depot={depot} />}
     </>
   );
 }

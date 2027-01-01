@@ -83,6 +83,7 @@ export const decideFlag = (number, decision) => request(`/sensor-flags/${number}
 export const decideReport = (number, decision) => request(`/citizen-reports/${number}`, "POST", { decision });
 export const getReports = (days, date) => request(`/reports?days=${days}${date && `&date=${date}`}`);
 export const getImpact = (days) => request(`/impact?days=${days}`);
+export const getHotspots = (days) => request(`/hotspots?days=${days}`);
 export const getSms = () => request("/sms");
 export const endHold = (id) => request(`/bins/${id}/end-hold`, "POST");
 export const photoAddress = (number) => `/api/photos/${number}`;
