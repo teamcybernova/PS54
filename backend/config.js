@@ -86,6 +86,7 @@ export const SETTINGS = {
   overdueMinutes: { value: 120, min: 5, max: 2880, whole: true }, // High for longer than this: overdue
   kmPerLitre: { value: 4, min: 0.5, max: 50 },       // for the savings estimate
   fuelPrice: { value: 95, min: 0, max: 10000 },      // per litre
+  co2PerLitre: { value: 2.68, min: 0, max: 10 },     // kg of CO2 from one litre of fuel. 2.68: diesel
   // Phone numbers with the country code, separated by commas. They get an SMS about overflow and drivers who are away.
   handlerPhones: { type: "text", value: "", max: 200, pattern: /^\+[1-9]\d{7,14}(\s*,\s*\+[1-9]\d{7,14})*$/ },
   // The address of the website for the QR codes, for example https://waste.example.org
@@ -158,6 +159,11 @@ export const SMS = {
 };
 export const SMS_MAX_TRIES = 5;
 export const OVERFLOW_AT = 95; // the handlers get an SMS from this level on
+
+// IMPACT DASHBOARD (services/impactService.js)
+export const OVERFLOW_ENDS_BELOW = 90; // a level that goes up and down around OVERFLOW_AT is one incident
+export const IMPACT_MIN_DAYS = 3; // with fewer days (or stops) the page says that the data is limited
+export const IMPACT_MIN_STOPS = 5;
 
 // SIMULATED TRUCK: how many waiting bins are emptied at each sensor update,
 // while no driver is on duty.

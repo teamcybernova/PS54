@@ -51,7 +51,8 @@ handOver handoverOf whoGets staysWith whyReported assignNow offDutyAfter nobodyC
 cantContinue cantContinueText stop_accident stop_health stop_other tellHandler toldHandler notToldYet alert_cantContinue callDriver noPhone liveMap lastSeen waitingHigh
 awayMessage connectionLost driverOffline nearestStop freeSpace pickDrivers
 stop_fuel stop_shiftEnded offDutyWhy offDutyNote autoAssignIn autoAssignNow autoAssignLeft autoAssigned before after loadSum loadShare
-suspect flag_fast flag_cleaning fastTimes fullAfter notSent flagRight flagWrong flagCleaned readingThen notYetFull demoJump flagNormal flagConfirmed sensorFlags sensorRules sensorRulesNote suspectJump suspectReadings fullMinutes cleanMinutes fastFactor fastMinutes fastMinRise`.split(/\s+/);
+suspect flag_fast flag_cleaning fastTimes fullAfter notSent flagRight flagWrong flagCleaned readingThen notYetFull demoJump flagNormal flagConfirmed sensorFlags sensorRules sensorRulesNote suspectJump suspectReadings fullMinutes cleanMinutes fastFactor fastMinutes fastMinRise
+impact today co2 kg co2PerLitre impactLimited todayNote calculation calcDriven distancePerDay overflows overflowNote simulatedData`.split(/\s+/);
 
 // In alphabetical order of the English name.
 export const LANGUAGES = [

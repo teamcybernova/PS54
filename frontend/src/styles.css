@@ -284,7 +284,7 @@ form .dialog-buttons { margin-top: 4px; }
 .login-card > .button.primary { align-self: stretch; min-height: 58px; border-radius: 12px; font-size: 20px; }
 
 /* Laptops with a low screen: everything in the side menu stays visible. */
-@media (max-height: 820px) and (min-width: 1101px) {
+@media (max-height: 900px) and (min-width: 1101px) {
   .sidebar { gap: 18px; padding-block: 20px 14px; }
   .brand img { width: 48px; height: 48px; }
   .sidebar nav { gap: 4px; }
@@ -373,3 +373,12 @@ form .dialog-buttons { margin-top: 4px; }
 .settings-form { display: flex; flex-wrap: wrap; gap: 10px; }
 .settings-form input { width: 130px; }
 .settings-form p { width: 100%; }
+
+/* Impact */
+.impact-cards .card strong { font-size: 32px; }
+.impact-cards .card .label { padding-inline-end: 30px; }
+.legend-text { color: var(--teal); }
+.big-number { font-size: 30px; line-height: 1.2; }
+.calculation td:last-child { text-align: end; white-space: nowrap; }
+@media (max-width: 720px) { .impact-cards .card strong { font-size: 24px; } }
+.notice { padding: 10px 14px; border-inline-start: 6px solid var(--marigold); background: var(--white); }

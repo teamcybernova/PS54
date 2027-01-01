@@ -8,6 +8,9 @@ export const formatTime = (time, short) =>
     ...(!short && { day: "numeric", month: "short", second: "2-digit" }), hour: "numeric", minute: "2-digit",
   });
 
+// date: "2026-12-31", a day without a time.
+export const formatDay = (date) => new Date(`${date}T00:00:00`).toLocaleDateString(dateLocale(), { day: "numeric", month: "short" });
+
 // When a dustbin will probably be full.
 export function fullText({ fullAt, fillPercentage }) {
   if (fillPercentage >= 100) return t("fullNow");

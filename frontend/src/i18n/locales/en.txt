@@ -463,3 +463,16 @@ Clean the sensor: full again this soon after a collection (minutes)
 Much faster: times the usual rate
 Much faster: time that is compared (minutes)
 Much faster: smallest rise (points)
+Impact
+Today
+CO₂
+{x} kg
+CO₂ per litre of fuel (kg)
+Limited data: only {n} days with collections and {x} collected stops. These numbers are only a first impression.
+Today is not over yet. Every stop that is still collected today makes the savings smaller.
+How this is calculated
+Driven: from the depot through the stops that each driver collected, in that order, and back to the depot.
+Distance per day
+Overflow incidents
+An incident is counted each time the level of a dustbin reaches {x}% or more.
+Simulated data

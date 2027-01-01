@@ -8,51 +8,67 @@ import { isOverdue } from "./overdueService.js";
 import { travel } from "./roadService.js";
 import { getSetting } from "./settingsService.js";
 
-const round = (value) => Math.round(value * 10) / 10;
+export const round = (value) => Math.round(value * 10) / 10;
 
 // Days are days of the computer that runs the backend.
-const dayOf = (time) => {
+export const dayOf = (time) => {
   const date = new Date(time);
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
 };
 const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
 
-// Estimate: the way that the drivers took (depot, their stops in order, depot) against a fixed route
-// that visits every dustbin once a day. Only days on which something was collected are compared.
-export function getSavings(days) {
+// The first moment of a period of so many days that ends today.
+export function startOfPeriod(days) {
+  const since = startOfDay(new Date());
+  since.setDate(since.getDate() - days + 1);
+  return since;
+}
+
+// The way that the drivers took on each day (depot, their stops in order, depot), and the length of a fixed
+// route that visits every dustbin once. driven: { day: km }, only for days on which something was collected.
+export function measureDriving(days) {
   let isRoad = true;
   const distance = (from, to) => {
     const way = travel(from, to);
     isRoad &&= way.isRoad;
     return way.km;
   };
-  const since = startOfDay(new Date());
-  since.setDate(since.getDate() - days + 1);
+  const since = startOfPeriod(days).toISOString();
 
   const stops = db.prepare(
     `SELECT driverId, completedAt AS at, COALESCE(lat, latitude) AS latitude, COALESCE(lng, longitude) AS longitude
      FROM completedStops LEFT JOIN bins ON bins.id = binId WHERE completedAt >= ?`
-  ).all(since.toISOString()).filter(isPoint);
-  const unloads = db.prepare("SELECT driverId, at FROM decisions WHERE result = 'unloaded' AND at >= ?").all(since.toISOString());
+  ).all(since).filter(isPoint);
+  const unloads = db.prepare("SELECT driverId, at FROM decisions WHERE result = 'unloaded' AND at >= ?").all(since);
 
-  const tours = {}; // driver and day -> places in the order of time
+  const tours = {}; // day and driver -> places in the order of time
   for (const place of [...stops, ...unloads.map((unload) => ({ ...unload, ...DEPOT }))].sort((a, b) => a.at.localeCompare(b.at))) {
-    (tours[`${place.driverId} ${dayOf(place.at)}`] ??= []).push(place);
+    (tours[`${dayOf(place.at)} ${place.driverId}`] ??= []).push(place);
   }
   const same = (a, b) => (a.latitude === b.latitude && a.longitude === b.longitude ? 0 : distance(a, b));
-  const dynamicKm = round(Object.values(tours).reduce((sum, places) => sum + routeLength(DEPOT, places, DEPOT, same), 0));
+  const driven = {};
+  for (const [key, places] of Object.entries(tours)) {
+    const [day] = key.split(" ");
+    driven[day] = (driven[day] ?? 0) + routeLength(DEPOT, places, DEPOT, same);
+  }
 
   const bins = db.prepare("SELECT latitude, longitude FROM bins").all().filter(isPoint);
   const fixedKmPerDay = round(routeLength(DEPOT, orderStops(DEPOT, bins, DEPOT, distance), DEPOT, distance));
-  const activeDays = new Set(stops.map((stop) => dayOf(stop.at))).size;
-  const fixedKm = round(fixedKmPerDay * activeDays);
+  const activeDays = [...new Set(stops.map((stop) => dayOf(stop.at)))];
+  return { driven, activeDays, stops: stops.length, bins: bins.length, fixedKmPerDay, isRoad };
+}
+
+// Estimate: what the drivers drove against the fixed route. Only days on which something was collected are compared.
+export function getSavings(days, { driven, activeDays, bins, fixedKmPerDay, isRoad } = measureDriving(days)) {
+  const dynamicKm = round(Object.values(driven).reduce((sum, km) => sum + km, 0));
+  const fixedKm = round(fixedKmPerDay * activeDays.length);
   const savedKm = round(fixedKm - dynamicKm);
 
   const [kmPerLitre, fuelPrice] = [getSetting("kmPerLitre"), getSetting("fuelPrice")];
   const litres = (km) => round(km / kmPerLitre);
   const cost = (km) => Math.round((km / kmPerLitre) * fuelPrice);
   return {
-    days, activeDays, bins: bins.length, fixedKmPerDay, isRoad, kmPerLitre, fuelPrice,
+    days, activeDays: activeDays.length, bins, fixedKmPerDay, isRoad, kmPerLitre, fuelPrice,
     dynamicKm, fixedKm, savedKm, dynamicLitres: litres(dynamicKm), fixedLitres: litres(fixedKm), savedLitres: litres(savedKm),
     dynamicCost: cost(dynamicKm), fixedCost: cost(fixedKm), savedCost: cost(savedKm),
   };

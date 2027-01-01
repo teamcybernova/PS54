@@ -63,6 +63,7 @@ The login is a cookie named `session` (HttpOnly, SameSite=Strict, 12 hours). Pro
 | POST | `/alerts/:number/seen` | Remove a message. Refused (409, `stillPending`) for a driver who is away with pending dustbins |
 | GET | `/photos/:number` | A photo of a problem or report |
 | GET | `/reports?days=7&date=2026-12-31` | `savings` (estimate for 1 to 90 days) and `day` (collected, partial, rejected, missed) |
+| GET | `/impact?days=7` | For 1 (today), 7 or 30 days: km, fuel, CO2 and cost of the driven routes against a fixed daily route, overflow incidents, both per day, and `data`: `none`, `limited` or `ok` |
 | GET | `/sms` | SMS provider, test mode, and the last 10 messages |
 
 ## Addresses for a driver
