@@ -121,6 +121,15 @@ test("a simulated dustbin jumps too, and a Medium one on the way is not taken wh
   assert.deepEqual(await kinds("B008"), []);
 });
 
+test("a simulated reading with exactly the same level as before clears a Suspect one too", async (context) => {
+  await boss("PATCH", "/bins/B008/fill", { fillPercentage: 45 });
+  await boss("POST", "/bins/B008/simulate-empty", { level: 100 });
+  assert.deepEqual(await kinds("B008"), ["jump"]);
+  context.mock.method(Math, "random", () => 0); // 0% higher
+  runSensorUpdate();
+  assert.deepEqual([await kinds("B008"), (await bin("B008")).fillPercentage], [[], 45]);
+});
+
 test("a level or a status from the handler answers the question, and a Suspect dustbin cannot be assigned", async () => {
   await onDuty();
   await boss("POST", "/bins/B008/simulate-empty", { level: 100 });

@@ -145,6 +145,7 @@ export function simulateAll(min = 3, max = 15, source = "demo") {
       if (!accepted) return bin;
       if (added > 0) return changeBin(bin.id, { fillPercentage: level }, { source, since });
       addReading(bin.id, bin.fillPercentage, source); // nothing new, but the sensor did report
+      if (source === "simulated") noteLevel(bin, bin.fillPercentage, source); // a normal reading clears a Suspect one
       return bin;
     });
     assignWaitingBins(); // once, so the fullest of all new bins is given out first
