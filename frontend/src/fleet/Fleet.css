@@ -227,3 +227,9 @@ progress::-moz-progress-bar { background: var(--teal); }
   .fleet-table .row-actions { width: 100%; max-width: none; }
   .fleet-table tbody .offline { background: var(--mint); }
 }
+
+/* Voice guidance */
+.voice-guide { display: grid; gap: 10px; }
+.voice-guide .button { min-height: 52px; }
+.voice-guide .button[aria-pressed="true"] { border-color: var(--teal); background: var(--teal); color: var(--white); }
+.voice-text { font-size: 20px; font-weight: 700; }

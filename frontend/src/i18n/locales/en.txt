@@ -476,3 +476,9 @@ Distance per day
 Overflow incidents
 An incident is counted each time the level of a dustbin reaches {x}% or more.
 Simulated data
+Voice guidance
+Turn on voice
+Turn off voice
+Repeat
+Next stop: number {n}. {place}. {x}% full.
+This device has no voice for your language. Read the next stop here.

@@ -12,6 +12,7 @@ import StopWorkDialog from "../components/StopWorkDialog.jsx";
 import RouteMap from "../components/RouteMap.jsx";
 import { Empty, Loading } from "../components/States.jsx";
 import Toast from "../components/Toast.jsx";
+import VoiceGuide from "../components/VoiceGuide.jsx";
 import * as api from "../services/api.js";
 import { formatTime } from "../services/format.js";
 import { useAuth } from "../services/AuthContext.jsx";
@@ -52,7 +53,7 @@ export default function DriverPage({ language, onChangeLanguage }) {
           </div>
         )}
         {!ready && !error && <Loading />}
-        {ready && <MyRoute />}
+        {ready && <MyRoute language={language} />}
       </main>
       <Toast />
     </div>
@@ -122,7 +123,7 @@ function StopName({ bin, number }) {
   );
 }
 
-function MyRoute() {
+function MyRoute({ language }) {
   const { driver, plate, stops: allStops, checks, rejected, done, depot, load, nextTrip, laterTrips, mustUnload, unloadAskedAt, problems, messages, error, run, refresh, setToast } = useData();
   const { position } = useLocationSharing();
   const [route, setRoute] = useState(null); // filled in by RouteMap
@@ -257,6 +258,8 @@ function MyRoute() {
               </>
             )}
           </div>
+
+          <VoiceGuide bin={isOnline ? next : undefined} number={total - stops.length + 1} language={language} />
 
           {next ? (
             <section className="panel next-stop">

@@ -52,7 +52,8 @@ cantContinue cantContinueText stop_accident stop_health stop_other tellHandler t
 awayMessage connectionLost driverOffline nearestStop freeSpace pickDrivers
 stop_fuel stop_shiftEnded offDutyWhy offDutyNote autoAssignIn autoAssignNow autoAssignLeft autoAssigned before after loadSum loadShare
 suspect flag_fast flag_cleaning fastTimes fullAfter notSent flagRight flagWrong flagCleaned readingThen notYetFull demoJump flagNormal flagConfirmed sensorFlags sensorRules sensorRulesNote suspectJump suspectReadings fullMinutes cleanMinutes fastFactor fastMinutes fastMinRise
-impact today co2 kg co2PerLitre impactLimited todayNote calculation calcDriven distancePerDay overflows overflowNote simulatedData`.split(/\s+/);
+impact today co2 kg co2PerLitre impactLimited todayNote calculation calcDriven distancePerDay overflows overflowNote simulatedData
+voice voiceOn voiceOff voiceRepeat voiceText voiceNone`.split(/\s+/);
 
 // In alphabetical order of the English name.
 export const LANGUAGES = [
