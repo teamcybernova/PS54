@@ -60,6 +60,7 @@ The login is a cookie named `session` (HttpOnly, SameSite=Strict, 12 hours). Pro
 | POST | `/citizen-reports/:number` | `{ "decision" }`: review, collect, done or rejected |
 | POST | `/sensor-flags/:number` | `{ "decision" }`: right or wrong for a jump or fast filling, cleaned or right for a sensor to clean |
 | GET | `/unloads?from=2026-12-01&to=2026-12-31&truck=&driver=&type=&site=&state=` | The dumping site log, every filter is optional. `state`: waiting or confirmed. `litres` is the total, with `type` only of that type |
+| GET | `/demo` | The frames of the demo, calculated from invented data. Changes nothing |
 | GET | `/checklists` | The last 200 shift checklists |
 | POST | `/checklists/:number` | `{ "approve": true, "reason": "..." }` |
 | POST | `/citizen-reports/:number/reading`, `/problems/:number/reading` | `{ "isRight": true }` or false: whether the sensor was right when it was reported |

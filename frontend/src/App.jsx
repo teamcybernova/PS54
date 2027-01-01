@@ -8,6 +8,7 @@ import Dashboard from "./pages/Dashboard.jsx";
 import Bins from "./pages/Bins.jsx";
 import BinDetails from "./pages/BinDetails.jsx";
 import Analytics from "./pages/Analytics.jsx";
+import DemoPage from "./pages/DemoPage.jsx";
 import ImpactPage from "./pages/ImpactPage.jsx";
 import MapPage from "./pages/MapPage.jsx";
 import QrPage from "./pages/QrPage.jsx";
@@ -90,6 +91,7 @@ function HandlerPages({ user, onChangeLanguage }) {
               <Route path="/fleet" element={<FleetPage />} />
               <Route path="/reviews" element={<ReviewsPage />} />
               <Route path="/reports" element={<ReportsPage />} />
+              <Route path="/demo" element={<DemoPage />} />
               <Route path="/impact" element={<ImpactPage />} />
               <Route path="/qr-codes" element={<QrPage />} />
               <Route path="/settings" element={<SettingsPage />} />

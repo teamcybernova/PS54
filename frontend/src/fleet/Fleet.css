@@ -265,3 +265,20 @@ progress::-moz-progress-bar { background: var(--teal); }
 .dump-filters label { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-weight: 600; }
 .type-line { display: block; }
 @media (max-width: 720px) { .dump-filters > * { flex: 1 1 100%; } .dump-filters label input { flex: 1; } }
+
+/* Demo mode */
+.page-header .button-row > p { align-self: center; }
+.demo-banner { position: sticky; top: 0; z-index: 5; display: flex; gap: 12px; align-items: center; padding: 14px 18px; border: 3px dashed var(--teal); border-radius: 12px; background: var(--marigold); color: var(--teal); }
+.demo-banner svg { flex: none; }
+.demo-layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; }
+.route-map-canvas.demo-map { min-height: 340px; }
+.route-pin.me-demo { border-radius: 8px; background: var(--teal); }
+.demo-steps { display: grid; gap: 14px; padding: 0; list-style: none; }
+.demo-steps li { display: flex; gap: 12px; align-items: flex-start; padding: 10px; border: 2px solid transparent; border-radius: 10px; color: var(--soft); }
+.demo-steps li.now { border-color: var(--marigold); background: var(--mint); color: var(--teal); }
+.demo-steps li.past { color: var(--teal); }
+.demo-number { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border: 2px solid currentColor; border-radius: 50%; font-weight: 700; }
+.demo-bin { display: grid; gap: 4px; justify-items: center; height: 100%; padding: 14px 8px; border: 2px solid var(--line); border-radius: 12px; text-align: center; }
+.demo-bin.focus { border: 3px solid var(--marigold); }
+.demo-updated .card { outline: 3px solid var(--marigold); outline-offset: 2px; }
+@media (max-width: 900px) { .demo-layout { grid-template-columns: minmax(0, 1fr); } }

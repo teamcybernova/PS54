@@ -573,3 +573,14 @@ All sites
 Unloadings: {n}. Estimated total: {x} litres.
 No unloading matches these filters.
 Unknown
+Demo
+Play the demo
+Play
+Pause
+Start again
+Simulated. This demo uses invented data. Nothing real changes and no SMS is sent.
+A dustbin fills up
+A driver gets the stop
+The driver collects it
+The sensor checks the collection
+The dashboard is updated

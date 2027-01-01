@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Truck, Trash2, CircleAlert, CircleCheck } from "lucide-react";
+import { Truck, Trash2, CircleAlert, CircleCheck, Play } from "lucide-react";
 import BinGauge from "../components/BinGauge.jsx";
 import { PriorityLabel, PriorityLegend } from "../components/Labels.jsx";
 import { Empty } from "../components/States.jsx";
@@ -37,7 +37,10 @@ export default function Dashboard() {
     <>
       <header className="page-header">
         <h1>{t("dashboard")}</h1>
-        <p className="muted">{t("autoNote")}</p>
+        <div className="button-row">
+          <p className="muted">{t("autoNote")}</p>
+          <Link className="button" to="/demo" state={{ play: true }}><Play size={18} aria-hidden="true" /> {t("playDemo")}</Link>
+        </div>
       </header>
 
       <section className="cards" aria-label={t("dashboard")}>

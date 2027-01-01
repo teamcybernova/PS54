@@ -92,6 +92,7 @@ export const getChecklists = () => request("/checklists");
 export const decideChecklist = (number, approve, reason) => request(`/checklists/${number}`, "POST", { approve, reason });
 // filters: { from, to, truck, driver, type, site, state }, empty ones are left out
 export const getUnloads = (filters) => request(`/unloads?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value))}`);
+export const getDemo = () => request("/demo");
 export const getSms = () => request("/sms");
 export const endHold = (id) => request(`/bins/${id}/end-hold`, "POST");
 export const photoAddress = (number) => `/api/photos/${number}`;
