@@ -9,6 +9,11 @@ export const truckOf = (driverId) =>
 
 export const limitOf = (truck) => (truck?.capacityL ? round(truck.capacityL * MAX_LOAD_SHARE) : null);
 
+// The types of waste that a truck may take.
+export const typesOf = (truck) => truck.accepts.split(",");
+// The trucks of the whole fleet that accept this type.
+export const trucksFor = (wasteType) => db.prepare("SELECT * FROM trucks ORDER BY LENGTH(id), id").all().filter((truck) => typesOf(truck).includes(wasteType));
+
 // Waste of stops that are being checked. It is in the truck or still in the dustbin, but not counted yet.
 export function checkedLoad(driverId) {
   const rows = db.prepare(

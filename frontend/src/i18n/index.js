@@ -56,7 +56,8 @@ impact today co2 kg co2PerLitre impactLimited todayNote calculation calcDriven d
 voice voiceOn voiceOff voiceRepeat voiceText voiceNone
 hotspots topAreas fillRate slower faster hotNote hotPart suggestExtra suggestBigger suggestKeep whyExtra whyBigger whyKeep hotSimulated
 openCamera takePhoto retakePhoto photoLive sendWithin locationOnce findingGps cameraBlocked cameraNone cameraInsecure needsPhoto needsGps gpsWeak tooFar photoExpired repeatReport ticket ticketKeep trackReport showStatus ticketMissing ticket_received ticket_inReview ticket_resolved ticket_rejected startReview fromBin reportMetres reportRulesNote
-checklist checklistText part_fuel part_tyres part_brakes part_lift partOk partBad partNote goOnDuty sendChecklist checklistFails checklistWaits checklistRejected checklistApproved checklistAlert needsChecklist checklistBlocks passed repaired noChecklists dutyUnchecked`.split(/\s+/);
+checklist checklistText part_fuel part_tyres part_brakes part_lift partOk partBad partNote goOnDuty sendChecklist checklistFails checklistWaits checklistRejected checklistApproved checklistAlert needsChecklist checklistBlocks passed repaired noChecklists dutyUnchecked
+wasteType waste_wet waste_dry waste_hazardous accepts needsAccepts wrongType typeInUse whyType whyTypeTrucks whyTypeNone allTypes`.split(/\s+/);
 
 // In alphabetical order of the English name.
 export const LANGUAGES = [

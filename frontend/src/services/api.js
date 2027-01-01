@@ -7,7 +7,7 @@ const IN_APP = ["wrongLogin", "tooManyTries", "loginNeeded", "notYourStop", "bad
   "realSensor", "badDistances", "beingChecked", "alreadyDecided",
   "loadLimit", "stopLimit", "shiftLimit", "needsVolume", "badCompaction",
   "photoExpired", "needsPhoto", "needsGps", "gpsWeak", "tooFar", "repeatReport", "ticketMissing", // gpsWeak and tooFar come with metres
-  "needsChecklist", "checklistWaits", "checklistBlocks",
+  "needsAccepts", "wrongType", "typeInUse", "needsChecklist", "checklistWaits", "checklistBlocks",
   "alreadyReported", "onHold", "notSent", "silent", "badPhoto",
   "badPhone", "tooManyReports", "needsReason", "notInReview",
   "offDuty", "driverChecked", "chooseOnline", "pickDrivers", "planChanged", "nobodyCanTake"];

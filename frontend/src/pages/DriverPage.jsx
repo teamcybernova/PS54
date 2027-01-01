@@ -117,7 +117,7 @@ function StopName({ bin, number }) {
       <span className={`route-pin ${bin.priority.toLowerCase()}`}>{number}</span>
       <span className="stop-name">
         <strong>{tp(bin.location)}</strong>
-        <span>{bin.id} · <span className="number">{bin.fillPercentage}%</span></span>
+        <span>{bin.id} · <span className="number">{bin.fillPercentage}%</span> · {t(`waste_${bin.wasteType}`)}</span>
         <OverdueLabel bin={bin} />
       </span>
       <PriorityLabel priority={bin.priority} />

@@ -1,6 +1,6 @@
 // Trucks, drivers, duty and what a driver does with a stop.
 import { db, inTransaction } from "../database/db.js";
-import { DEPOT, GPS_FRESH_MINUTES, UNDO_SECONDS, UNDO_EXTRA_SECONDS } from "../config.js";
+import { DEPOT, GPS_FRESH_MINUTES, UNDO_SECONDS, UNDO_EXTRA_SECONDS, WASTE_TYPES } from "../config.js";
 import { distanceKm } from "../../frontend/src/services/collectionOrder.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { logDecision } from "./decisionLog.js";
@@ -13,9 +13,9 @@ import { problemsOf } from "./problemService.js";
 import { getAllBins, getBin } from "./binService.js";
 import { cancelCheck, checksOf, openCheck, startCheck } from "./verificationService.js";
 import { getSetting } from "./settingsService.js";
-import { askUnload, emptyTruck, truckOf } from "./loadService.js";
+import { askUnload, emptyTruck, truckOf, typesOf } from "./loadService.js";
 import {
-  assignWaitingBins, completedOf, describeLoad, explainWaiting, forgetReleased, giveStop, mustStillFit, newShift, ownerOf,
+  assignWaitingBins, completedOf, describeLoad, explainWaiting, forgetReleased, giveStop, mustAccept, mustStillFit, newShift, ownerOf,
   releaseStops, isSilent, startShift, stopsOf,
 } from "./assignmentService.js";
 import { checkNewPassword, checkUsername, hashPassword, saveDriverAccount } from "./authService.js";
@@ -48,7 +48,7 @@ export function getFleet() {
      ORDER BY LENGTH(drivers.id), drivers.id`
   ).all().map((driver) => ({ ...describe(driver), load: describeLoad(driver), isSilent: isSilent(driver) }));
   return {
-    trucks: db.prepare("SELECT * FROM trucks ORDER BY LENGTH(id), id").all(),
+    trucks: db.prepare("SELECT * FROM trucks ORDER BY LENGTH(id), id").all().map((truck) => ({ ...truck, accepts: typesOf(truck) })),
     drivers,
     ...explainWaiting(),
     routes: Object.fromEntries(
@@ -94,7 +94,8 @@ function checkPlate(text, ownId) {
 }
 
 function getTruck(id) {
-  return db.prepare("SELECT * FROM trucks WHERE id = ?").get(id) ?? fail(404, "needsTruck", `Truck ${id} was not found.`);
+  const truck = db.prepare("SELECT * FROM trucks WHERE id = ?").get(id) ?? fail(404, "needsTruck", `Truck ${id} was not found.`);
+  return { ...truck, accepts: typesOf(truck) };
 }
 
 export const TRUCK_TYPES = ["auto", "mini", "tipper", "compactor", "other"];
@@ -106,10 +107,10 @@ function checkVolume({ type, capacityL, compaction }) {
   return [TRUCK_TYPES.includes(type) ? type : "other", capacityL, compaction];
 }
 
-export function addTruck({ plate, compaction = 1, ...rest }) {
+export function addTruck({ plate, compaction = 1, accepts = ["wet", "dry"], ...rest }) {
   const id = nextId("T", "trucks");
   const cleanPlate = checkPlate(plate);
-  db.prepare("INSERT INTO trucks (id, plate, type, capacityL, compaction) VALUES (?, ?, ?, ?, ?)").run(id, cleanPlate, ...checkVolume({ ...rest, compaction }));
+  db.prepare("INSERT INTO trucks (id, plate, type, capacityL, compaction, accepts) VALUES (?, ?, ?, ?, ?, ?)").run(id, cleanPlate, ...checkVolume({ ...rest, compaction }), checkAccepts(accepts));
   return getTruck(id);
 }
 
@@ -118,9 +119,10 @@ export function editTruck(id, changes) {
   return inTransaction(() => {
     const old = getTruck(id);
     const truck = { ...old, ...changes };
-    db.prepare("UPDATE trucks SET plate = ?, type = ?, capacityL = ?, compaction = ? WHERE id = ?").run(checkPlate(truck.plate, id), ...checkVolume(truck), id);
+    db.prepare("UPDATE trucks SET plate = ?, type = ?, capacityL = ?, compaction = ?, accepts = ? WHERE id = ?").run(checkPlate(truck.plate, id), ...checkVolume(truck), checkAccepts(truck.accepts), id);
     const holder = db.prepare("SELECT id FROM drivers WHERE assignedTruckId = ?").get(id);
     if (holder && (truck.capacityL < old.capacityL || truck.compaction < old.compaction)) mustStillFit(holder.id);
+    if (holder) mustAccept(holder.id);
     assignWaitingBins(); // there may be more space now
     return getTruck(id);
   });
@@ -168,6 +170,11 @@ function checkName(text) {
   return name;
 }
 
+// Returns the types as the database keeps them, always in the same order.
+function checkAccepts(accepts) {
+  if (!Array.isArray(accepts) || accepts.length === 0 || accepts.some((type) => !WASTE_TYPES.includes(type))) fail(400, "needsAccepts", `accepts must be a list with one or more of: ${WASTE_TYPES.join(", ")}.`);
+  return WASTE_TYPES.filter((type) => accepts.includes(type)).join(",");
+}
 function checkTruck(truckId, driverId) {
   if (truckId === null) return null;
   getTruck(truckId);
@@ -211,7 +218,7 @@ export async function editDriver(id, { name, truckId, maxStops, shiftMinutes, ph
       if (next === null && driver.isOnline) fail(409, "onDuty", "Switch the driver to Offline before taking the truck away.");
       db.prepare("UPDATE drivers SET assignedTruckId = ? WHERE id = ?").run(next, id);
       if (driver.isOnline) needsVolume(id);
-      if (next) mustStillFit(id);
+      if (next) { mustStillFit(id); mustAccept(id); }
     }
     if (phone !== undefined) db.prepare("UPDATE drivers SET phone = ? WHERE id = ?").run(checkPhone(phone), id);
     if (maxStops !== undefined) db.prepare("UPDATE drivers SET maxStops = ? WHERE id = ?").run(checkWhole(maxStops, 1, 200), id);

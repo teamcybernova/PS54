@@ -4,9 +4,9 @@
 import { db, inTransaction } from "../database/db.js";
 import { DEPOT, HEARTBEAT_LATE_SECONDS, SHIFT_BREAK_HOURS, UNLOAD_MINUTES } from "../config.js";
 import { AppError } from "../middleware/errorHandler.js";
-import { assignRoutesToOnlineDrivers, assignTogether, explainLeft, fullestFirst, measure } from "./dispatch.js";
+import { assignRoutesToOnlineDrivers, assignTogether, canTake, explainLeft, fullestFirst, measure } from "./dispatch.js";
 import { HELD, isHeld } from "./flagService.js";
-import { checkedLoad, limitOf, truckOf } from "./loadService.js";
+import { checkedLoad, limitOf, trucksFor, truckOf, typesOf } from "./loadService.js";
 import { getSpeeds, predictLevel } from "./predictionService.js";
 import { travel } from "./roadService.js";
 import { withOverdue } from "./overdueService.js";
@@ -46,6 +46,7 @@ function planned(driver) {
     isSilent: isSilent(driver),
     limitL: limitOf(truck),
     compaction: truck?.compaction ?? 1,
+    accepts: truck ? typesOf(truck) : undefined,
     usedL: (truck?.collectedL ?? 0) + checked.litres,
     maxStops: driver.maxStops - done - checked.count,
     minutesLeft: driver.shiftMinutes - (Date.now() - Date.parse(since)) / 60_000,
@@ -92,13 +93,21 @@ export function assignWaitingBins() {
   });
 }
 
+// For a dustbin whose type is the problem: which trucks would accept it. An empty list: none in the whole fleet.
+function withType(why) {
+  if (!["wasteType", "noDriver"].includes(why.reason)) return why;
+  const { wasteType } = db.prepare("SELECT wasteType FROM bins WHERE id = ?").get(why.binId);
+  const plates = trucksFor(wasteType).map((truck) => truck.plate);
+  return why.reason === "wasteType" || plates.length === 0 ? { ...why, reason: "wasteType", wasteType, plates } : why;
+}
+
 // Why each waiting dustbin has no driver, and what is planned for after the unloading.
 export function explainWaiting() {
   const { reasons, later } = planWaiting();
   const held = db.prepare("SELECT id FROM bins WHERE status = 'Collection Required' AND onHold = 1").all().map(({ id }) => ({ binId: id, reason: "onHold" }));
   const suspect = db.prepare(`SELECT id FROM bins WHERE status = 'Collection Required' AND onHold = 0 AND id IN ${HELD} AND id NOT IN (SELECT binId FROM assignments)`).all();
   const waiting = [...Object.entries(reasons).map(([binId, why]) => ({ binId, ...why })), ...held, ...suspect.map(({ id }) => ({ binId: id, reason: "suspect" }))];
-  return { waiting, nextTrips: later };
+  return { waiting: waiting.map(withType), nextTrips: later };
 }
 
 const round = (value) => Math.round(value * 10) / 10;
@@ -121,6 +130,7 @@ const PROBLEMS = {
   stopLimit: ["stopLimit", "This driver has the highest number of stops for this shift."],
   shiftLimit: ["shiftLimit", "There is not enough time left in this driver's shift."],
   silent: ["silent", "This driver has not been heard from for some minutes."],
+  wasteType: ["wrongType", "This truck does not accept this type of waste."],
   noVolume: ["needsVolume", "Enter the volume of the truck first."],
 };
 function refuse(reason) {
@@ -132,6 +142,14 @@ function refuse(reason) {
 export function mustStillFit(driverId) {
   const { limitL, collectedL, assignedL } = describeLoad(db.prepare("SELECT * FROM drivers WHERE id = ?").get(driverId));
   if (collectedL + assignedL > 0 && limitL !== null && collectedL + assignedL > limitL) refuse("nextTrip");
+}
+
+// The same for the types of waste. Also for stops that are being checked: they may come back to the driver.
+export function mustAccept(driverId) {
+  const truck = truckOf(driverId);
+  if (truck && stopsOf(driverId).some((bin) => !canTake({ accepts: typesOf(truck) }, bin))) {
+    throw new AppError(409, "The driver has stops with a type of waste that the truck would not accept.", undefined, "typeInUse");
+  }
 }
 
 // ---- Shifts ----

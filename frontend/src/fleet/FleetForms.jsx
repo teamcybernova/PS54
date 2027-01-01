@@ -24,10 +24,11 @@ function TruckOptions({ driverId }) {
 
 // Typical volumes in litres. Choosing a type fills in the volume, and the handler can change it.
 const TRUCK_TYPES = { auto: 1000, mini: 2000, tipper: 4500, compactor: 8000, other: "" };
-const EMPTY_TRUCK = { plate: "", type: "", capacityL: "", compaction: "1" };
+const EMPTY_TRUCK = { plate: "", type: "", capacityL: "", compaction: "1", accepts: ["wet", "dry"] };
+const WASTE_TYPES = ["wet", "dry", "hazardous"];
 const toNumber = (text) => (String(text).trim() === "" ? null : Number(text));
-const readTruck = ({ plate, type, capacityL, compaction }) =>
-  ({ plate, type: type || "other", capacityL: toNumber(capacityL), compaction: toNumber(compaction) });
+const readTruck = ({ plate, type, capacityL, compaction, accepts }) =>
+  ({ plate, accepts, type: type || "other", capacityL: toNumber(capacityL), compaction: toNumber(compaction) });
 
 function TruckFields({ bind, values, setValues }) {
   return (
@@ -45,6 +46,17 @@ function TruckFields({ bind, values, setValues }) {
         <label className="field">{t("compaction")}<input type="number" min={1} max={10} step="any" {...bind("compaction")} /></label>
       </div>
       <p className="muted">{t("compactionNote")}</p>
+      <fieldset className="choices accepts">
+        <legend>{t("accepts")}</legend>
+        {WASTE_TYPES.map((type) => (
+          <label key={type}>
+            <input
+              type="checkbox" checked={values.accepts.includes(type)}
+              onChange={(event) => setValues({ ...values, accepts: WASTE_TYPES.filter((name) => (name === type ? event.target.checked : values.accepts.includes(name))) })}
+            /> {t(`waste_${type}`)}
+          </label>
+        ))}
+      </fieldset>
     </>
   );
 }
@@ -149,7 +161,7 @@ export function EditDriver({ driver, loginOnly, onClose }) {
 export function EditTruck({ truck, onClose }) {
   const { setToast } = useData();
   const form = useForm(
-    { plate: truck.plate, type: truck.type ?? "", capacityL: String(truck.capacityL ?? ""), compaction: String(truck.compaction) },
+    { plate: truck.plate, type: truck.type ?? "", capacityL: String(truck.capacityL ?? ""), compaction: String(truck.compaction), accepts: truck.accepts },
     (values) => api.editTruck(truck.id, readTruck(values)),
     ({ plate }) => { setToast({ text: t("savedToast", { id: plate.trim().toUpperCase() }) }); onClose(); }
   );

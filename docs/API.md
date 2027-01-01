@@ -21,7 +21,7 @@ The login is a cookie named `session` (HttpOnly, SameSite=Strict, 12 hours). Pro
 |---|---|---|
 | GET | `/bins` | All dustbins |
 | GET | `/bins/:id` | One dustbin |
-| POST | `/bins` | Add a dustbin |
+| POST | `/bins` | Add a dustbin. `wasteType`: wet, dry (the default) or hazardous |
 | PUT | `/bins/:id` | Change a dustbin |
 | DELETE | `/bins/:id` | Delete a dustbin |
 | PATCH | `/bins/:id/fill` | Change only the fill level (like a sensor would) |
@@ -35,7 +35,7 @@ The login is a cookie named `session` (HttpOnly, SameSite=Strict, 12 hours). Pro
 | GET | `/fleet` | Trucks, drivers, routes and collections to check. `isSilent` of a driver: on duty, but not heard from for 1 minute |
 | GET | `/alerts/urgent` | `{ "numbers": [12] }`: the open alerts about drivers who are away with pending dustbins, newest first |
 | POST | `/fleet/reset` | Restore only the sample trucks and drivers |
-| POST | `/fleet/trucks` | `{ "plate", "type", "capacityL", "compaction" }`. `type`: auto, mini, tipper, compactor or other |
+| POST | `/fleet/trucks` | `{ "plate", "type", "capacityL", "compaction", "accepts": ["wet", "dry"] }`. `type`: auto, mini, tipper, compactor or other. A stop never goes to a truck that does not accept its type: `wrongType`. A change that would break a route: `typeInUse` |
 | POST | `/fleet/trucks/:id/unloaded` | Confirm that the truck is empty |
 | PUT, DELETE | `/fleet/trucks/:id` | Change or delete a truck |
 | POST | `/fleet/drivers` | `{ "name", "placeId", "truckId", "username", "password" }`. `placeId` is the dustbin where the driver starts. The last three are optional, and so is `phone` (for SMS, with the country code) |

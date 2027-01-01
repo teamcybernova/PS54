@@ -256,3 +256,6 @@ progress::-moz-progress-bar { background: var(--teal); }
 .checklist fieldset label.bad:has(:checked) { border-color: var(--coral); color: var(--coral); }
 .checklist input[type="radio"] { width: 20px; height: 20px; accent-color: var(--teal); }
 .bad-part { color: var(--coral); }
+
+/* Waste types */
+.accepts legend { margin-bottom: 6px; font-weight: 600; }

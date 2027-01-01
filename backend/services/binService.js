@@ -1,6 +1,6 @@
 // Everything that reads or changes bins in the database.
 import { db, inTransaction } from "../database/db.js";
-import { assignWaitingBins, completeStop, mustStillFit, ownerOf, unlock } from "./assignmentService.js";
+import { assignWaitingBins, completeStop, mustAccept, mustStillFit, ownerOf, unlock } from "./assignmentService.js";
 import { calculatePriority } from "./priorityService.js";
 import { addReading } from "./readingService.js";
 import { closeFlag, openFlag } from "./flagService.js";
@@ -44,10 +44,11 @@ export function createBin(input) {
     status: input.status ?? statusAfterFillChange({ status: "Pending", fillPercentage: 0 }, input.fillPercentage, "manual"),
     lastUpdated: new Date().toISOString(),
     sizeL: input.sizeL ?? DEFAULT_BIN_LITRES,
+    wasteType: input.wasteType ?? "dry",
   };
   db.prepare(
-    `INSERT INTO bins (id, location, latitude, longitude, fillPercentage, priority, status, lastUpdated, sizeL, highSince)
-     VALUES (:id, :location, :latitude, :longitude, :fillPercentage, :priority, :status, :lastUpdated, :sizeL,
+    `INSERT INTO bins (id, location, latitude, longitude, fillPercentage, priority, status, lastUpdated, sizeL, wasteType, highSince)
+     VALUES (:id, :location, :latitude, :longitude, :fillPercentage, :priority, :status, :lastUpdated, :sizeL, :wasteType,
        CASE WHEN :priority = 'High' THEN :lastUpdated END)`
   ).run(bin);
   addReading(id, bin.fillPercentage, "manual");
@@ -93,16 +94,16 @@ function changeBin(id, changes, { source = "manual", distanceCm, verdict, collec
     bin.status = driverId ? old.status : statusAfterFillChange(old, bin.fillPercentage, source, isSure);
   }
 
-  const { id: binId, location, latitude, longitude, fillPercentage, priority, status, lastUpdated, sizeL } = bin;
+  const { id: binId, location, latitude, longitude, fillPercentage, priority, status, lastUpdated, sizeL, wasteType } = bin;
   db.prepare(
     `UPDATE bins SET location = :location, latitude = :latitude, longitude = :longitude,
        fillPercentage = :fillPercentage, priority = :priority, status = :status,
-       lastUpdated = :lastUpdated, sizeL = :sizeL, fullSince = :fullSince,
+       lastUpdated = :lastUpdated, sizeL = :sizeL, wasteType = :wasteType, fullSince = :fullSince,
        highSince = CASE WHEN :priority = 'High' THEN COALESCE(highSince, :lastUpdated) END,
        onHold = CASE WHEN :status = 'Collection Required' THEN onHold ELSE 0 END,
        wanted = CASE WHEN :status IN ('Pending', 'Collected') THEN 0 WHEN :isWanted THEN 1 ELSE wanted END
      WHERE id = :binId`
-  ).run({ binId, location, latitude, longitude, fillPercentage, priority, status, lastUpdated, sizeL, fullSince, isWanted: changes.status === "Collection Required" && !verdict ? 1 : 0 });
+  ).run({ binId, location, latitude, longitude, fillPercentage, priority, status, lastUpdated, sizeL, wasteType, fullSince, isWanted: changes.status === "Collection Required" && !verdict ? 1 : 0 });
   if ("fillPercentage" in changes && !isWritten) addReading(binId, bin.fillPercentage, source, { distanceCm });
   if (source === "manual") {
     // The handler says what is in it, or sends a driver. That answers the question about the reading.
@@ -111,6 +112,7 @@ function changeBin(id, changes, { source = "manual", distanceCm, verdict, collec
   } else if ("fillPercentage" in changes && !isWritten) noteLevel(old, bin.fillPercentage, source);
 
   if (driverId && bin.sizeL > old.sizeL) mustStillFit(driverId);
+  if (driverId && bin.wasteType !== old.wasteType) mustAccept(driverId);
 
   if (driverId && bin.status === "Collected") completeStop(bin, driverId, stop);
   else if (driverId && bin.status !== "Collection Required" && !BEING_CHECKED.includes(bin.status)) unlock(bin.id); // the handler cancelled it

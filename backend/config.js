@@ -145,6 +145,9 @@ export const PHOTO_MAX_BYTES = 1_000_000;
 export const PHOTO_BODY_LIMIT = "1600kb"; // the same photo as text, plus the rest of the form
 export const PHOTOS_KEEP_DAYS = 90;
 
+// SEGREGATION: every dustbin has one type, and every truck accepts one or more of them
+export const WASTE_TYPES = ["wet", "dry", "hazardous"];
+
 // SHIFT CHECKLIST (services/checklistService.js)
 export const CHECKLIST_VALID_HOURS = 4; // the driver must go on duty within this time
 

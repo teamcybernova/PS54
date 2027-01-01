@@ -547,3 +547,15 @@ Passed
 Everything is OK after the repair
 No checklists yet.
 On duty without a checklist
+Waste type
+Wet waste
+Dry waste
+Hazardous waste
+Accepted waste
+Choose at least one type of waste.
+This truck does not accept this type of waste.
+The driver has stops with a type of waste that the truck would not accept. Move those stops first.
+No truck on duty accepts this type: {x}.
+Trucks that accept it: {x}
+No truck in the fleet accepts it. Change this on the fleet page.
+All types of waste

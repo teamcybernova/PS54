@@ -362,6 +362,8 @@ for (const table of ["problems", "citizenReports"]) {
   addColumn(table, "readingAt", "TEXT");
   addColumn(table, "readingAnswer", "TEXT");
 }
+addColumn("bins", "wasteType", "TEXT NOT NULL DEFAULT 'dry'"); // wet, dry or hazardous
+addColumn("trucks", "accepts", "TEXT NOT NULL DEFAULT 'wet,dry'"); // the types that this truck may take
 addColumn("citizenReports", "reviewAt", "TEXT"); // since when somebody is looking at it
 addColumn("verifications", "removedL", "REAL NOT NULL DEFAULT 0"); // litres that this check added to the truck
 
@@ -400,14 +402,14 @@ export function loadSampleData() {
     db.exec("DELETE FROM collections; DELETE FROM citizenReports; DELETE FROM smsSent; DELETE FROM decisions; DELETE FROM verifications; DELETE FROM problems; DELETE FROM alerts; DELETE FROM sensorFlags; DELETE FROM assignments; DELETE FROM bins WHERE id NOT IN (SELECT binId FROM devices);");
     db.prepare("UPDATE bins SET status = CASE WHEN fillPercentage >= ? THEN 'Collection Required' ELSE 'Pending' END").run(COLLECTION_REQUIRED_AT);
     const insert = db.prepare(
-      `INSERT INTO bins (id, location, latitude, longitude, fillPercentage, priority, status, lastUpdated)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`
+      `INSERT INTO bins (id, location, latitude, longitude, fillPercentage, priority, status, lastUpdated, wasteType)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`
     );
     const firstReading = db.prepare("INSERT INTO readings (binId, level, source, at) VALUES (?, ?, 'manual', ?)");
     const now = new Date().toISOString();
-    for (const [id, location, latitude, longitude, fill] of sampleBins) {
+    for (const [id, location, latitude, longitude, fill, wasteType] of sampleBins) {
       const status = fill >= COLLECTION_REQUIRED_AT ? "Collection Required" : "Pending";
-      const { changes } = insert.run(id, location, latitude, longitude, fill, calculatePriority(fill), status, now);
+      const { changes } = insert.run(id, location, latitude, longitude, fill, calculatePriority(fill), status, now, wasteType);
       if (changes) firstReading.run(id, fill, now);
     }
     db.exec("UPDATE bins SET onHold = 0, wanted = 0, highSince = NULL, fullSince = NULL");

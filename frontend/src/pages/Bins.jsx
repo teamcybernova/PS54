@@ -128,7 +128,7 @@ export default function Bins() {
               {shown.map((bin) => (
                 <tr key={bin.id}>
                   <td data-label={t("id")}><Link to={`/bins/${bin.id}`}>{bin.id}</Link></td>
-                  <td data-label={t("location")}><span>{tp(bin.location)} <SensorState sensor={bin.sensor} /></span></td>
+                  <td data-label={t("location")}><span>{tp(bin.location)} <SensorState sensor={bin.sensor} /><small className="cell-note">{t(`waste_${bin.wasteType}`)}</small></span></td>
                   <td data-label={t("fillLevel")}>
                     <span className="fill-cell">
                       <span className="number">{bin.fillPercentage}%</span>

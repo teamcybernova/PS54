@@ -43,7 +43,13 @@ export function whyWaiting(fleet, binId) {
   const why = fleet.waiting.find((item) => item.binId === binId) ?? { reason: "noDriver" };
   return waitingText(why, fleet.drivers.find((driver) => driver.id === why.driverId)?.name);
 }
-export const waitingText = ({ reason, trip }, driverName) =>
+// wasteType, plates: the type of this dustbin, and the trucks of the fleet that accept it.
+function whyTypeText({ wasteType, plates }) {
+  if (!wasteType) return t("wrongType");
+  return plates.length === 0 ? t("whyTypeNone") : `${t("whyType", { x: t(`waste_${wasteType}`) })} ${t("whyTypeTrucks", { x: plates.join(", ") })}`;
+}
+export const waitingText = ({ reason, trip, ...more }, driverName) =>
+  reason === "wasteType" ? whyTypeText(more) :
   reason === "nextTrip" && driverName ? t("whyPlanned", { name: driverName, n: trip }) : t(WAITING[reason] ?? "whyNoDriver");
 
 // Why a dustbin stays with a driver who is away.
@@ -51,7 +57,7 @@ const STAYS = { checked: "beingChecked", reported: "whyReported" };
 const leftReason = (reason) => (STAYS[reason] ? t(STAYS[reason]) : waitingText({ reason }));
 
 // The same with one line for each driver who was asked: what is in the way, and how much is missing.
-const IN_THE_WAY = { nextTrip: "loadLimit", tooBig: "loadLimit", stopLimit: "stopLimit", shiftLimit: "shiftLimit", silent: "silent", noVolume: "whyVolume" };
+const IN_THE_WAY = { nextTrip: "loadLimit", tooBig: "loadLimit", stopLimit: "stopLimit", shiftLimit: "shiftLimit", silent: "silent", noVolume: "whyVolume", wasteType: "wrongType" };
 export function leftLines({ reason, drivers = [] }, nameOf) {
   if (drivers.length === 0) return [leftReason(reason)];
   return drivers.map(({ driverId, reason: own, needL, freeL, missingMin }) => {

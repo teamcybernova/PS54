@@ -48,6 +48,7 @@ export default function BinDetails() {
         <div className="panel">
           <dl>
             <dt>{t("status")}</dt><dd><StatusLabel status={bin.status} />{isNotYetFull(bin) && <small className="cell-note">{t("notYetFull")}</small>}</dd>
+            <dt>{t("wasteType")}</dt><dd>{t(`waste_${bin.wasteType}`)}</dd>
             <dt>{t("binSize")}</dt><dd>{bin.sizeL}</dd>
             <dt>{t("latitude")}</dt><dd>{bin.latitude}</dd>
             <dt>{t("longitude")}</dt><dd>{bin.longitude}</dd>

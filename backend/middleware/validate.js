@@ -1,6 +1,6 @@
 // Checks incoming data before it reaches the database.
 import { AppError } from "./errorHandler.js";
-import { ALL_STATUSES, STATUSES, PRIORITIES } from "../config.js";
+import { ALL_STATUSES, STATUSES, PRIORITIES, WASTE_TYPES } from "../config.js";
 
 const isNumberBetween = (value, min, max) =>
   typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
@@ -17,6 +17,7 @@ const rules = {
   longitude: (v) => !isNumberBetween(v, -180, 180) && "Longitude must be a number from -180 to 180.",
   fillPercentage: (v) => !isNumberBetween(v, 0, 100) && "Fill percentage must be a number from 0 to 100.",
   sizeL: (v) => !isNumberBetween(v, 10, 20_000) && "The size must be a number from 10 to 20000 litres.",
+  wasteType: (v) => !WASTE_TYPES.includes(v) && `The waste type must be one of: ${WASTE_TYPES.join(", ")}.`,
   accuracy: (v) => !isNumberBetween(v, 0, Number.MAX_VALUE) && "Accuracy must be a number of metres, 0 or more.",
   status: (v) => !STATUSES.includes(v) && `Status must be one of: ${STATUSES.join(", ")}.`,
 };
@@ -54,11 +55,11 @@ function validateBody(required, optional = []) {
 
 export const validateNewBin = validateBody(
   ["location", "latitude", "longitude", "fillPercentage"],
-  ["id", "status", "sizeL"]
+  ["id", "status", "sizeL", "wasteType"]
 );
 export const validateBinChanges = validateBody(
   [],
-  ["location", "latitude", "longitude", "fillPercentage", "status", "sizeL"]
+  ["location", "latitude", "longitude", "fillPercentage", "status", "sizeL", "wasteType"]
 );
 export const validateFill = validateBody(["fillPercentage"]);
 export const validateStatus = validateBody(["status"]);

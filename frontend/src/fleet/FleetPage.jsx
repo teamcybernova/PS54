@@ -247,6 +247,7 @@ export default function FleetPage() {
               <li key={truck.id}>
                 <span><strong dir="ltr">{truck.plate}</strong> <span className="muted">{driverOfTruck(fleet, truck.id)?.name}</span>
                   <small className="cell-note">{truck.capacityL ? `${t(`type_${truck.type ?? "other"}`)} · ${t("litres", { x: truck.capacityL })}` : t("needsVolume")}</small>
+                  <small className="cell-note">{t("accepts")}: {truck.accepts.map((type) => t(`waste_${type}`)).join(", ")}</small>
                 </span>
                 <span className="button-row">
                   <button className="button small" aria-label={`${t("edit")}: ${truck.plate}`} onClick={() => open("editTruck", truck)}><Pencil size={16} aria-hidden="true" /> {t("edit")}</button>
