@@ -13,7 +13,7 @@ const HANDLER_ONLY = [
   ["GET", "/bins"], ["GET", "/bins/B001"], ["POST", "/bins"], ["PUT", "/bins/B001"], ["DELETE", "/bins/B001"],
   ["PATCH", "/bins/B001/fill"], ["PATCH", "/bins/B001/status"],
   ["GET", "/bins/B001/readings"], ["PUT", "/bins/B001/sensor"], ["POST", "/bins/B001/sensor/key"], ["DELETE", "/bins/B001/sensor"],
-  ["POST", "/bins/B001/simulate-empty"], ["GET", "/reviews"], ["POST", "/problems/1"], ["POST", "/alerts/1/seen"], ["GET", "/photos/1"], ["GET", "/reports"], ["GET", "/sms"], ["POST", "/citizen-reports/1"], ["POST", "/bins/B001/end-hold"], ["POST", "/reviews/1"],
+  ["POST", "/bins/B001/simulate-empty"], ["GET", "/reviews"], ["POST", "/problems/1"], ["POST", "/alerts/1/seen"], ["GET", "/photos/1"], ["GET", "/reports"], ["GET", "/sms"], ["POST", "/citizen-reports/1"], ["GET", "/impact"], ["GET", "/hotspots"], ["GET", "/checklists"], ["POST", "/checklists/1"], ["POST", "/bins/B001/end-hold"], ["POST", "/reviews/1"],
   ["GET", "/settings"], ["PUT", "/settings"], ["GET", "/dashboard/stats"], ["GET", "/collections"], ["POST", "/simulate"], ["POST", "/reset"],
   ["GET", "/fleet"], ["POST", "/fleet/reset"], ["POST", "/fleet/trucks"], ["PUT", "/fleet/trucks/T1"], ["DELETE", "/fleet/trucks/T1"],
   ["POST", "/fleet/trucks/T1/unloaded"], ["POST", "/fleet/drivers/D1/new-shift"],
@@ -21,7 +21,7 @@ const HANDLER_ONLY = [
   ["POST", "/fleet/drivers/D1/release"], ["POST", "/fleet/drivers/D1/handover"], ["POST", "/fleet/drivers/D1/handover/plan"], ["PUT", "/fleet/stops/B005"], ["POST", "/fleet/stops/B005/release"], ["POST", "/fleet/checks/1"], ["GET", "/alerts/urgent"],
 ];
 const DRIVER_ONLY = [
-  ["GET", "/my/route"], ["PUT", "/my/duty"], ["PUT", "/my/position"], ["POST", "/my/stops/B001/collect"], ["POST", "/my/stops/B001/undo"], ["POST", "/my/unload"], ["POST", "/my/cant-continue"], ["POST", "/my/stops/B001/problem"],
+  ["GET", "/my/route"], ["PUT", "/my/duty"], ["POST", "/my/checklist"], ["PUT", "/my/position"], ["POST", "/my/stops/B001/collect"], ["POST", "/my/stops/B001/undo"], ["POST", "/my/unload"], ["POST", "/my/cant-continue"], ["POST", "/my/stops/B001/problem"],
 ];
 const BOTH = [["POST", "/roads"], ["PUT", "/locations/x"], ["GET", "/locations/x"], ["DELETE", "/locations/x"]];
 

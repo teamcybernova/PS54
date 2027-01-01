@@ -57,6 +57,12 @@ export function tellHandlersAway({ name, phone }, pending, { cause, type, note }
   }
 }
 
+// A driver found something wrong with the truck before the shift.
+export function tellHandlersChecklist({ name }, { plate }, parts) {
+  const what = parts.length > 0 ? `reported a problem with truck ${plate}: ${parts.join(", ")}` : `says that truck ${plate} is OK again`;
+  for (const handler of phonesIn(getSetting("handlerPhones"))) add(handler, `CivicLoop: ${name} ${what}. Please approve or reject the shift checklist.`);
+}
+
 // Called by the clock. Not about a level that is Suspect, or that was not high for long enough yet.
 export function noticeOverflow() {
   if (!getSetting("handlerPhones")) return;

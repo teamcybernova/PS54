@@ -1,4 +1,4 @@
-// The savings estimate and the summary of one day.
+// The savings estimate and the summary of one day. Other buttons show the saved shift checklists.
 import { useEffect, useState } from "react";
 import { CircleCheck, CircleDashed, CircleX, Clock } from "lucide-react";
 import LimitsForm from "../components/LimitsForm.jsx";
@@ -6,6 +6,7 @@ import { Loading } from "../components/States.jsx";
 import * as api from "../services/api.js";
 import { useData } from "../services/DataContext.jsx";
 import { formatTime } from "../services/format.js";
+import { ChecklistHistory } from "../fleet/Checklists.jsx";
 import { t, tp } from "../i18n/index.js";
 
 const PERIODS = [7, 30, 90];
@@ -79,7 +80,7 @@ function Day({ day, onDate }) {
   );
 }
 
-export default function ReportsPage() {
+function Summary() {
   const { settings, nextUpdateAt } = useData();
   const [days, setDays] = useState(7);
   const [date, setDate] = useState(""); // empty: today
@@ -98,7 +99,6 @@ export default function ReportsPage() {
 
   return (
     <>
-      <header className="page-header"><h1>{t("reports")}</h1></header>
       {error && <p className="field-error" role="alert">{error}</p>}
       {!report && !error && <Loading />}
       {report && (
@@ -108,6 +108,24 @@ export default function ReportsPage() {
         </>
       )}
       <LimitsForm title={t("fuelTitle")} names={["kmPerLitre", "fuelPrice"]} />
+    </>
+  );
+}
+
+const VIEWS = { reports: Summary, checklist: ChecklistHistory };
+
+export default function ReportsPage() {
+  const [view, setView] = useState("reports");
+  const View = VIEWS[view];
+  return (
+    <>
+      <header className="page-header map-header">
+        <h1>{t("reports")}</h1>
+        <div className="button-row">
+          {Object.keys(VIEWS).map((name) => <button key={name} className="button" aria-pressed={view === name} onClick={() => setView(name)}>{t(name === "reports" ? "daySummary" : name)}</button>)}
+        </div>
+      </header>
+      <View />
     </>
   );
 }

@@ -26,12 +26,20 @@ export async function send(method, path, { body, cookie, headers } = {}) {
   return { code: res.status, data: await res.json(), headers: res.headers };
 }
 
+export const GOOD_TRUCK = { items: { fuel: true, tyres: true, brakes: true, lift: true } };
+
 // Returns a function that makes calls with this person's cookie.
 export async function loginAs(username, role = "driver", password = PASSWORD) {
   const { code, data, headers } = await send("POST", "/auth/login", { body: { username, password, role } });
   if (code !== 200) throw new Error(data.error);
   const cookie = headers.get("set-cookie").split(";")[0];
-  return Object.assign((method, path, body) => send(method, path, { body, cookie }), { cookie });
+  const call = (method, path, body) => send(method, path, { body, cookie });
+  // A driver fills in the shift checklist before going on duty. checklist.test.js tests that part with "call".
+  const callAsDriver = async (method, path, body) => {
+    if (path === "/my/duty" && body?.isOnline === true) await call("POST", "/my/checklist", GOOD_TRUCK);
+    return call(method, path, body);
+  };
+  return Object.assign(role === "driver" ? callAsDriver : call, { cookie, call });
 }
 
 // A citizen at the dustbin takes a photo and sends it. changes: what is different from a good report.

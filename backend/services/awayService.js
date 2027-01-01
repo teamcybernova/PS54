@@ -7,6 +7,7 @@ import { AUTO_ASSIGN_SECONDS } from "../config.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { addAlert, changeAlert, closeAlerts, openAlert, setDeadline } from "./alertService.js";
 import { assignWaitingBins, isSilent, stopsOf } from "./assignmentService.js";
+import { skipChecklist, useChecklist } from "./checklistService.js";
 import { checkReason, logDecision } from "./decisionLog.js";
 import { getDriver, savePosition, setDuty } from "./fleetService.js";
 import { tellHandlersAway } from "./smsService.js";
@@ -88,9 +89,17 @@ export function setMyDuty(driverId, { isOnline, point, ...why }, actor) {
       if (pendingOf(driverId) > 0) raise(driver, details, actor);
       else logAway(driver, details, actor);
     }
+    if (isOnline === true && !driver.isOnline) useChecklist(driverId);
     return setDuty(driverId, isOnline, point);
   });
 }
+
+// The handler switches a driver on or off.
+export const setDutyOf = (driverId, isOnline, actor) =>
+  inTransaction(() => {
+    if (isOnline === true && !getDriver(driverId).isOnline) skipChecklist(driverId, actor);
+    return setDuty(driverId, isOnline);
+  });
 
 // "I can't continue": the driver goes off duty, and the handler is told at once, also without dustbins.
 export function cantContinue(driverId, { point, actionAt, isLate, ...why }, actor) {

@@ -525,3 +525,25 @@ Start the review
 {x} m from the dustbin
 Farthest distance of a citizen from the dustbin (m)
 A GPS error of up to {x} m is added. If GPS is less exact than {y} m, the citizen must try again.
+Shift checklist
+Check your truck before you go on duty.
+Enough fuel
+Tyres
+Brakes
+Lifting system
+OK
+Problem
+What is wrong? (optional)
+Go on duty
+Send to the handler
+With a problem you can go on duty only after the handler approves.
+The handler must approve your checklist before you can go on duty.
+The handler did not approve your truck. After the repair, fill in the checklist again. The handler decides again.
+The handler approved your truck. You can go on duty.
+{name} reported a problem with the truck before the shift.
+Fill in the shift checklist first.
+The shift checklist of this driver is not approved. Decide about it first.
+Passed
+Everything is OK after the repair
+No checklists yet.
+On duty without a checklist

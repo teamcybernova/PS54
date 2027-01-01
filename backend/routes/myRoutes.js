@@ -12,6 +12,7 @@ router.use(allow("driver"));
 router.use((req, res, next) => { heartbeat(req.user.driverId); next(); });
 router.get("/route", fleet.myRoute);
 router.put("/duty", readPoint, fleet.setMyDuty);
+router.post("/checklist", fleet.sendChecklist);
 router.put("/position", validateLocation, fleet.saveMyPosition);
 router.post("/messages/:number/seen", fleet.closeMyMessage);
 router.post("/cant-continue", readPoint, readAction, fleet.stopWork);

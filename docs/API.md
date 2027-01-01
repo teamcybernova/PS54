@@ -59,6 +59,8 @@ The login is a cookie named `session` (HttpOnly, SameSite=Strict, 12 hours). Pro
 | POST | `/problems/:number` | `{ "decision" }`: keep, release, hold, full or releaseAll |
 | POST | `/citizen-reports/:number` | `{ "decision" }`: review, collect, done or rejected |
 | POST | `/sensor-flags/:number` | `{ "decision" }`: right or wrong for a jump or fast filling, cleaned or right for a sensor to clean |
+| GET | `/checklists` | The last 200 shift checklists |
+| POST | `/checklists/:number` | `{ "approve": true, "reason": "..." }` |
 | POST | `/citizen-reports/:number/reading`, `/problems/:number/reading` | `{ "isRight": true }` or false: whether the sensor was right when it was reported |
 | POST | `/alerts/:number/seen` | Remove a message. Refused (409, `stillPending`) for a driver who is away with pending dustbins |
 | GET | `/photos/:number` | A photo of a problem or report |
@@ -75,6 +77,7 @@ The driver always comes from the login, so nobody can ask for another driver's r
 |---|---|---|
 | GET | `/my/route` | Own details, stops in visit order, planned later trips (`laterTrips`), finished stops, depot and time to the next update |
 | PUT | `/my/duty` | `{ "isOnline": true }`, with `latitude` and `longitude` if known. Going off duty needs a reason: `{ "isOnline": false, "type": "fuel" }`, `breakdown`, `accident`, `health`, `shiftEnded`, or `other` with a `note` of 3 to 200 characters |
+| POST | `/my/checklist` | `{ "items": { "fuel": true, "tyres": true, "brakes": true, "lift": true }, "note" }`. Needed before every shift, otherwise `/my/duty` answers 409 with `"code": "needsChecklist"`. With a `false`, the handler decides first (`checklistWaits`) |
 | PUT | `/my/position` | `{ "latitude", "longitude" }` from the device |
 | POST | `/my/stops/:binId/collect` | Mark an own stop as collected. Send `latitude` and `longitude` if known. Only on duty: otherwise 409 with `"code": "offDuty"`. For a saved action, the time `at` must be from the time on duty |
 | POST | `/my/stops/:binId/undo` | Undo that, within `undoSeconds` from the answer of `collect`. Later, or if the dustbin has changed since: 409 with `"code": "undoTooLate"` |

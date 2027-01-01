@@ -11,6 +11,7 @@ import { formatTime } from "../services/format.js";
 import { reasonText, resultText } from "../services/reasons.js";
 import { countToDecide } from "../services/toDecide.js";
 import { driverOfTruck } from "../fleet/fleet.js";
+import { ChecklistsToDecide } from "../fleet/Checklists.jsx";
 import LoadChange from "../fleet/LoadChange.jsx";
 import { t, tp } from "../i18n/index.js";
 
@@ -251,6 +252,7 @@ export default function ReviewsPage() {
       <header className="page-header"><h1>{t("reviews")}</h1></header>
       {nothing && <section className="panel"><Empty Icon={CircleCheck} text={t("nothingToDecide")} /></section>}
       <Alerts />
+      <ChecklistsToDecide Item={ReviewItem} />
       <SensorFlags Item={ReviewItem} />
       <Problems />
       <CitizenReports />

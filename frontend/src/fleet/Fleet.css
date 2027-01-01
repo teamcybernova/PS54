@@ -246,3 +246,13 @@ progress::-moz-progress-bar { background: var(--teal); }
 .report-photos { display: flex; flex-wrap: wrap; gap: 10px; padding: 0; list-style: none; }
 .review-list .report-photos li { display: block; padding: 0; border: 0; }
 .report-photos small { display: block; color: var(--soft); }
+
+/* Shift checklist */
+.checklist { display: grid; gap: 12px; }
+.checklist fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; padding: 0; border: 0; }
+.checklist legend { margin-bottom: 6px; font-weight: 700; }
+.checklist fieldset label { display: flex; gap: 8px; align-items: center; min-height: 52px; padding: 0 12px; border: 2px solid var(--line); border-radius: 10px; font-weight: 600; }
+.checklist fieldset label:has(:checked) { border-color: var(--teal); background: var(--mint); }
+.checklist fieldset label.bad:has(:checked) { border-color: var(--coral); color: var(--coral); }
+.checklist input[type="radio"] { width: 20px; height: 20px; accent-color: var(--teal); }
+.bad-part { color: var(--coral); }

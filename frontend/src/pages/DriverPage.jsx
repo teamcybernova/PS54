@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, CircleCheck, Coffee, Hourglass, Languages, LogOut, MapPin, MapPinOff, Navigation, Siren, TriangleAlert, WifiOff, Truck } from "lucide-react";
 import logo from "../assets/logo-white.png";
 import CapacityBar from "../components/CapacityBar.jsx";
+import ChecklistDialog from "../components/ChecklistDialog.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import Countdown from "../components/Countdown.jsx";
 import { OverdueLabel, PriorityLabel } from "../components/Labels.jsx";
@@ -26,6 +27,7 @@ import { LANGUAGES, t, tp } from "../i18n/index.js";
 const POSITION_EVERY = 30_000; // milliseconds
 const WHY_STOP = ["breakdown", "accident", "health", "fuel", "other"];
 const WHY_OFF_DUTY = ["breakdown", "accident", "health", "fuel", "shiftEnded", "other"];
+const CHECKLIST_TEXT = { waiting: "checklistWaits", rejected: "checklistRejected", approved: "checklistApproved" };
 const PAUSE_AFTER_COLLECT = 800; // milliseconds, so a double tap never collects the next stop too
 
 const directions = ({ latitude, longitude }) =>
@@ -124,7 +126,7 @@ function StopName({ bin, number }) {
 }
 
 function MyRoute({ language }) {
-  const { driver, plate, stops: allStops, checks, rejected, done, depot, load, nextTrip, laterTrips, mustUnload, unloadAskedAt, problems, messages, error, run, refresh, setToast } = useData();
+  const { driver, plate, stops: allStops, checks, rejected, done, depot, load, nextTrip, laterTrips, mustUnload, unloadAskedAt, problems, checklist, messages, error, run, refresh, setToast } = useData();
   const { position } = useLocationSharing();
   const [route, setRoute] = useState(null); // filled in by RouteMap
   const [busy, setBusy] = useState(false);
@@ -136,6 +138,7 @@ function MyRoute({ language }) {
   const { pending, act, takeBack } = usePending(driver.id, synced);
   const [far, setFar] = useState(null); // { bin, distanceM } while the driver is asked to confirm
   const [stopping, setStopping] = useState(false); // the "I can't continue" window
+  const [checkingTruck, setCheckingTruck] = useState(false); // the shift checklist
   const [leaving, setLeaving] = useState(false); // the window that asks why the driver goes off duty
   // Said without a connection: the backend does not know it yet, but there is nothing more to collect.
   const hasStopped = pending.some((action) => action.kind === "stop");
@@ -176,6 +179,16 @@ function MyRoute({ language }) {
     await run(() => api.setMyDuty(wanted, position, why), t(wanted ? "dutyOn" : "dutyOff"));
     setBusy(false);
   }
+
+  // Everything OK: on duty at once. Otherwise the page shows that the handler must decide.
+  async function sendChecklist(answers) {
+    setBusy(true);
+    let saved = null;
+    await run(async () => (saved = await api.sendChecklist(answers)), (answer) => t(answer.state === "waiting" ? "checklistWaits" : "passed"));
+    setBusy(false);
+    if (saved?.isUsable) await setDuty(true);
+  }
+  const waitsForHandler = !isOnline && checklist?.state === "waiting";
 
   // GPS at the depot is the proof. Otherwise the handler confirms.
   async function unload() {
@@ -228,14 +241,19 @@ function MyRoute({ language }) {
 
       <div className="duty-line">
         <button
-          role="switch" className="duty-switch" aria-checked={isOnline} disabled={busy || hasStopped || (!isOnline && !plate)}
-          onClick={() => (isOnline ? setLeaving(true) : setDuty(true))}
+          role="switch" className="duty-switch" aria-checked={isOnline} disabled={busy || hasStopped || waitsForHandler || (!isOnline && !plate)}
+          onClick={() => (isOnline ? setLeaving(true) : checklist?.isUsable ? setDuty(true) : setCheckingTruck(true))}
         >
           <i aria-hidden="true" /> {t(isOnline ? "dutyOn" : "dutyOff")}
         </button>
         <p>{plate ? <><Truck size={18} aria-hidden="true" /> <span dir="ltr">{plate}</span></> : t("needTruck")}</p>
         {isOnline && <button className="button cant-continue" onClick={() => setStopping(true)}><Siren size={18} aria-hidden="true" /> {t("cantContinue")}</button>}
       </div>
+      {!isOnline && checklist && checklist.state !== "passed" && (
+        <div className="driver-message" role="status">
+          <p>{t(CHECKLIST_TEXT[checklist.state])}{checklist.reason && <><br />{t("reason")}: <bdi>{checklist.reason}</bdi></>}</p>
+        </div>
+      )}
       {hasStopped && <p className="banner" role="alert">{t("notToldYet")}</p>}
 
       {messages.map(({ number, kind, details }) => (
@@ -373,6 +391,7 @@ function MyRoute({ language }) {
 
       {problemAt && <ProblemDialog bin={problemAt} onSend={report} onClose={() => setProblemAt(null)} />}
       {stopping && <StopWorkDialog title={t("cantContinue")} text={t("cantContinueText")} types={WHY_STOP} action={t("tellHandler")} onSend={stopWork} onClose={() => setStopping(false)} />}
+      {checkingTruck && <ChecklistDialog mustWait={checklist?.state === "rejected"} onSend={sendChecklist} onClose={() => setCheckingTruck(false)} />}
       {leaving && <StopWorkDialog title={t("offDutyWhy")} types={WHY_OFF_DUTY} action={t("dutyOff")} onSend={(why) => setDuty(false, why)} onClose={() => setLeaving(false)} />}
       {far && (
         <ConfirmDialog

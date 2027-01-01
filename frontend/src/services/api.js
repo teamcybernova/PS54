@@ -7,6 +7,7 @@ const IN_APP = ["wrongLogin", "tooManyTries", "loginNeeded", "notYourStop", "bad
   "realSensor", "badDistances", "beingChecked", "alreadyDecided",
   "loadLimit", "stopLimit", "shiftLimit", "needsVolume", "badCompaction",
   "photoExpired", "needsPhoto", "needsGps", "gpsWeak", "tooFar", "repeatReport", "ticketMissing", // gpsWeak and tooFar come with metres
+  "needsChecklist", "checklistWaits", "checklistBlocks",
   "alreadyReported", "onHold", "notSent", "silent", "badPhoto",
   "badPhone", "tooManyReports", "needsReason", "notInReview",
   "offDuty", "driverChecked", "chooseOnline", "pickDrivers", "planChanged", "nobodyCanTake"];
@@ -87,6 +88,8 @@ export const decideReport = (number, decision) => request(`/citizen-reports/${nu
 export const getReports = (days, date) => request(`/reports?days=${days}${date && `&date=${date}`}`);
 export const getImpact = (days) => request(`/impact?days=${days}`);
 export const getHotspots = (days) => request(`/hotspots?days=${days}`);
+export const getChecklists = () => request("/checklists");
+export const decideChecklist = (number, approve, reason) => request(`/checklists/${number}`, "POST", { approve, reason });
 export const getSms = () => request("/sms");
 export const endHold = (id) => request(`/bins/${id}/end-hold`, "POST");
 export const photoAddress = (number) => `/api/photos/${number}`;
@@ -117,6 +120,7 @@ export const markChecked = (number) => request(`/fleet/checks/${number}`, "POST"
 export const resetFleet = () => request("/fleet/reset", "POST");
 
 // For the driver's own screen. position can be null.
+export const sendChecklist = (answers) => request("/my/checklist", "POST", answers); // { items, note }
 export const setMyDuty = (isOnline, position, why) => request("/my/duty", "PUT", { isOnline, ...position, ...why }); // why: { type, note } when going off
 export const saveMyPosition = (position) => request("/my/position", "PUT", position);
 export const collectStop = (id, details) => request(`/my/stops/${id}/collect`, "POST", details); // GPS position, confirmed, actionId, at

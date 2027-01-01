@@ -85,15 +85,16 @@ export default function AwayAlerts() {
   const heard = useRef(new Set(closed));
   const alerts = awayAlerts(reviews);
   const numbers = alerts.map((alert) => alert.number).join();
+  const checklists = reviews.checklists.map((check) => check.number).join(); // shown by Checklists.jsx
   const fresh = alerts.filter((alert) => !closed.includes(alert.number));
 
   useEffect(() => {
     const timer = setInterval(async () => {
       const answer = await api.getUrgentAlerts().catch(() => null);
-      if (answer && answer.numbers.join() !== numbers) refresh();
+      if (answer && (answer.numbers.join() !== numbers || answer.checklists.join() !== checklists)) refresh();
     }, ASK_EVERY);
     return () => clearInterval(timer);
-  }, [numbers, refresh]);
+  }, [numbers, checklists, refresh]);
 
   useEffect(() => {
     const isNew = fresh.some((alert) => !heard.current.has(alert.number));

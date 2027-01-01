@@ -178,6 +178,22 @@ db.exec(`
     data           BLOB NOT NULL,
     createdAt      TEXT NOT NULL
   );
+  -- The checklist before a shift. The names are kept as they were, also when the driver or truck is deleted.
+  CREATE TABLE IF NOT EXISTS shiftChecks (
+    number         INTEGER PRIMARY KEY AUTOINCREMENT,
+    driverId       TEXT REFERENCES drivers (id) ON DELETE SET NULL,
+    driverName     TEXT NOT NULL,
+    truckId        TEXT REFERENCES trucks (id) ON DELETE SET NULL,
+    plate          TEXT NOT NULL,
+    items          TEXT NOT NULL, -- JSON: { part: true when it is OK }
+    note           TEXT,
+    state          TEXT NOT NULL, -- passed, waiting, approved or rejected
+    createdAt      TEXT NOT NULL,
+    decidedBy      TEXT,
+    decidedAt      TEXT,
+    reason         TEXT,
+    usedAt         TEXT -- when the driver went on duty with it
+  );
   CREATE TABLE IF NOT EXISTS citizenReports (
     number         INTEGER PRIMARY KEY AUTOINCREMENT,
     binId          TEXT NOT NULL REFERENCES bins (id) ON DELETE CASCADE,
@@ -406,7 +422,7 @@ export function loadSampleFleet() {
     const marks = (list) => list.map(() => "?").join(", ");
     const ids = (list) => list.map(([id]) => id);
     db.exec("UPDATE bins SET status = 'Collection Required' WHERE status IN ('Verifying', 'Partly collected'); DELETE FROM verifications; DELETE FROM problems; DELETE FROM alerts; UPDATE bins SET onHold = 0, wanted = 0;");
-    db.exec("DELETE FROM assignments; DELETE FROM releasedStops; DELETE FROM completedStops; DELETE FROM dutyPeriods; DELETE FROM driverMessages; UPDATE drivers SET assignedTruckId = NULL;");
+    db.exec("DELETE FROM assignments; DELETE FROM releasedStops; DELETE FROM completedStops; DELETE FROM dutyPeriods; DELETE FROM driverMessages; DELETE FROM shiftChecks; UPDATE drivers SET assignedTruckId = NULL;");
     db.prepare(`DELETE FROM drivers WHERE id NOT IN (${marks(sampleDrivers)})`).run(...ids(sampleDrivers));
     db.exec("DELETE FROM trucks");
     for (const truck of sampleTrucks) db.prepare("INSERT INTO trucks (id, plate, type, capacityL) VALUES (?, ?, ?, ?)").run(...truck);

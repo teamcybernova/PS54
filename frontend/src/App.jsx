@@ -18,6 +18,7 @@ import DriverPage from "./pages/DriverPage.jsx";
 import Login from "./pages/Login.jsx";
 import FleetPage from "./fleet/FleetPage.jsx";
 import AwayAlerts from "./fleet/AwayAlerts.jsx";
+import { ChecklistAlerts } from "./fleet/Checklists.jsx";
 import { FleetProvider } from "./fleet/FleetContext.jsx";
 import { setLanguage, t } from "./i18n/index.js";
 import { loadForDriver, loadForHandler } from "./services/api.js";
@@ -72,6 +73,7 @@ function HandlerPages({ user, onChangeLanguage }) {
           )}
           {!ready && !error && <Loading />}
           {ready && <AwayAlerts />}
+          {ready && <ChecklistAlerts />}
           {ready && !error && (
             <div className="top-bar">
               <strong>{t("hello", { name: user.name })}</strong>

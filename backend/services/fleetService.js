@@ -6,6 +6,7 @@ import { AppError } from "../middleware/errorHandler.js";
 import { logDecision } from "./decisionLog.js";
 import { nearestArea } from "./dispatch.js";
 import { addAlert } from "./alertService.js";
+import { checklistOf, isStopped } from "./checklistService.js";
 import { noticeAway, restartCountdown } from "./awayService.js";
 import { forgetLostStops, messagesOf } from "./messageService.js";
 import { problemsOf } from "./problemService.js";
@@ -77,7 +78,7 @@ export function getMyRoute(driverId) {
     driver, plate: truck?.plate ?? null, stops, load, nextTrip: nextTrip.length, laterTrips, unloadAskedAt: truck?.unloadAskedAt ?? null,
     // Nothing more fits, or nothing is left to do before the depot.
     mustUnload: !hasWork && load.collectedL > 0 && (nextTrip.length > 0 || load.collectedL >= load.limitL * NEARLY_FULL),
-    done: completedOf(driverId), ...checksOf(driverId), problems: problemsOf(driverId), messages: messagesOf(driverId),
+    done: completedOf(driverId), ...checksOf(driverId), problems: problemsOf(driverId), checklist: checklistOf(driverId), messages: messagesOf(driverId),
   };
 }
 
@@ -206,6 +207,7 @@ export async function editDriver(id, { name, truckId, maxStops, shiftMinutes, ph
     if (name !== undefined) db.prepare("UPDATE drivers SET name = ? WHERE id = ?").run(checkName(name), id);
     if (truckId !== undefined && (truckId || null) !== driver.assignedTruckId) {
       const next = checkTruck(truckId || null, id);
+      if (next && driver.isOnline && isStopped(next)) fail(409, "checklistBlocks", "The shift checklist of this truck is not approved.");
       if (next === null && driver.isOnline) fail(409, "onDuty", "Switch the driver to Offline before taking the truck away.");
       db.prepare("UPDATE drivers SET assignedTruckId = ? WHERE id = ?").run(next, id);
       if (driver.isOnline) needsVolume(id);

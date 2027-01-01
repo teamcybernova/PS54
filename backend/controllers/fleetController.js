@@ -1,5 +1,6 @@
 import * as fleet from "../services/fleetService.js";
 import * as handover from "../services/handoverService.js";
+import * as checklists from "../services/checklistService.js";
 import * as away from "../services/awayService.js";
 import { closeMessage } from "../services/messageService.js";
 import * as problems from "../services/problemService.js";
@@ -16,7 +17,7 @@ export const deleteTruck = (req, res) => res.json(fleet.deleteTruck(req.params.i
 export const addDriver = async (req, res) => res.status(201).json(await fleet.addDriver(req.body ?? {}));
 export const editDriver = async (req, res) => res.json(await fleet.editDriver(req.params.id, req.body ?? {}));
 export const deleteDriver = (req, res) => res.json(fleet.deleteDriver(req.params.id));
-export const setDuty = (req, res) => res.json(fleet.setDuty(req.params.id, req.body?.isOnline));
+export const setDuty = (req, res) => res.json(away.setDutyOf(req.params.id, req.body?.isOnline, req.user.username));
 
 // These answer with the new fleet, so the handler sees where the stops went.
 const thenFleet = (change) => (req, res) => { change(req); away.noticeAway(); res.json(fleet.getFleet()); };
@@ -42,6 +43,7 @@ export const setMyDuty = (req, res) => {
   const { isOnline, type, note } = req.body ?? {};
   res.json(away.setMyDuty(req.user.driverId, { isOnline, type, note, point: req.point }, req.user.username));
 };
+export const sendChecklist = (req, res) => res.status(201).json(checklists.saveChecklist(req.user.driverId, req.body ?? {}));
 export const collect = (req, res) =>
   res.json(fleet.collectStop(req.user.driverId, req.params.binId, {
     point: req.point, confirmed: req.body?.confirmed, actionAt: req.actionAt, isLate: req.isLate,

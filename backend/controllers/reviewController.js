@@ -4,11 +4,12 @@ import { getPhoto } from "../services/photoService.js";
 import { answerReading, decideFlag } from "../services/sensorCheckService.js";
 import { getFlags } from "../services/flagService.js";
 import { noticeAway } from "../services/awayService.js";
+import * as checklists from "../services/checklistService.js";
 import * as citizens from "../services/citizenService.js";
 import * as problems from "../services/problemService.js";
 import * as verifications from "../services/verificationService.js";
 
-const everything = () => ({ ...verifications.getReviews(), problems: problems.getProblems(), alerts: alerts.getAlerts(), reports: citizens.getReports(), flags: getFlags() });
+const everything = () => ({ ...verifications.getReviews(), problems: problems.getProblems(), alerts: alerts.getAlerts(), reports: citizens.getReports(), flags: getFlags(), checklists: checklists.getWaitingChecks() });
 export const all = (req, res) => res.json(everything());
 
 export const decide = (req, res) => {
@@ -25,6 +26,11 @@ export const decideReport = (req, res) => {
   citizens.decideReport(req.params.number, req.body?.decision, req.user.username);
   res.json(everything());
 };
+export const decideChecklist = (req, res) => {
+  checklists.decideChecklist(req.params.number, req.body?.approve, req.body?.reason, req.user.username);
+  res.json(everything());
+};
+export const allChecklists = (req, res) => res.json(checklists.getChecks());
 export const decideReading = (req, res) => {
   decideFlag(req.params.number, req.body?.decision, req.user.username);
   noticeAway();
@@ -36,7 +42,7 @@ export const answer = (source) => (req, res) => {
   noticeAway();
   res.json(everything());
 };
-export const urgent = (req, res) => res.json(alerts.urgentAlerts());
+export const urgent = (req, res) => res.json({ ...alerts.urgentAlerts(), checklists: checklists.getWaitingChecks().map((check) => check.number) });
 export const markSeen = (req, res) => {
   alerts.markSeen(req.params.number);
   res.json(everything());

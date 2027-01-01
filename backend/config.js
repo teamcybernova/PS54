@@ -145,6 +145,9 @@ export const PHOTO_MAX_BYTES = 1_000_000;
 export const PHOTO_BODY_LIMIT = "1600kb"; // the same photo as text, plus the rest of the form
 export const PHOTOS_KEEP_DAYS = 90;
 
+// SHIFT CHECKLIST (services/checklistService.js)
+export const CHECKLIST_VALID_HOURS = 4; // the driver must go on duty within this time
+
 // LATE ACTIONS: buttons that a driver pressed without a connection.
 export const ACTION_LATE_SECONDS = 30; // sent later than this: the GPS position is no longer the current one
 export const ACTION_MAX_HOURS = 24; // an older time is not believed
