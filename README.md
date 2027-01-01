@@ -97,6 +97,7 @@ PS54-WASTE-MANAGEMENT/
 │   ├── services/          calls to the backend, route planning (planRoute.js)
 │   ├── fleet/             the Fleet & Duty page
 │   └── styles.css         all the styling
+├── simulator/             a simulated working day with bots (see its README)
 └── docs/
     ├── API.md             every API address
     ├── HOW_IT_WORKS.md    how the route is worked out
@@ -251,7 +252,9 @@ Browsers allow location only on `localhost` or an `https` address, so a phone th
 
 ## 4. Test every feature
 
-Automatic tests: run `npm test` in the `backend` folder (API, roles, sensor checks, strange readings, capacity, handover, reports, SMS, checklist, waste types, dumping site log, hotspots, impact, demo) and in the `frontend` folder (route, saved actions, languages). They use a temporary database, so your data is safe.
+Automatic tests: run `npm test` in the `backend` folder (API, roles, sensor checks, strange readings, capacity, handover, reports, SMS, checklist, waste types, dumping site log, hotspots, impact, demo) and in the `frontend` folder (route, saved actions, languages). They use a temporary database, so your data is safe. `npm run test:simulator` in the main folder tests the simulator.
+
+**A whole simulated day:** in the main folder run `npm run simulate -- --hours 8 --speed 60 --drivers 5 --bins 100` and open http://localhost:5601. Bot drivers, a bot handler and citizens use the real API, with their own database and port and without real SMS. It ends with a report and a comparison with a fixed daily route. [simulator/README.md](simulator/README.md) has all options and what it cannot show.
 
 By hand:
 

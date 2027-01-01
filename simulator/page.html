@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CivicLoop simulation (simulated)</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="leaflet.css">
+<style>
+  /* The colours of the website (frontend/src/styles.css). */
+  :root { --teal: #0b3b3c; --mint: #f2f7f4; --white: #fff; --marigold: #ffb000; --coral: #c93222; --soft: #3c6263; --line: #dce4e4; color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--mint); color: var(--teal); font: 16px/1.45 Inter, system-ui, sans-serif; }
+  h1, h2, p, ol, ul { margin: 0; padding: 0; }
+  ol, ul { list-style: none; }
+  h1 { font-size: 20px; }
+  h2 { font-size: 17px; }
+  button, select { font: inherit; color: inherit; min-height: 44px; padding: 6px 16px; border: 2px solid var(--soft); border-radius: 10px; background: var(--white); cursor: pointer; }
+  button { font-weight: 600; min-width: 120px; }
+  button:hover, select:hover { border-color: var(--teal); }
+  :focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+  :disabled { opacity: .55; cursor: not-allowed; }
+  .simulated { background: var(--marigold); padding: 6px 24px; font-weight: 700; text-align: center; position: sticky; top: 0; z-index: 2000; }
+  header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; padding: 16px 24px; background: var(--white); border-bottom: 1px solid var(--line); }
+  #clock { font-size: 34px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-left: auto; }
+  .muted { color: var(--soft); font-size: 15px; }
+  main { display: grid; gap: 16px; padding: 16px 24px 24px; grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr); }
+  .panel { background: var(--white); border: 1px solid var(--line); border-radius: 14px; padding: 16px; min-width: 0; }
+  .panel > h2 { margin-bottom: 10px; }
+  .numbers { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 12px; }
+  .numbers .panel { padding: 12px 16px; }
+  .numbers strong { display: block; font-size: 26px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .numbers .bad strong { color: var(--coral); }
+  #map { height: 520px; border-radius: 10px; background: #e6eeea; }
+  .bin { display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--white); font: 700 11px/1 Inter, system-ui, sans-serif; box-shadow: 0 1px 3px #0006; }
+  .low { background: var(--teal); color: var(--white); }
+  .medium { background: var(--marigold); color: var(--teal); }
+  .high { background: var(--coral); color: var(--white); }
+  .truck { display: grid; place-items: center; border-radius: 8px; border: 3px solid var(--teal); background: var(--white); color: var(--teal); font: 700 14px/1 Inter, system-ui, sans-serif; box-shadow: 0 2px 6px #0007; }
+  .truck.stopped { border-color: var(--coral); border-style: dashed; color: var(--coral); }
+  .depot { display: grid; place-items: center; background: var(--teal); color: var(--white); font: 700 12px/1 Inter, system-ui, sans-serif; border: 2px solid var(--white); border-radius: 4px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 15px; }
+  .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: -2px; margin-right: 6px; }
+  .legend i.square { border-radius: 4px; border: 3px solid var(--teal); }
+  .scroll { max-height: 520px; overflow-y: auto; }
+  #log { max-height: 560px; }
+  #log li { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 2px 10px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 15px; overflow-wrap: anywhere; }
+  #log time { font-variant-numeric: tabular-nums; color: var(--soft); }
+  #log .tag { font-size: 13px; color: var(--soft); }
+  #log .bad { font-weight: 600; }
+  .row { display: grid; gap: 4px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .row > div { display: flex; justify-content: space-between; gap: 12px; }
+  .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 4px; }
+  #bins { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0 24px; }
+  @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); padding: 12px; } header { padding: 12px; } .controls { margin-left: 0; } #map { height: 380px; } }
+</style>
+</head>
+<body>
+<p class="simulated">SIMULATED: invented dustbins, drivers and events. Nothing here is real.</p>
+<header>
+  <div><h1>CivicLoop simulation</h1><p class="muted" id="seed"></p></div>
+  <div><p id="clock">--:--</p><p class="muted">Simulated time <span id="day"></span></p></div>
+  <div class="controls">
+    <button id="pause" type="button">Pause</button>
+    <label>Speed <select id="speed"></select></label>
+    <span class="muted" id="state" role="status"></span>
+  </div>
+</header>
+<main>
+  <section class="numbers" id="numbers" aria-label="Simulated numbers"></section>
+  <section class="panel">
+    <h2>Trucks and dustbins (simulated)</h2>
+    <div id="map"></div>
+    <div class="legend">
+      <span><i class="low"></i>0 to 40%</span><span><i class="medium"></i>41 to 75%</span><span><i class="high"></i>76% or more</span>
+      <span><i class="square"></i>Truck with its number</span><span class="muted">The number in a dustbin is its real level. Point at it for what the app believes.</span>
+    </div>
+  </section>
+  <section class="panel"><h2>Event log (simulated)</h2><ol id="log" class="scroll" tabindex="0" aria-label="Event log, the newest first"></ol></section>
+  <section class="panel"><h2>Dustbin levels (simulated), fullest first</h2><div class="scroll" tabindex="0" aria-label="Dustbin levels"><ul id="bins"></ul></div></section>
+  <section class="panel"><h2>Drivers (simulated)</h2><ul id="drivers"></ul></section>
+</main>
+<script src="leaflet.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const SPEEDS = [10, 30, 60, 120, 300, 600, "max"];
+  const PHASES = { off: "Not on duty yet", driving: "Driving", serving: "Emptying a dustbin", toDepot: "Driving to the depot", unloading: "Unloading", idle: "Waiting for stops", broken: "Broken down", finished: "Shift ended" };
+  const BAD = ["error", "failed", "breakdown"];
+  const classOf = (level) => (level > 75 ? "high" : level > 40 ? "medium" : "low");
+  const clockText = (time) => new Date(time).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  // Only text is ever put into the page.
+  const make = (tag, className, text, ...children) => { const item = document.createElement(tag); if (className) item.className = className; if (text !== undefined) item.textContent = text; item.append(...children); return item; };
+
+  let last = 0, map = null, isPaused = false, isOver = false;
+  const markers = new Map();
+
+  function place(key, { latitude, longitude }, size, className, text, title, front = 0) {
+    if (!map) return;
+    const look = `${className}|${text}`;
+    let marker = markers.get(key);
+    const isNew = !marker;
+    if (isNew) markers.set(key, (marker = L.marker([latitude, longitude], { zIndexOffset: front, keyboard: false })));
+    if (marker.look !== look) { marker.look = look; marker.setIcon(L.divIcon({ className, html: make("span", "", text).outerHTML, iconSize: [size, size] })); }
+    if (isNew) marker.addTo(map);
+    marker.setLatLng([latitude, longitude]);
+    if (marker.getTooltip()) marker.setTooltipContent(make("span", "", title)); else marker.bindTooltip(make("span", "", title));
+  }
+
+  function startMap({ depot, bins }) {
+    if (typeof L === "undefined") { $("map").textContent = "The map needs: npm install in the frontend folder."; return; }
+    map = L.map("map").fitBounds(bins.map((bin) => [bin.latitude, bin.longitude]).concat([[depot.latitude, depot.longitude]]), { padding: [24, 24] });
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(map);
+    place("depot", depot, 26, "depot", "D", "Depot (simulated)", 500);
+  }
+
+  function bar(share, color) { const fill = make("i"); fill.style.width = `${Math.min(100, share)}%`; fill.style.background = `var(--${color})`; return make("div", "bar", undefined, fill); }
+  const COLORS = { low: "teal", medium: "marigold", high: "coral" };
+
+  function show(data) {
+    if (!map && !$("map").textContent) startMap(data);
+    isPaused = data.isPaused;
+    isOver = data.isFinished;
+    $("seed").textContent = `Seed ${data.seed}`;
+    $("clock").textContent = clockText(data.now);
+    $("day").textContent = `until ${clockText(data.endAt)}, ${new Date(data.now).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}`;
+    $("pause").textContent = isPaused ? "Continue" : "Pause";
+    $("pause").disabled = $("speed").disabled = isOver;
+    if (document.activeElement !== $("speed")) {
+      if (![...$("speed").options].some((option) => option.value === String(data.speed))) $("speed").append(new Option(`${data.speed}x`, data.speed));
+      $("speed").value = data.speed;
+    }
+    $("state").textContent = isOver ? "Finished. The report is in the terminal and in simulator/reports." : isPaused ? "Paused" : `Running at ${Math.round(data.reached)}x`;
+
+    const { numbers: n, fixed } = data;
+    const old = (name, unit = "") => (fixed ? `fixed route: ${fixed[name] ?? "-"}${unit}` : "simulated");
+    $("numbers").replaceChildren(...[
+      ["Collected", n.collected, old("collected")], ["Overflows", n.overflows, old("overflows")], ["Waiting now", n.waiting, "simulated"],
+      ["Mean waiting", n.waitMean === null ? "-" : `${Math.round(n.waitMean)} min`, old("waitMean", " min")], ["Driven", `${n.km} km`, old("km", " km")],
+      ["Truck fill", n.fillMean === null ? "-" : `${Math.round(n.fillMean)}%`, old("fillMean", "%")],
+      ["Failed handovers", n.refused, "simulated", n.refused > 0], ["Rules broken", n.broken, "simulated", n.broken > 0], ["Errors", n.errors, "simulated", n.errors > 0],
+    ].map(([name, value, note, bad]) => make("div", `panel${bad ? " bad" : ""}`, undefined, make("span", "muted", name), make("strong", "", value), make("span", "muted", note))));
+
+    for (const bin of data.bins) place(bin.id, bin, 26, `bin ${classOf(bin.level)}`, String(bin.level), `${bin.id} ${bin.location}: really ${bin.level}%, the app says ${bin.appLevel}% (${bin.status})${bin.driver ? `, ${bin.driver}` : ""}`);
+    data.drivers.forEach((driver, index) => place(driver.id, driver, 30, `truck${driver.phase === "broken" || driver.isSilent ? " stopped" : ""}`, String(index + 1), `${driver.name}: ${PHASES[driver.phase]}${driver.isSilent ? ", no connection" : ""}`, 1000));
+
+    $("bins").replaceChildren(...[...data.bins].sort((a, b) => b.level - a.level || a.id.localeCompare(b.id)).map((bin) => make("li", "row", undefined,
+      make("div", "", undefined, make("span", "", `${bin.id} ${bin.location}`), make("strong", "", `${bin.level}%`)), bar(bin.level, COLORS[classOf(bin.level)]), make("span", "muted", `${bin.status}${bin.driver ? `: ${bin.driver}` : ""}`))));
+    $("drivers").replaceChildren(...data.drivers.map((driver, index) => make("li", "row", undefined,
+      make("div", "", undefined, make("strong", "", `${index + 1}. ${driver.name}`), make("span", "", `${driver.km} km`)),
+      make("span", "muted", `${PHASES[driver.phase]}${driver.next ? ` (${driver.next})` : ""}${driver.isSilent ? ", no connection" : ""}`),
+      bar((driver.litres / driver.capacityL) * 100, "teal"), make("span", "muted", `${driver.litres} of ${driver.capacityL} L`))));
+
+    for (const { number, at, kind, text } of data.log) {
+      last = number;
+      $("log").prepend(make("li", BAD.includes(kind) ? "bad" : "", undefined, make("time", "", clockText(at)), make("span", "", text.split("\n")[0], make("span", "tag", "  Simulated"))));
+    }
+    while ($("log").children.length > 400) $("log").lastChild.remove();
+  }
+
+  async function control(change) { await fetch("control", { method: "POST", body: JSON.stringify(change) }); load(); }
+  $("speed").append(...SPEEDS.map((speed) => new Option(speed === "max" ? "As fast as possible" : `${speed}x${speed === 60 ? " (1 s = 1 min)" : ""}`, speed)));
+  $("speed").addEventListener("change", ({ target }) => { control({ speed: target.value === "max" ? "max" : Number(target.value) }); target.blur(); });
+  $("pause").addEventListener("click", () => control({ isPaused: !isPaused }));
+
+  let isLoading = false;
+  async function load() {
+    if (isLoading) return;
+    isLoading = true;
+    try { show(await (await fetch(`state?after=${last}`)).json()); }
+    catch { $("state").textContent = isOver ? "Finished. The report is in the terminal and in simulator/reports." : "The simulation was stopped."; $("pause").disabled = $("speed").disabled = true; }
+    isLoading = false;
+  }
+  load();
+  setInterval(() => { if (!isOver) load(); }, 500);
+</script>
+</body>
+</html>

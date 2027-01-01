@@ -1,0 +1,7 @@
+{
+  "name": "ps54-simulator",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "PS54 waste management - a simulated working day with bots"
+}

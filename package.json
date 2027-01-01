@@ -1,0 +1,10 @@
+{
+  "name": "ps54-civicloop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PS54 waste management - commands for the whole project",
+  "scripts": {
+    "simulate": "node --disable-warning=ExperimentalWarning simulator/run.js",
+    "test:simulator": "node --disable-warning=ExperimentalWarning --test simulator/tests/*.test.js"
+  }
+}
