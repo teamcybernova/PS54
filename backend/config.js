@@ -17,6 +17,7 @@ export const PORT = Number(process.env.PORT) || 5000;
 export const ALLOWED_ORIGINS = [
   "http://localhost:5173",
   "http://127.0.0.1:5173",
+  "https://civic-loop.netlify.app", // the website on Netlify
   ...(process.env.ALLOWED_ORIGINS ?? "").split(",").map((text) => text.trim()).filter(Boolean),
 ];
 // Who may say what the visitor's real address is. On your own computer only Vite, on the same

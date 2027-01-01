@@ -1,5 +1,5 @@
-# The website on Netlify. Set BACKEND_URL in Netlify to the address of the backend on Render,
-# for example https://my-backend.onrender.com. vite.config.js writes the redirects with it.
+# The website on Netlify. BACKEND_URL is the address of the backend on Render: vite.config.js writes
+# the redirects with it. If the backend moves, change it here and under [[redirects]].
 [build]
   base = "frontend"
   command = "npm run build"
@@ -7,3 +7,15 @@
 
 [build.environment]
   NODE_VERSION = "24"
+  BACKEND_URL = "https://ps54.onrender.com"
+
+[[redirects]]
+  from = "/api/*"
+  to = "https://ps54.onrender.com/api/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

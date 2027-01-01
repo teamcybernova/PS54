@@ -62,7 +62,7 @@ The website calls addresses that start with `/api`. The file `frontend/vite.conf
 The backend runs on Render (`render.yaml`), the website on Netlify (`netlify.toml`). Visitors only see the Netlify address: Netlify passes `/api` on to Render, so the login cookie works as on your own computer.
 
 1. **Render:** choose **New > Blueprint** and this repository. Fill in `HANDLER_USERNAME` and `HANDLER_PASSWORD` (the first login, 8 characters or more) and `ALLOWED_ORIGINS` (the Netlify address, for example `https://my-site.netlify.app`; you can correct it after step 2). Copy the address that Render gives you.
-2. **Netlify:** choose **Add new project > Import an existing project** and this repository. Add the environment variable `BACKEND_URL` with the Render address, then deploy. Without it the build stops with a message.
+2. **Netlify:** choose **Add new project > Import an existing project** and this repository. The Render address is in `netlify.toml` (`BACKEND_URL` and the first redirect). If yours is different, change it in both places, then deploy.
 3. Check that `ALLOWED_ORIGINS` on Render is exactly the Netlify address, without a `/` at the end. Otherwise every login answers "This website may not use the API."
 4. Log in, and enter the Netlify address on **Settings** for the QR codes.
 
