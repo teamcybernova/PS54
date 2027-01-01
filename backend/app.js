@@ -12,13 +12,13 @@ import roadRoutes from "./routes/roadRoutes.js";
 import systemRoutes from "./routes/systemRoutes.js";
 import { addUser, checkOrigin } from "./middleware/auth.js";
 import { notFound, errorHandler } from "./middleware/errorHandler.js";
-import { ALLOWED_ORIGINS, PHOTO_BODY_LIMIT } from "./config.js";
+import { ALLOWED_ORIGINS, PHOTO_BODY_LIMIT, TRUST_PROXY } from "./config.js";
 
 const app = express();
 
-// The website reaches this API through Vite on the same computer. Trust only that proxy to
-// say who the visitor really is.
-app.set("trust proxy", "loopback");
+// The website reaches this API through a proxy: Vite on the same computer, or Netlify and Render.
+// Trust only those to say who the visitor really is.
+app.set("trust proxy", TRUST_PROXY);
 app.use(cors({ origin: ALLOWED_ORIGINS, credentials: true })); // no other website may read answers
 app.use(checkOrigin);
 app.use(["/api/my/stops/:binId/problem", "/api/public"], express.json({ limit: PHOTO_BODY_LIMIT })); // only here is a photo expected

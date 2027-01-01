@@ -57,6 +57,19 @@ Everything works without this. Copy `backend/.env.example` to `backend/.env`, fi
 
 The website calls addresses that start with `/api`. The file `frontend/vite.config.js` sends those calls to the backend at `http://localhost:5000`. You do not need to set anything up. If you change the backend port, change it there too.
 
+### Put it on the internet: Render and Netlify
+
+The backend runs on Render (`render.yaml`), the website on Netlify (`netlify.toml`). Visitors only see the Netlify address: Netlify passes `/api` on to Render, so the login cookie works as on your own computer.
+
+1. **Render:** choose **New > Blueprint** and this repository. Fill in `HANDLER_USERNAME` and `HANDLER_PASSWORD` (the first login, 8 characters or more) and `ALLOWED_ORIGINS` (the Netlify address, for example `https://my-site.netlify.app`; you can correct it after step 2). Copy the address that Render gives you.
+2. **Netlify:** choose **Add new project > Import an existing project** and this repository. Add the environment variable `BACKEND_URL` with the Render address, then deploy. Without it the build stops with a message.
+3. Check that `ALLOWED_ORIGINS` on Render is exactly the Netlify address, without a `/` at the end. Otherwise every login answers "This website may not use the API."
+4. Log in, and enter the Netlify address on **Settings** for the QR codes.
+
+**The free plan of Render deletes the database** at every deploy and restart, and when nobody has used the site for 15 minutes. It then starts again with the sample data and the handler login; driver logins, settings and reports are gone. The next visitor waits about a minute. To keep the data, choose a paid plan and turn on the `disk` and `DB_FILE` lines in `render.yaml`.
+
+A real ESP32 sensor needs the `https` address of Render as `SERVER_URL` and a `ROOT_CA`; see [docs/SENSOR_SETUP.md](docs/SENSOR_SETUP.md).
+
 ## 2. Folder structure
 
 ```
@@ -292,5 +305,5 @@ By hand:
 - Traffic. Road times come from OSRM without current traffic.
 - Real sensors in every dustbin. One can be real, the others are simulated.
 - Opening the driver page without a connection.
-- HTTPS. Inside a local network, passwords travel unencrypted. Before putting this on the public internet, serve it over `https` (the cookie then becomes `Secure` by itself) and add the address to `ALLOWED_ORIGINS`.
+- HTTPS inside a local network: passwords travel unencrypted there. On Render and Netlify everything uses `https`.
 - A page where the handler changes their own password. Use `npm run setup`.

@@ -1,0 +1,36 @@
+# The backend on Render. In Render: New > Blueprint, and choose this repository.
+# Render asks for the values marked "sync: false". They are never in this file.
+services:
+  - type: web
+    name: civicloop-api
+    runtime: node
+    region: singapore # the closest one to Mumbai
+    # free: sleeps after 15 minutes without visitors, and every sleep, restart or deploy
+    # DELETES the database. To keep the data, use a paid plan and remove the "#" signs below.
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci
+    # Creates the handler login when there is none yet, then starts.
+    startCommand: node --disable-warning=ExperimentalWarning scripts/create-handler.js --if-missing && npm start
+    healthCheckPath: /api/health
+    # disk:
+    #   name: data
+    #   mountPath: /var/data
+    #   sizeGB: 1
+    envVars:
+      # - key: DB_FILE
+      #   value: /var/data/waste.db
+      - key: NODE_VERSION
+        value: "24"
+      # How many proxies in front of the backend may say who the visitor is. Too low: visitors
+      # share the limits on wrong passwords and reports. Too high: a visitor can fake an address.
+      - key: TRUST_PROXY
+        value: "1"
+      - key: SMS_PROVIDER
+        value: log
+      - key: ALLOWED_ORIGINS # the address of the website, for example https://my-site.netlify.app
+        sync: false
+      - key: HANDLER_USERNAME
+        sync: false
+      - key: HANDLER_PASSWORD # 8 characters or more
+        sync: false

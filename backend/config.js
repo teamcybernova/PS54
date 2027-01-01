@@ -19,6 +19,9 @@ export const ALLOWED_ORIGINS = [
   "http://127.0.0.1:5173",
   ...(process.env.ALLOWED_ORIGINS ?? "").split(",").map((text) => text.trim()).filter(Boolean),
 ];
+// Who may say what the visitor's real address is. On your own computer only Vite, on the same
+// computer. On a server: the number of proxies in front of the backend (see render.yaml).
+export const TRUST_PROXY = Number(process.env.TRUST_PROXY) || "loopback";
 export const SESSION_HOURS = 12;
 // After this many wrong passwords, wait LOGIN_WAIT_MINUTES. The first limit is for one
 // username from one address, the second for all usernames from one address.
