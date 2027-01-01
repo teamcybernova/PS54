@@ -1,5 +1,5 @@
 // A driver with uncollected dustbins who is off duty, cannot continue or is not heard from: the handler
-// gets one alert. No dustbin moves before the handler assigns it.
+// gets one alert. No dustbin moves before the handler assigns it or the 5 minutes are over (auto.test.js).
 import { test, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { db, decide, loginAs, stop, PASSWORD } from "./helpers.js";
@@ -15,7 +15,7 @@ for (const id of ["D1", "D2", "D3"]) {
 }
 const { D1, D2, D3 } = drivers;
 const FULL = ["B003", "B004", "B005", "B011", "B014"];
-const duty = (who, isOnline) => who("PUT", "/my/duty", { isOnline });
+const duty = (who, isOnline) => who("PUT", "/my/duty", { isOnline, ...(!isOnline && { type: "shiftEnded" }) });
 const fleet = async () => (await boss("GET", "/fleet")).data;
 const stopsOf = async (id) => (await fleet()).routes[id].stops.toSorted();
 const reviews = async () => (await boss("GET", "/reviews")).data;
@@ -37,20 +37,24 @@ beforeEach(async () => {
   db.exec("DELETE FROM smsMessages; UPDATE drivers SET lat = 18.984, lng = 72.843"); // everybody at the depot
 });
 
-test("off duty with uncollected dustbins: the handler is told at once, and nothing moves, ever", async (context) => {
+test("off duty with uncollected dustbins: the handler is told at once, and nothing moves for 5 minutes", async (context) => {
   await duty(D1, true);
   await duty(D2, true);
   assert.deepEqual([await alerts(), await urgent()], [[], []]);
   await duty(D1, false);
   const [alert, ...others] = await alerts();
-  assert.deepEqual([alert.driverId, alert.driverName, alert.pending, alert.details, others], ["D1", "Asha Patil", 5, { cause: "offDuty" }, []]);
+  assert.deepEqual([alert.driverId, alert.driverName, alert.pending, alert.details, others], ["D1", "Asha Patil", 5, { cause: "offDuty", type: "shiftEnded" }, []]);
   assert.deepEqual(await urgent(), [alert.number]);
 
-  context.mock.timers.enable({ apis: ["Date"], now: Date.now() + 3 * 3_600_000 });
+  context.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  context.mock.timers.setTime(Date.parse(alert.createdAt) + 299_000);
   await D2("GET", "/my/route");
   tick();
   assert.deepEqual([await stopsOf("D1"), await stopsOf("D2")], [FULL, []]);
   assert.deepEqual((await alerts()).map((item) => item.number), [alert.number]); // still the same one
+  context.mock.timers.setTime(Date.parse(alert.createdAt) + 301_000);
+  tick();
+  assert.deepEqual([await stopsOf("D1"), await stopsOf("D2"), await alerts()], [[], FULL, []]);
 });
 
 test("off duty with nothing to collect: no alert", async () => {
@@ -190,7 +194,7 @@ test("an SMS for each incident, with the number of dustbins", async () => {
   await duty(D1, false);
   tick();
   assert.equal(sms().length, 1);
-  assert.match(sms()[0], /Asha Patil is offline with 5 bins pending\. Please assign a driver as early as possible\..*off duty.*\+919800000010/);
+  assert.match(sms()[0], /Asha Patil is offline with 5 bins pending\. Please assign a driver as early as possible\..*shift ended.*\+919800000010/);
   await duty(D1, true);
   notHeardFor("D1", 61);
   tick();
@@ -207,7 +211,7 @@ test("every alert is in the log", async () => {
   notHeardFor("D1", 61);
   tick();
   const rows = await logged("driverAway");
-  assert.deepEqual(rows.map((row) => [row.driverName, row.reason, row.actor]), [["Asha Patil", "connectionLost", "system"], ["Asha Patil", "offDuty", "system"]]);
+  assert.deepEqual(rows.map((row) => [row.driverName, row.reason, row.actor]), [["Asha Patil", "connectionLost", "system"], ["Asha Patil", "shiftEnded", "driver-D1"]]);
 });
 
 test("the handler cannot close an alert while dustbins are pending", async () => {

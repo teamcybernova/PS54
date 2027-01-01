@@ -127,7 +127,7 @@ test("Partly collected: locked until the handler approves or rejects", async () 
   assert.equal((await decide("B005", true)).code, 200);
   assert.deepEqual([await status("B005"), owner("B005")], ["Collected", undefined]);
   assert.equal((await boss("GET", "/bins/B005")).data.fillPercentage, 25); // what is left is still there
-  assert.deepEqual(log().map((row) => row.result).filter((result) => result !== "driverAway"), ["partly", "rejected", "partly", "approved"]);
+  assert.deepEqual(log().map((row) => row.result).filter((result) => !["driverAway", "notMoved"].includes(result)), ["partly", "rejected", "partly", "approved"]);
 });
 
 test("approving a partly collected stop keeps what is left, also when it has risen since", async () => {

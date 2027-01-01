@@ -112,6 +112,10 @@ export const PREDICT_PICKUP_DROP = 5; // a bigger fall than this is a pickup, no
 // the driver gets no new stops, and the handler gets an alert if dustbins are pending.
 export const HEARTBEAT_LATE_SECONDS = 60;
 
+// AUTOMATIC ASSIGNMENT: when nobody assigned the dustbins of a driver who is away for this long after the
+// alert, and the driver did not return, the backend assigns them (services/handoverService.js). Tests use less.
+export const AUTO_ASSIGN_SECONDS = Number(process.env.AUTO_ASSIGN_SECONDS) || 5 * 60;
+
 // CAPACITY AND SHIFTS
 export const MAX_LOAD_SHARE = 0.9; // collected and assigned waste together stay within 90% of the volume
 export const DEFAULT_BIN_LITRES = 240;

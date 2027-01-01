@@ -1,13 +1,14 @@
 // Drivers who are away with dustbins to collect. A new alert opens a pop-up with a sound. After it is
 // closed, a red message stays on top of every page until the driver is back or the dustbins are assigned.
-import { useEffect, useRef, useState } from "react";
+// Both count down to the automatic assignment. The backend does it, also when this page is closed.
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Siren, UserCheck } from "lucide-react";
 import Dialog from "../components/Dialog.jsx";
 import { playAlarm } from "../services/alarm.js";
 import * as api from "../services/api.js";
 import { useData } from "../services/DataContext.jsx";
 import { formatTime } from "../services/format.js";
-import { awayReason } from "../services/reasons.js";
+import { awayReason, leftLines } from "../services/reasons.js";
 import { t } from "../i18n/index.js";
 import CallDriver from "./CallDriver.jsx";
 import { useFleet } from "./FleetContext.jsx";
@@ -16,6 +17,39 @@ import HandoverDialog from "./HandoverDialog.jsx";
 
 const ASK_EVERY = 3000; // milliseconds. The other data is loaded less often.
 const CLOSED_KEY = "closedAlerts"; // so loading the page again does not repeat the pop-up
+
+// The time until the automatic assignment.
+function Countdown({ alert }) {
+  const endsAt = useMemo(() => Date.now() + alert.msLeft, [alert]); // a new alert object arrives with every refresh
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const seconds = Math.ceil((endsAt - now) / 1000);
+  if (alert.msLeft === 0 && alert.details.left) return null; // it was tried: LeftBins says what happened
+  return (
+    <span className="away-countdown" role="timer">
+      {seconds > 0 ? t("autoAssignIn", { x: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` }) : t("autoAssignNow")}
+    </span>
+  );
+}
+
+// The dustbins that the automatic assignment could not move, with the reasons. The same reason is said once.
+function LeftBins({ left }) {
+  const { fleet } = useFleet();
+  const nameOf = (id) => fleet.drivers.find((driver) => driver.id === id)?.name ?? id;
+  const groups = {}; // the reasons -> the dustbins
+  for (const item of left) (groups[leftLines(item, nameOf).join("\n")] ??= []).push(item.binId);
+  return (
+    <ul className="away-left">
+      <li>{t("autoAssignLeft")}</li>
+      {Object.entries(groups).map(([lines, ids]) => (
+        <li key={lines}><strong>{ids.join(", ")}</strong>{lines.split("\n").map((line) => <small key={line}>{line}</small>)}</li>
+      ))}
+    </ul>
+  );
+}
 
 // The text and the buttons, for the pop-up and for the red message.
 function Alert({ alert, onAssign }) {
@@ -30,8 +64,10 @@ function Alert({ alert, onAssign }) {
         <span>
           {pending > 0 ? t("awayMessage", { name: driverName, n: pending }) : t("alert_cantContinue", { name: driverName })}
           <small className="away-cause">{awayReason(details)} · {formatTime(createdAt)}</small>
+          {pending > 0 && alert.msLeft !== null && <Countdown alert={alert} />}
         </span>
       </p>
+      {pending > 0 && details.left?.length > 0 && <LeftBins left={details.left} />}
       <div className="button-row">
         {driver && <CallDriver driver={driver} />}
         {pending > 0

@@ -46,13 +46,13 @@ export function tellHandlers(bin, source) {
 }
 
 // A driver is away. awayService.js calls this once for each incident.
-const CAUSES = { offDuty: "off duty", connectionLost: "connection lost" };
-export function tellHandlersAway({ name, phone }, pending, { cause, type }) {
+const CAUSES = { offDuty: "off duty", connectionLost: "connection lost", fuel: "no fuel", shiftEnded: "shift ended" };
+export function tellHandlersAway({ name, phone }, pending, { cause, type, note }) {
   const what = pending > 0
     ? `${name} is offline with ${pending} ${pending === 1 ? "bin" : "bins"} pending. Please assign a driver as early as possible.`
     : `${name} cannot continue.`;
   for (const handler of phonesIn(getSetting("handlerPhones"))) {
-    add(handler, `CivicLoop: ${what} Reason: ${type ?? CAUSES[cause]}. ${phone ? `Call ${phone}.` : "No phone number saved."}`);
+    add(handler, `CivicLoop: ${what} Reason: ${note ?? CAUSES[type ?? cause] ?? type}. ${phone ? `Call ${phone}.` : "No phone number saved."}`);
   }
 }
 

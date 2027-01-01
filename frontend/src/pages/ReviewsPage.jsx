@@ -10,15 +10,17 @@ import { formatTime } from "../services/format.js";
 import { reasonText, resultText } from "../services/reasons.js";
 import { countToDecide } from "../services/toDecide.js";
 import { driverOfTruck } from "../fleet/fleet.js";
+import LoadChange from "../fleet/LoadChange.jsx";
 import { t, tp } from "../i18n/index.js";
 
 // One line of a list on this page: what it is about, the facts, and the buttons.
-export function ReviewItem({ title, facts, photoId, children }) {
+export function ReviewItem({ title, facts, photoId, details, children }) {
   return (
     <li>
       <div>
         <strong>{title}</strong>
         <span className="review-facts">{facts.filter(Boolean).map((fact) => <span key={fact}>{fact}</span>)}</span>
+        {details}
         {photoId && <a href={api.photoAddress(photoId)} target="_blank" rel="noreferrer"><img className="photo" src={api.photoAddress(photoId)} alt={t("photo")} loading="lazy" /></a>}
       </div>
       <div className="button-row">{children}</div>
@@ -26,7 +28,7 @@ export function ReviewItem({ title, facts, photoId, children }) {
   );
 }
 
-const binTitle = ({ binId, location, driverName }) => [`${binId}, ${tp(location ?? "")}`, driverName].filter(Boolean).join(" · ");
+const binTitle = ({ binId, location, driverName }) => [binId && `${binId}, ${tp(location ?? "")}`, driverName].filter(Boolean).join(" · ");
 
 function Verifications() {
   const { reviews, run } = useData();
@@ -107,8 +109,16 @@ function Problems() {
   );
 }
 
+// Who got the dustbins of a driver who was away, and how full their trucks are now.
+const AutoLoads = ({ loads, fleet }) => Object.entries(loads).map(([id, load]) => (
+  <div key={id} className="auto-load">
+    <span className="handover-to"><span aria-hidden="true">→</span> {fleet.drivers.find((driver) => driver.id === id)?.name ?? id}</span> · {t("stops", { x: load.stops })}
+    <LoadChange load={load} />
+  </div>
+));
+
 function Alerts() {
-  const { reviews, run } = useData();
+  const { reviews, fleet, run } = useData();
   const alerts = reviews.alerts.filter((alert) => alert.kind !== "driverAway"); // AwayAlerts.jsx shows those
   if (alerts.length === 0) return null;
   return (
@@ -116,8 +126,11 @@ function Alerts() {
       <h2>{t("alerts")}</h2>
       <ul className="review-list">
         {alerts.map((alert) => (
-          <ReviewItem key={alert.number} title={binTitle(alert)} facts={[t(`alert_${alert.kind}`), formatTime(alert.createdAt)]}>
-            <button className="button" aria-label={`${t("seen")}: ${alert.binId ?? ""}`} onClick={() => run(() => api.markAlertSeen(alert.number), t("seen"))}><Check size={17} aria-hidden="true" /> {t("seen")}</button>
+          <ReviewItem
+            key={alert.number} title={binTitle(alert)} facts={[t(alert.kind === "autoAssigned" ? "autoAssigned" : `alert_${alert.kind}`), formatTime(alert.createdAt)]}
+            details={alert.kind === "autoAssigned" && <AutoLoads loads={alert.details.loads} fleet={fleet} />}
+          >
+            <button className="button" aria-label={`${t("seen")}: ${alert.binId ?? alert.driverName ?? ""}`} onClick={() => run(() => api.markAlertSeen(alert.number), t("seen"))}><Check size={17} aria-hidden="true" /> {t("seen")}</button>
           </ReviewItem>
         ))}
       </ul>
@@ -193,7 +206,7 @@ function DecisionLog() {
                   <td data-label={t("driverName")}>{[row.fromName, row.driverName].filter(Boolean).join(" → ") || "-"}</td>
                   <td data-label={t("result")}>
                     <span>
-                      <strong>{resultText(row.result, row.reason)}</strong>
+                      <strong>{resultText(row.result, row.reason, row.driverName)}</strong>
                       {row.baseline !== null && <span className="number"> {row.baseline}%{row.level !== null && ` → ${row.level}%`}</span>}
                       {reasonText(row) && <small className="cell-note">{reasonText(row)}</small>}
                       {row.note && <small className="cell-note">{t("reason")}: <bdi>{row.note}</bdi></small>}

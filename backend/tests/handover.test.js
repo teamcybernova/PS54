@@ -12,7 +12,7 @@ for (const id of ["D1", "D2", "D3"]) {
 }
 const { D1, D2, D3 } = drivers;
 const FULL = ["B003", "B004", "B005", "B011", "B014"];
-const duty = (who, isOnline) => who("PUT", "/my/duty", { isOnline });
+const duty = (who, isOnline) => who("PUT", "/my/duty", { isOnline, ...(!isOnline && { type: "shiftEnded" }) });
 const fleet = async () => (await boss("GET", "/fleet")).data;
 const stopsOf = async (id) => (await fleet()).routes[id].stops.toSorted();
 const driver = async (id) => (await fleet()).drivers.find((item) => item.id === id);

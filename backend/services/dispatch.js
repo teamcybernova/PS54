@@ -22,6 +22,9 @@ const pointOf = (driver) => ({ latitude: driver.lat, longitude: driver.lng });
 const mostUrgentFirst = (a, b) =>
   Boolean(b.isOverdue) - Boolean(a.isOverdue) || b.fillPercentage - a.fillPercentage || a.id.localeCompare(b.id);
 
+// For the dustbins of a driver who is away: simply the fullest first.
+export const fullestFirst = (a, b) => b.fillPercentage - a.fillPercentage || a.id.localeCompare(b.id);
+
 // The best explanation when several drivers cannot take a dustbin, each for another reason.
 const REASONS = ["nextTrip", "shiftLimit", "stopLimit", "tooBig", "released", "noVolume", "silent"];
 
@@ -35,13 +38,14 @@ const REASONS = ["nextTrip", "shiftLimit", "stopLimit", "tooBig", "released", "n
 // current: { driverId: [bin, ...] } stops the drivers keep. end: where routes finish (the depot).
 // avoid: { binId: driverId } a driver who must not get this bin.
 // distance, minutes: from one point to another. Straight lines if left out.
+// order: which bin is given out first, if not the most urgent one.
 // loadOf(bin, minutes): its litres when the truck arrives there after so many minutes.
 // Returns { routes: { driverId: [binId, ...] }, later: { driverId: [[binId, ...], ...] },
 //   unassigned: [binId, ...], reasons: { binId: { reason, driverId, trip } } }.
 export function assignRoutesToOnlineDrivers(drivers, bins, options = {}) {
   const {
     current = {}, end, avoid = {}, distance = distanceKm, minutes = () => 0, loadOf = () => 0,
-    stopMinutes = 0, unloadMinutes = 0, extra = [], topUpKm = 0,
+    stopMinutes = 0, unloadMinutes = 0, extra = [], topUpKm = 0, order = mostUrgentFirst,
   } = options;
   const tools = { distance, minutes, loadOf, stopMinutes, end };
   const online = drivers.filter((driver) => driver.isOnline && isPoint(pointOf(driver)));
@@ -54,7 +58,7 @@ export function assignRoutesToOnlineDrivers(drivers, bins, options = {}) {
 
   const left = [];
   const reasons = {};
-  for (const bin of [...bins].sort(mostUrgentFirst)) {
+  for (const bin of [...bins].sort(order)) {
     if (!isPoint(bin)) {
       left.push(bin);
       reasons[bin.id] = { reason: "badPlace" };
@@ -92,6 +96,47 @@ export function assignRoutesToOnlineDrivers(drivers, bins, options = {}) {
 
   const later = planLaterTrips(left.filter((bin) => reasons[bin.id].reason === "nextTrip"), { plans, reasons, avoid, cheapestFirst, tools, unloadMinutes });
   return { routes, later, unassigned: left.map((bin) => bin.id), reasons };
+}
+
+// Gives the bins to as few drivers as possible: all of them to one driver who has room for all, the closest
+// if there are several. Otherwise the driver who can take the most gets those, and the others share the rest.
+// The same options as above. Returns { routes } of the drivers who got something.
+export function assignTogether(drivers, bins, options = {}) {
+  const { current = {}, distance = distanceKm } = options;
+  const routes = {};
+  let left = bins;
+  let free = drivers;
+  while (left.length > 0 && free.length > 0) {
+    const nearness = (driver) => Math.min(...left.map((bin) => distance(pointOf(driver), bin))) + (current[driver.id] ?? []).length * STOP_PENALTY_KM;
+    const [best] = free
+      .map((driver) => ({ driver, km: nearness(driver), ...assignRoutesToOnlineDrivers([driver], left, options) }))
+      .sort((a, b) => a.unassigned.length - b.unassigned.length || a.km - b.km);
+    if (best.unassigned.length === left.length) break; // nobody can take any of them
+    routes[best.driver.id] = best.routes[best.driver.id];
+    left = left.filter((bin) => best.unassigned.includes(bin.id));
+    free = free.filter((driver) => driver !== best.driver);
+  }
+  return { routes };
+}
+
+// Why none of these drivers can take the bin, with what is missing. routes: { driverId: [bin, ...] }.
+// Returns { reason: the best explanation, drivers: [{ driverId, reason, needL, freeL, missingMin }] }.
+export function explainLeft(drivers, routes, bin, tools) {
+  const why = drivers.map((driver) => {
+    const mine = { driver, stops: routes[driver.id] ?? [] };
+    const reason = tryToAdd({ ...mine }, bin, tools);
+    const round = (value) => Math.round(value * 10) / 10;
+    const { limitL, usedL = 0, minutesLeft } = driver;
+    return {
+      driverId: driver.id, reason,
+      ...(["nextTrip", "tooBig"].includes(reason) && {
+        needL: round(measureDriver(driver, [bin], tools).litres),
+        freeL: round(Math.max(0, limitL - usedL - measureDriver(driver, mine.stops, tools).litres)),
+      }),
+      ...(reason === "shiftLimit" && { missingMin: Math.ceil(measureDriver(driver, routeWith(mine, bin, tools), tools).minutes - minutesLeft) }),
+    };
+  });
+  return { reason: REASONS.find((reason) => why.some((item) => item.reason === reason)) ?? "noDriver", drivers: why };
 }
 
 // The litres and the time of one trip, from the start until the truck is at the depot.
@@ -134,10 +179,20 @@ function insert(stops, bin, start, { distance, end }) {
   return stops.toSpliced(best.i, 0, bin);
 }
 
+// The route with this bin. If it is too long for the shift, the shortest order that is known is tried too.
+function routeWith({ driver, stops }, bin, tools) {
+  const quick = insert(stops, bin, pointOf(driver), tools);
+  return problemOf(driver, quick, tools) === "shiftLimit" ? shorter(driver, quick, tools) : quick;
+}
+function shorter(driver, stops, tools) {
+  const ordered = orderStops(pointOf(driver), stops, tools.end, tools.distance);
+  return measureDriver(driver, ordered, tools).minutes < measureDriver(driver, stops, tools).minutes ? ordered : stops;
+}
+
 // Adds the bin if it fits. Otherwise returns the reason.
 function tryToAdd(plan, bin, tools) {
   const { driver } = plan;
-  const stops = insert(plan.stops, bin, pointOf(driver), tools);
+  const stops = routeWith(plan, bin, tools);
   const problem = problemOf(driver, stops, tools);
   if (problem === "nextTrip" && measureDriver(driver, [bin], tools).litres > driver.limitL + TINY) return "tooBig"; // even for an empty truck
   if (problem) return problem;

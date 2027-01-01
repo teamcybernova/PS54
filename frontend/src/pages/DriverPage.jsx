@@ -23,6 +23,8 @@ import { pointOf } from "../fleet/fleet.js";
 import { LANGUAGES, t, tp } from "../i18n/index.js";
 
 const POSITION_EVERY = 30_000; // milliseconds
+const WHY_STOP = ["breakdown", "accident", "health", "fuel", "other"];
+const WHY_OFF_DUTY = ["breakdown", "accident", "health", "fuel", "shiftEnded", "other"];
 const PAUSE_AFTER_COLLECT = 800; // milliseconds, so a double tap never collects the next stop too
 
 const directions = ({ latitude, longitude }) =>
@@ -133,6 +135,7 @@ function MyRoute() {
   const { pending, act, takeBack } = usePending(driver.id, synced);
   const [far, setFar] = useState(null); // { bin, distanceM } while the driver is asked to confirm
   const [stopping, setStopping] = useState(false); // the "I can't continue" window
+  const [leaving, setLeaving] = useState(false); // the window that asks why the driver goes off duty
   // Said without a connection: the backend does not know it yet, but there is nothing more to collect.
   const hasStopped = pending.some((action) => action.kind === "stop");
   const isOnline = driver.isOnline && !hasStopped;
@@ -166,9 +169,10 @@ function MyRoute() {
 
   const onMap = useMemo(() => ({ id: driver.id, name: driver.name, ...pointOf(driver), stops }), [driver, stops]);
 
-  async function toggleDuty() {
+  // why: { type, note } when going off duty
+  async function setDuty(wanted, why) {
     setBusy(true);
-    await run(() => api.setMyDuty(!isOnline, position), t(isOnline ? "dutyOff" : "dutyOn"));
+    await run(() => api.setMyDuty(wanted, position, why), t(wanted ? "dutyOn" : "dutyOff"));
     setBusy(false);
   }
 
@@ -203,8 +207,8 @@ function MyRoute() {
   }
 
   // Without a connection the handler does not know it yet, so the driver should phone them.
-  async function stopWork(type) {
-    await run(() => act("stop", null, { type, ...position }), (answer) => t(answer.pending ? "notToldYet" : "toldHandler"));
+  async function stopWork(why) {
+    await run(() => act("stop", null, { ...why, ...position }), (answer) => t(answer.pending ? "notToldYet" : "toldHandler"));
   }
 
   async function undo(bin) {
@@ -224,7 +228,7 @@ function MyRoute() {
       <div className="duty-line">
         <button
           role="switch" className="duty-switch" aria-checked={isOnline} disabled={busy || hasStopped || (!isOnline && !plate)}
-          onClick={toggleDuty}
+          onClick={() => (isOnline ? setLeaving(true) : setDuty(true))}
         >
           <i aria-hidden="true" /> {t(isOnline ? "dutyOn" : "dutyOff")}
         </button>
@@ -365,7 +369,8 @@ function MyRoute() {
       </div>
 
       {problemAt && <ProblemDialog bin={problemAt} onSend={report} onClose={() => setProblemAt(null)} />}
-      {stopping && <StopWorkDialog onSend={stopWork} onClose={() => setStopping(false)} />}
+      {stopping && <StopWorkDialog title={t("cantContinue")} text={t("cantContinueText")} types={WHY_STOP} action={t("tellHandler")} onSend={stopWork} onClose={() => setStopping(false)} />}
+      {leaving && <StopWorkDialog title={t("offDutyWhy")} types={WHY_OFF_DUTY} action={t("dutyOff")} onSend={(why) => setDuty(false, why)} onClose={() => setLeaving(false)} />}
       {far && (
         <ConfirmDialog
           title={t("farTitle", { id: far.bin.id })}

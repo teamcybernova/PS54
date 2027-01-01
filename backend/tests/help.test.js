@@ -13,7 +13,7 @@ for (const id of ["D1", "D2"]) {
   drivers[id] = await loginAs(`driver-${id}`);
 }
 const { D1, D2 } = drivers;
-const duty = (who, isOnline) => who("PUT", "/my/duty", { isOnline });
+const duty = (who, isOnline) => who("PUT", "/my/duty", { isOnline, ...(!isOnline && { type: "shiftEnded" }) });
 const fleet = async () => (await boss("GET", "/fleet")).data;
 const driver = async (id) => (await fleet()).drivers.find((item) => item.id === id);
 const alerts = async () => (await boss("GET", "/reviews")).data.alerts.filter((alert) => alert.kind === "driverAway");
@@ -39,10 +39,10 @@ test("the driver goes off duty, keeps the stops, and the handler is told", async
   assert.deepEqual([row.driverName, row.reason, row.actor], ["Asha Patil", "accident", "driver-D1"]);
 });
 
-test("only these four reasons, and only drivers", async () => {
+test("only these reasons, and only drivers", async () => {
   await duty(D1, true);
-  for (const type of ["breakdown", "accident", "health", "other"]) assert.equal((await say(D1, { type })).code, 201, type);
-  assert.deepEqual((await alerts()).map((alert) => alert.details), [{ cause: "cantContinue", type: "other" }]); // one alert, with the newest reason
+  for (const type of ["breakdown", "accident", "health", "fuel", "shiftEnded", "other"]) assert.equal((await say(D1, { type, note: "Lost the key" })).code, 201, type);
+  assert.deepEqual((await alerts()).map((alert) => alert.details), [{ cause: "cantContinue", type: "other", note: "Lost the key" }]); // one alert, with the newest reason
   for (const type of [undefined, "tired", ""]) assert.equal((await say(D1, { type })).code, 400);
   assert.equal((await say(boss, { type: "health" })).code, 403);
   assert.equal((await D1("GET", "/alerts/urgent")).code, 403);
@@ -74,11 +74,11 @@ test("without dustbins the handler is told too, and closes the alert", async () 
   assert.deepEqual(await alerts(), []);
 });
 
-test("nobody reacts: the stops stay with the driver, and so does the alert", async (context) => {
+test("nobody reacts: the stops stay with the driver for 5 minutes, and so does the alert", async (context) => {
   await duty(D1, true);
   await duty(D2, true);
   await say(D1, { type: "health" });
-  context.mock.timers.enable({ apis: ["Date"], now: Date.now() + 60 * 60_000 });
+  context.mock.timers.enable({ apis: ["Date"], now: Date.now() + 4 * 60_000 });
   await D2("GET", "/my/route");
   tick();
   assert.deepEqual([(await fleet()).routes.D1.stops.length, (await alerts()).length], [5, 1]);

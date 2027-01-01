@@ -10,11 +10,12 @@ const REASONS = {
 };
 // Why a driver cannot continue.
 export const stopReason = (type) => t(type === "breakdown" ? "problem_breakdown" : `stop_${type}`);
-// Why a driver is away. type: only if they said that they cannot continue.
-export const awayReason = ({ cause, type }) => (type ? stopReason(type) : t(cause === "connectionLost" ? "connectionLost" : "dutyOff"));
+// Why a driver is away. type and note: what the driver said, if anything.
+export const awayReason = ({ cause, type, note }) => (type ? stopReason(type) + (note ? `: ${note}` : "") : t(cause === "connectionLost" ? "connectionLost" : "dutyOff"));
 
 export const reasonText = ({ reason, state, result, distanceM }) =>
-  result === "cantContinue" ? stopReason(reason) : result === "driverAway" ? awayReason({ cause: reason }) : REASONS[reason] ? t(REASONS[reason], { x: distanceM }) : [state, result].includes("partly") ? t("reasonPartly") : "";
+  result === "cantContinue" ? stopReason(reason) : result === "driverAway" ? awayReason(["offDuty", "connectionLost"].includes(reason) ? { cause: reason } : { type: reason })
+    : result === "notMoved" ? leftReason(reason) : REASONS[reason] ? t(REASONS[reason], { x: distanceM }) : [state, result].includes("partly") ? t("reasonPartly") : "";
 
 const RESULTS = {
   verified: "resVerified", partly: "partly", rejected: "resRejected", approved: "resApproved", released: "resReleased",
@@ -23,8 +24,8 @@ const RESULTS = {
   "problem-full": "do_full", "problem-releaseAll": "do_releaseAll",
   overdue: "overdue", "report-collect": "do_collect", "report-done": "do_done",
 };
-export const resultText = (result, reason) =>
-  reason === "byHandler" ? t("handOver") : RESULTS[result] ? t(RESULTS[result]) : result;
+export const resultText = (result, reason, name) =>
+  reason === "byHandler" ? t("handOver") : reason === "auto" ? t("autoAssigned") : result === "notMoved" ? t("staysWith", { name }) : RESULTS[result] ? t(RESULTS[result]) : result;
 
 // Why a dustbin waits without a driver.
 const WAITING = {
@@ -39,3 +40,17 @@ export function whyWaiting(fleet, binId) {
 }
 export const waitingText = ({ reason, trip }, driverName) =>
   reason === "nextTrip" && driverName ? t("whyPlanned", { name: driverName, n: trip }) : t(WAITING[reason] ?? "whyNoDriver");
+
+// Why a dustbin stays with a driver who is away.
+const STAYS = { checked: "beingChecked", reported: "whyReported" };
+const leftReason = (reason) => (STAYS[reason] ? t(STAYS[reason]) : waitingText({ reason }));
+
+// The same with one line for each driver who was asked: what is in the way, and how much is missing.
+const IN_THE_WAY = { nextTrip: "loadLimit", tooBig: "loadLimit", stopLimit: "stopLimit", shiftLimit: "shiftLimit", silent: "silent", noVolume: "whyVolume" };
+export function leftLines({ reason, drivers = [] }, nameOf) {
+  if (drivers.length === 0) return [leftReason(reason)];
+  return drivers.map(({ driverId, reason: own, needL, freeL, missingMin }) => {
+    const missing = needL !== undefined ? ` ${t("litres", { x: needL })} · ${t("freeSpace", { x: t("litres", { x: freeL }) })}` : missingMin ? ` (+${t("minutes", { x: missingMin })})` : "";
+    return `${nameOf(driverId)}: ${t(IN_THE_WAY[own] ?? "whyNoDriver")}${missing}`;
+  });
+}

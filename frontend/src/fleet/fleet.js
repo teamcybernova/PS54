@@ -48,6 +48,15 @@ export function receiversFor(fleet, stops, driverId) {
     .sort((a, b) => Boolean(a.driver.isSilent) - Boolean(b.driver.isSilent) || a.km - b.km);
 }
 
+// The sum for LoadChange.jsx in whole litres, and the share of the usable capacity in percent.
+export function sumOf({ limitL, collectedL, assignedL, newL = 0 }) {
+  const total = Math.round(collectedL + assignedL + newL);
+  // The parts are rounded so that they still add up to the total.
+  const a = Math.round(collectedL);
+  const b = Math.round(collectedL + assignedL) - a;
+  return { a, b, c: total - a - b, total, percent: Math.round(((collectedL + assignedL + newL) / limitL) * 100), limitL: Math.round(limitL) };
+}
+
 // Dustbins that need collection and are on nobody's route, fullest first.
 export function waitingBins(fleet, bins) {
   const taken = new Set(Object.values(fleet.routes).flatMap((route) => route.stops));

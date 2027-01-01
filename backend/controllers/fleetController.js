@@ -1,6 +1,6 @@
 import * as fleet from "../services/fleetService.js";
 import * as handover from "../services/handoverService.js";
-import { cantContinue, noticeAway } from "../services/awayService.js";
+import * as away from "../services/awayService.js";
 import { closeMessage } from "../services/messageService.js";
 import * as problems from "../services/problemService.js";
 import { loadSampleFleet } from "../database/db.js";
@@ -19,7 +19,7 @@ export const deleteDriver = (req, res) => res.json(fleet.deleteDriver(req.params
 export const setDuty = (req, res) => res.json(fleet.setDuty(req.params.id, req.body?.isOnline));
 
 // These answer with the new fleet, so the handler sees where the stops went.
-const thenFleet = (change) => (req, res) => { change(req); noticeAway(); res.json(fleet.getFleet()); };
+const thenFleet = (change) => (req, res) => { change(req); away.noticeAway(); res.json(fleet.getFleet()); };
 export const releaseStop = thenFleet((req) => fleet.releaseStop(req.params.binId));
 export const releaseAllStops = thenFleet((req) => fleet.releaseAllStops(req.params.id));
 export const previewHandover = (req, res) => res.json(handover.previewHandover(req.params.id, req.body ?? {}));
@@ -38,7 +38,10 @@ export const reset = (req, res) => {
 // For a driver. The driver always comes from the login, never from the request.
 export const myRoute = (req, res) =>
   res.json({ ...fleet.getMyRoute(req.user.driverId), depot: DEPOT, msToNextUpdate: msToNextUpdate() });
-export const setMyDuty = (req, res) => res.json(fleet.setDuty(req.user.driverId, req.body?.isOnline, req.point));
+export const setMyDuty = (req, res) => {
+  const { isOnline, type, note } = req.body ?? {};
+  res.json(away.setMyDuty(req.user.driverId, { isOnline, type, note, point: req.point }, req.user.username));
+};
 export const collect = (req, res) =>
   res.json(fleet.collectStop(req.user.driverId, req.params.binId, {
     point: req.point, confirmed: req.body?.confirmed, actionAt: req.actionAt, isLate: req.isLate,
@@ -51,8 +54,10 @@ export const reportProblem = (req, res) => {
   res.status(201).json(problems.reportProblem(driverId, req.params.binId, { type, photo, actionAt: req.actionAt }));
 };
 export const unload = (req, res) => res.json(fleet.unload(req.user.driverId, req.isLate ? undefined : req.point));
-export const stopWork = (req, res) =>
-  res.status(201).json(cantContinue(req.user.driverId, { type: req.body?.type, point: req.point, actionAt: req.actionAt, isLate: req.isLate }, req.user.username));
+export const stopWork = (req, res) => {
+  const { type, note } = req.body ?? {};
+  res.status(201).json(away.cantContinue(req.user.driverId, { type, note, point: req.point, actionAt: req.actionAt, isLate: req.isLate }, req.user.username));
+};
 export const closeMyMessage = (req, res) => {
   closeMessage(req.user.driverId, req.params.number);
   res.json({ message: "The message was closed." });

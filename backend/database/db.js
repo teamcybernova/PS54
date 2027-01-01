@@ -305,6 +305,7 @@ addColumn("drivers", "shiftMinutes", `INTEGER NOT NULL DEFAULT ${DEFAULT_SHIFT_M
 addColumn("drivers", "shiftStartedAt", "TEXT");
 addColumn("drivers", "offDutyAt", "TEXT");
 addColumn("verifications", "truckId", "TEXT");
+addColumn("alerts", "assignAt", "TEXT"); // a driver is away: when their dustbins are assigned automatically
 addColumn("verifications", "removedL", "REAL NOT NULL DEFAULT 0"); // litres that this check added to the truck
 
 // Drivers who were on duty when the older version was stopped.

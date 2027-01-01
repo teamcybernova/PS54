@@ -9,7 +9,7 @@ after(stop);
 const boss = await loginAs("boss", "handler");
 await boss("PUT", "/fleet/drivers/D1", { username: "asha", password: PASSWORD });
 const D1 = await loginAs("asha");
-const duty = (isOnline) => D1("PUT", "/my/duty", { isOnline });
+const duty = (isOnline) => D1("PUT", "/my/duty", { isOnline, ...(!isOnline && { type: "shiftEnded" }) });
 const report = async (query = "") => (await boss("GET", `/reports${query}`)).data;
 const DEPOT = { latitude: 18.984, longitude: 72.843 };
 const place = async (id) => { const { latitude, longitude } = (await boss("GET", `/bins/${id}`)).data; return { latitude, longitude }; };

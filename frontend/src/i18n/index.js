@@ -49,7 +49,8 @@ reason reasonNote needsReason notInReview statusNote openInMaps legOf previousLe
 offDuty driverChecked alert_offDutyCollect
 handOver handoverOf whoGets staysWith whyReported assignNow offDutyAfter nobodyCanTake planChanged handedOver note_handoverIn note_handoverOut chooseOnline
 cantContinue cantContinueText stop_accident stop_health stop_other tellHandler toldHandler notToldYet alert_cantContinue callDriver noPhone liveMap lastSeen waitingHigh
-awayMessage connectionLost driverOffline nearestStop freeSpace pickDrivers`.split(/\s+/);
+awayMessage connectionLost driverOffline nearestStop freeSpace pickDrivers
+stop_fuel stop_shiftEnded offDutyWhy offDutyNote autoAssignIn autoAssignNow autoAssignLeft autoAssigned before after loadSum loadShare`.split(/\s+/);
 
 // In alphabetical order of the English name.
 export const LANGUAGES = [

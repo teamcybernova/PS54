@@ -1,7 +1,7 @@
 // Run: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lastSeen, onLiveMap, receiversFor, stopsToAssign } from "./fleet.js";
+import { lastSeen, onLiveMap, receiversFor, stopsToAssign, sumOf } from "./fleet.js";
 
 const driver = (id, isOnline) => ({ id, isOnline, lat: 19, lng: 72.8 });
 const bin = (id) => ({ id, latitude: 19, longitude: 72.8 });
@@ -40,4 +40,13 @@ test("who can get them: others on duty, closest first, with their free space; wi
   drivers[1].load = { limitL: 900, collectedL: 850, assignedL: 100 };
   const found = receiversFor({ drivers }, [stop("B1", 80, undefined, 19), stop("B2", 80, undefined, 19.19), stop("B3", 80, "Verifying", 19.1)], "D1");
   assert.deepEqual(found.map((item) => [item.driver.id, item.km.toFixed(1), item.freeL]), [["D2", "1.1", 0], ["D3", "10.0", 600], ["D4", "0.0", 600]]);
+});
+
+test("the sum of a load: the whole litres add up, and the share is of the usable capacity", () => {
+  assert.deepEqual(sumOf({ limitL: 1800, collectedL: 300.4, assignedL: 228.4, newL: 811.4 }), { a: 300, b: 229, c: 811, total: 1340, percent: 74, limitL: 1800 });
+  assert.deepEqual(sumOf({ limitL: 450, collectedL: 0, assignedL: 444 }), { a: 0, b: 444, c: 0, total: 444, percent: 99, limitL: 450 });
+  for (let n = 0; n < 200; n++) {
+    const { a, b, c, total } = sumOf({ limitL: 900, collectedL: n * 1.37, assignedL: n * 2.71, newL: n * 0.63 });
+    assert.ok(a + b + c === total && c >= 0 && b >= 0, String(n));
+  }
 });

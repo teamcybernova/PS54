@@ -109,7 +109,7 @@ export const markChecked = (number) => request(`/fleet/checks/${number}`, "POST"
 export const resetFleet = () => request("/fleet/reset", "POST");
 
 // For the driver's own screen. position can be null.
-export const setMyDuty = (isOnline, position) => request("/my/duty", "PUT", { isOnline, ...position });
+export const setMyDuty = (isOnline, position, why) => request("/my/duty", "PUT", { isOnline, ...position, ...why }); // why: { type, note } when going off
 export const saveMyPosition = (position) => request("/my/position", "PUT", position);
 export const collectStop = (id, details) => request(`/my/stops/${id}/collect`, "POST", details); // GPS position, confirmed, actionId, at
 export const reportProblem = (id, details) => request(`/my/stops/${id}/problem`, "POST", details);

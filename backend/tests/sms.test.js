@@ -25,7 +25,7 @@ await boss("PUT", "/fleet/drivers/D1", { username: "asha", password: PASSWORD })
 const D1 = await loginAs("asha");
 const messages = () => db.prepare("SELECT phone, text, status FROM smsMessages ORDER BY number").all().map((row) => ({ ...row }));
 const to = (phone) => messages().filter((row) => row.phone === phone);
-const duty = (isOnline) => D1("PUT", "/my/duty", { isOnline });
+const duty = (isOnline) => D1("PUT", "/my/duty", { isOnline, ...(!isOnline && { type: "shiftEnded" }) });
 
 beforeEach(async () => {
   await boss("POST", "/reset");

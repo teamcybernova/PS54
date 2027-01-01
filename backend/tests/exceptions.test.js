@@ -12,7 +12,7 @@ await boss("PUT", "/fleet/drivers/D2", { username: "ravi", password: PASSWORD })
 const D1 = await loginAs("asha");
 const D2 = await loginAs("ravi");
 
-const duty = (who, isOnline) => who("PUT", "/my/duty", { isOnline });
+const duty = (who, isOnline) => who("PUT", "/my/duty", { isOnline, ...(!isOnline && { type: "shiftEnded" }) });
 const fleet = async () => (await boss("GET", "/fleet")).data;
 const stopsOf = async (id) => (await fleet()).routes[id].stops.toSorted();
 const reason = async (binId) => (await fleet()).waiting.find((item) => item.binId === binId)?.reason;

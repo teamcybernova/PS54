@@ -16,7 +16,7 @@ const FULL = ["B003", "B004", "B005", "B011", "B014"]; // 76% or more in the sam
 
 beforeEach(() => boss("POST", "/reset"));
 
-const duty = (driver, isOnline, point) => driver("PUT", "/my/duty", { isOnline, ...point });
+const duty = (driver, isOnline, point) => driver("PUT", "/my/duty", { isOnline, ...(!isOnline && { type: "shiftEnded" }), ...point });
 const stops = async (driver) => (await driver("GET", "/my/route")).data.stops.map((bin) => bin.id).sort();
 const owners = () => Object.fromEntries(db.prepare("SELECT binId, driverId FROM assignments ORDER BY binId").all().map((row) => [row.binId, row.driverId]));
 const at = (id) => {

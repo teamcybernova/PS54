@@ -5,22 +5,21 @@ import Dialog from "../components/Dialog.jsx";
 import { PriorityLabel } from "../components/Labels.jsx";
 import * as api from "../services/api.js";
 import { useData } from "../services/DataContext.jsx";
-import { awayReason, waitingText } from "../services/reasons.js";
+import { awayReason, leftLines } from "../services/reasons.js";
 import { t, tp } from "../i18n/index.js";
 import CallDriver from "./CallDriver.jsx";
 import { useFleet } from "./FleetContext.jsx";
 import { awayAlerts, receiversFor, stopsToAssign } from "./fleet.js";
+import LoadChange from "./LoadChange.jsx";
 
 const MIN_REASON = 3;
-const WHY = { checked: "beingChecked", reported: "whyReported" };
-const whyText = (reason) => (WHY[reason] ? t(WHY[reason]) : waitingText({ reason }));
 
 export default function HandoverDialog({ driverId, onClose }) {
   const { bins, reviews, setToast, refresh } = useData();
   const { fleet } = useFleet();
   const openAlert = awayAlerts(reviews).find((item) => item.driverId === driverId);
   const [alert] = useState(openAlert); // the one that this window answers, if any
-  const [reason, setReason] = useState(alert ? awayReason(alert.details) : "");
+  const [reason, setReason] = useState(alert ? awayReason(alert.details).slice(0, 200) : "");
   const [picked, setPicked] = useState([]); // IDs of drivers
   const [plan, setPlan] = useState(null); // null: nobody is picked, or it is being worked out
   const [error, setError] = useState("");
@@ -33,10 +32,10 @@ export default function HandoverDialog({ driverId, onClose }) {
   const nameOf = (id) => fleet.drivers.find((item) => item.id === id)?.name ?? "";
   const isBack = alert && alert.number !== openAlert?.number;
 
-  // The driver came back while this window was open: there is nothing to assign any more.
+  // The driver came back while this window was open, or the time was up: there is nothing to assign any more.
   useEffect(() => {
     if (!isBack || busy) return;
-    if (driver?.isOnline) setToast({ text: `${driver.name}: ${t("dutyOn")}` });
+    if (driver) setToast({ text: `${driver.name}: ${t(driver.isOnline && !driver.isSilent ? "dutyOn" : "autoAssigned")}` });
     onClose();
   }, [isBack, busy]);
 
@@ -73,7 +72,7 @@ export default function HandoverDialog({ driverId, onClose }) {
   }
 
   const receiverOf = Object.fromEntries((plan?.moves ?? []).map((move) => [move.binId, nameOf(move.driverId)]));
-  const reasonOf = Object.fromEntries((plan?.stuck ?? []).map((item) => [item.binId, item.reason]));
+  const stuckOf = Object.fromEntries((plan?.stuck ?? []).map((item) => [item.binId, item]));
   const cannotMove = plan !== null && plan.moves.length === 0;
 
   if (!driver) return null; // deleted in the meantime
@@ -82,12 +81,12 @@ export default function HandoverDialog({ driverId, onClose }) {
       <form onSubmit={assign}>
         <ul className="handover-list" aria-live="polite">
           {stops.map((bin) => {
-            const why = bin.status === "Collection Required" ? reasonOf[bin.id] : "checked";
+            const why = bin.status === "Collection Required" ? stuckOf[bin.id] : { reason: "checked" };
             return (
               <li key={bin.id}>
                 <span><strong>{bin.id}</strong> {tp(bin.location)} · <span className="number">{bin.fillPercentage}%</span> <PriorityLabel priority={bin.priority} /></span>
                 {receiverOf[bin.id] && <span className="handover-to"><span aria-hidden="true">→</span> {receiverOf[bin.id]}</span>}
-                {why && <span className="cell-note">{t("staysWith", { name: driver.name })} · {whyText(why)}</span>}
+                {why && <span className="cell-note">{t("staysWith", { name: driver.name })}{leftLines(why, nameOf).map((line) => <small key={line} className="cell-note">{line}</small>)}</span>}
               </li>
             );
           })}
@@ -109,6 +108,7 @@ export default function HandoverDialog({ driverId, onClose }) {
                     </>
                   )}
                 </small>
+                {!other.isSilent && <LoadChange load={(chosen.includes(other.id) && plan?.loads[other.id]) || other.load} />}
               </span>
             </label>
           ))}

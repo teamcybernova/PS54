@@ -4,7 +4,7 @@
 import { db, inTransaction } from "../database/db.js";
 import { DEPOT, HEARTBEAT_LATE_SECONDS, SHIFT_BREAK_HOURS, UNLOAD_MINUTES } from "../config.js";
 import { AppError } from "../middleware/errorHandler.js";
-import { assignRoutesToOnlineDrivers, measure } from "./dispatch.js";
+import { assignRoutesToOnlineDrivers, assignTogether, explainLeft, fullestFirst, measure } from "./dispatch.js";
 import { checkedLoad, limitOf, truckOf } from "./loadService.js";
 import { getSpeeds, predictLevel } from "./predictionService.js";
 import { travel } from "./roadService.js";
@@ -51,14 +51,17 @@ function planned(driver) {
 }
 
 // Distances, times and loads for one plan. The same way is looked up only once.
-function planTools() {
+// predicted: with the level that a dustbin will probably have when the truck arrives. That is for waiting
+// dustbins, which another truck can still get later. Everything else uses the level that was measured, so
+// "collected + assigned + new" is what the handler sees, and the 10% of MAX_LOAD_SHARE is the reserve.
+function planTools({ predicted = false } = {}) {
   const ways = new Map();
   const way = (from, to) => {
     const key = `${from.latitude},${from.longitude}>${to.latitude},${to.longitude}`;
     if (!ways.has(key)) ways.set(key, travel(from, to));
     return ways.get(key);
   };
-  const speeds = getSpeeds();
+  const speeds = predicted ? getSpeeds() : {};
   return {
     end: DEPOT,
     distance: (from, to) => way(from, to).km,
@@ -73,7 +76,7 @@ function planWaiting(more) {
   const drivers = db.prepare("SELECT * FROM drivers WHERE isOnline = 1 ORDER BY id").all();
   const current = Object.fromEntries(drivers.map(({ id }) => [id, stopsOf(id).filter(isActive)]));
   const avoid = Object.fromEntries(db.prepare("SELECT binId, driverId FROM releasedStops").all().map((row) => [row.binId, row.driverId]));
-  return { drivers, ...assignRoutesToOnlineDrivers(drivers.map(planned), waitingBins(), { ...planTools(), current, avoid, ...more }) };
+  return { drivers, ...assignRoutesToOnlineDrivers(drivers.map(planned), waitingBins(), { ...planTools({ predicted: true }), current, avoid, ...more }) };
 }
 
 // Gives every waiting dustbin to a driver who is online and has space and time for it.
@@ -95,12 +98,13 @@ export function explainWaiting() {
   return { waiting, nextTrips: later };
 }
 
+const round = (value) => Math.round(value * 10) / 10;
+
 // For the capacity bar: litres, stops and minutes of a driver's shift.
 export function describeLoad(driver) {
   const truck = truckOf(driver.id);
   const plan = planned(driver);
   const trip = measure(stopsOf(driver.id).filter(isActive), { start: { latitude: driver.lat, longitude: driver.lng }, compaction: plan.compaction }, planTools());
-  const round = (value) => Math.round(value * 10) / 10;
   const collectedL = round(truck?.collectedL ?? 0);
   const elapsed = driver.shiftMinutes - plan.minutesLeft;
   return {
@@ -191,14 +195,28 @@ export function giveStop(bin, driver) {
   });
 }
 
-// Who of these drivers has space and time for these stops, the most urgent stop first. Changes nothing.
-// Returns the new routes, takers: { binId: driverId }, and the reasons for the stops that nobody can take.
-export function planHandTo(drivers, bins) {
+// Who of these drivers has space and time for these stops, the fullest first. Changes nothing.
+// together: as few drivers as possible. Otherwise they share the stops by distance.
+// Returns the new routes, takers: { binId: driverId }, left: { binId: { reason, drivers } } with the exact
+// reasons, and loads: { driverId: the load before, with newL and stops for what is added }.
+export function planHandTo(drivers, bins, { together = false } = {}) {
+  const tools = { ...planTools(), order: fullestFirst };
+  const receivers = drivers.map(planned);
   const current = Object.fromEntries(drivers.map(({ id }) => [id, stopsOf(id).filter(isActive)]));
-  const { routes, reasons } = assignRoutesToOnlineDrivers(drivers.map(planned), bins, { ...planTools(), current });
-  const moving = new Set(bins.map((bin) => bin.id));
+  const { routes } = (together ? assignTogether : assignRoutesToOnlineDrivers)(receivers, bins, { ...tools, current });
+  const moving = new Map(bins.map((bin) => [bin.id, bin]));
   const takers = Object.fromEntries(Object.entries(routes).flatMap(([id, binIds]) => binIds.filter((binId) => moving.has(binId)).map((binId) => [binId, id])));
-  return { routes, takers, reasons };
+
+  const mine = (id) => bins.filter((bin) => takers[bin.id] === id);
+  const binOf = (binId, id) => moving.get(binId) ?? current[id].find((bin) => bin.id === binId);
+  const after = Object.fromEntries(drivers.map(({ id }) => [id, routes[id]?.map((binId) => binOf(binId, id)) ?? current[id]]));
+  const left = Object.fromEntries(bins.filter((bin) => !takers[bin.id]).map((bin) => [bin.id, explainLeft(receivers, after, bin, tools)]));
+  const loads = Object.fromEntries(drivers.map((driver, index) => {
+    const { capacityL, limitL, collectedL, assignedL } = describeLoad(driver);
+    const newL = mine(driver.id).reduce((sum, bin) => sum + tools.loadOf(bin, 0) / receivers[index].compaction, 0);
+    return [driver.id, { capacityL, limitL, collectedL, assignedL, newL: round(newL), stops: mine(driver.id).length }];
+  }));
+  return { routes, takers, left, loads };
 }
 
 // Does what planHandTo found, in the same transaction.

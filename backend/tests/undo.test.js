@@ -13,7 +13,7 @@ for (const id of ["D1", "D2"]) {
 const { D1, D2 } = drivers;
 beforeEach(() => boss("POST", "/reset"));
 
-const duty = (driver, isOnline) => driver("PUT", "/my/duty", { isOnline });
+const duty = (driver, isOnline) => driver("PUT", "/my/duty", { isOnline, ...(!isOnline && { type: "shiftEnded" }) });
 const collect = (driver, id, body = {}) => driver("POST", `/my/stops/${id}/collect`, body);
 const undo = (driver, id) => driver("POST", `/my/stops/${id}/undo`);
 const route = async (driver) => (await driver("GET", "/my/route")).data;

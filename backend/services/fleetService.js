@@ -6,7 +6,7 @@ import { AppError } from "../middleware/errorHandler.js";
 import { logDecision } from "./decisionLog.js";
 import { nearestArea } from "./dispatch.js";
 import { addAlert } from "./alertService.js";
-import { noticeAway } from "./awayService.js";
+import { noticeAway, restartCountdown } from "./awayService.js";
 import { forgetLostStops, messagesOf } from "./messageService.js";
 import { problemsOf } from "./problemService.js";
 import { getAllBins, getBin } from "./binService.js";
@@ -379,6 +379,7 @@ export function releaseStop(binId) {
   const driverId = ownerOf(bin.id) ?? fail(409, undefined, `No driver has dustbin ${bin.id}.`);
   if (openCheck(bin.id)) fail(409, "beingChecked", "This stop is already being checked.");
   releaseStops(driverId, [bin.id]);
+  restartCountdown(driverId);
 }
 
 // Stops that are being checked stay: the driver has probably emptied them already.
@@ -390,7 +391,9 @@ export function moveStop(binId, driverId) {
   const bin = getBin(binId);
   const driver = getDriver(String(driverId ?? ""));
   if (!driver.isOnline) fail(409, undefined, "Choose a driver who is on duty.");
+  const from = ownerOf(bin.id);
   giveStop(bin, driver);
+  if (from !== null && from !== driver.id) restartCountdown(from);
 }
 
 // The handler looked at a collection that was confirmed from far away.

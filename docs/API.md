@@ -44,7 +44,7 @@ The login is a cookie named `session` (HttpOnly, SameSite=Strict, 12 hours). Pro
 | DELETE | `/fleet/drivers/:id` | Delete a driver and their login. Their stops are shared out again. Refused (409, `driverChecked`) while one of their stops is being checked |
 | PUT | `/fleet/drivers/:id/duty` | `{ "isOnline": true }` |
 | POST | `/fleet/drivers/:id/release` | Release all stops of a driver |
-| POST | `/fleet/drivers/:id/handover/plan` | Who would get the pending stops of this driver: `{ "driverIds": ["D2", "D3"] }`, one or more drivers on duty. Answers `moves` (`binId`, `driverId`) and `stuck` (`binId`, `reason`). Changes nothing. 409 `chooseOnline` if one of them is not on duty |
+| POST | `/fleet/drivers/:id/handover/plan` | Who would get the pending stops of this driver: `{ "driverIds": ["D2", "D3"] }`, one or more drivers on duty. Answers `moves` (`binId`, `driverId`), `stuck` (`binId`, `reason`, and for each driver in `drivers` the `reason` with `needL` and `freeL` or `missingMin`) and `loads` (for each driver `capacityL`, `limitL`, `collectedL`, `assignedL`, `newL`, `stops`). Changes nothing. 409 `chooseOnline` if one of them is not on duty |
 | POST | `/fleet/drivers/:id/handover` | Do it: the same `driverIds`, a `reason` and `plan`, for example `{ "B003": "D2" }`, exactly as `moves` said. Optional `alert`: the number of the alert that this answers. 409 `planChanged` if the plan is no longer true or that alert is closed, 409 `nobodyCanTake` if nothing can move. The driver goes off duty |
 | POST | `/fleet/stops/:binId/release` | Release one stop. Refused (409, `beingChecked`) while it is being checked |
 | PUT | `/fleet/stops/:binId` | `{ "driverId": "D2" }`. Give a full dustbin to a driver who is online |
@@ -54,7 +54,7 @@ The login is a cookie named `session` (HttpOnly, SameSite=Strict, 12 hours). Pro
 | POST | `/bins/:id/sensor/key` | New device key. The old one stops working |
 | POST | `/bins/:id/simulate-empty` | Demo: empty a simulated dustbin to a level |
 | POST | `/bins/:id/end-hold` | End a hold after a reported problem |
-| GET | `/reviews` | Everything to decide: `verifications`, `problems`, `reports`, `alerts`, and the decision `log` |
+| GET | `/reviews` | Everything to decide: `verifications`, `problems`, `reports`, `alerts`, and the decision `log`. An alert of the kind `driverAway` has `assignAt` and `msLeft` (until the automatic assignment), and in `details` the `cause`, the driver's `type` and `note`, and after a try `left`: what could not move, like `stuck` above. `autoAssigned` has the `loads` of the drivers who got something |
 | POST | `/reviews/:number` | `{ "approve": true, "reason": "Called the driver" }`, or false. Only for a stop in review: 409 `notInReview` while the sensor is checking. Without a reason of 3 to 200 characters: 400 `needsReason` |
 | POST | `/problems/:number` | `{ "decision" }`: keep, release, hold, full or releaseAll |
 | POST | `/citizen-reports/:number` | `{ "decision" }`: collect or done |
@@ -70,13 +70,13 @@ The driver always comes from the login, so nobody can ask for another driver's r
 | Method | Address | What it does |
 |---|---|---|
 | GET | `/my/route` | Own details, stops in visit order, planned later trips (`laterTrips`), finished stops, depot and time to the next update |
-| PUT | `/my/duty` | `{ "isOnline": true }`, with `latitude` and `longitude` if known |
+| PUT | `/my/duty` | `{ "isOnline": true }`, with `latitude` and `longitude` if known. Going off duty needs a reason: `{ "isOnline": false, "type": "fuel" }`, `breakdown`, `accident`, `health`, `shiftEnded`, or `other` with a `note` of 3 to 200 characters |
 | PUT | `/my/position` | `{ "latitude", "longitude" }` from the device |
 | POST | `/my/stops/:binId/collect` | Mark an own stop as collected. Send `latitude` and `longitude` if known. Only on duty: otherwise 409 with `"code": "offDuty"`. For a saved action, the time `at` must be from the time on duty |
 | POST | `/my/stops/:binId/undo` | Undo that, within `undoSeconds` from the answer of `collect`. Later, or if the dustbin has changed since: 409 with `"code": "undoTooLate"` |
 | POST | `/my/stops/:binId/problem` | `{ "type", "photo" }`. `type`: blocked, damaged, truckFull or breakdown. `photo` is optional: base64, JPEG, PNG or WebP, up to 1 MB |
 | POST | `/my/messages/:number/seen` | Close one of the own `messages` from `/my/route` |
-| POST | `/my/cant-continue` | `{ "type": "breakdown" }`, `accident`, `health` or `other`. The driver goes off duty and the handler is told. Can be sent later with `actionId` and `at` |
+| POST | `/my/cant-continue` | `{ "type": "breakdown" }`, with the same types and `note` as `/my/duty`. The driver goes off duty and the handler is told. Can be sent later with `actionId` and `at` |
 | POST | `/my/unload` | The truck is empty. Counts at once if GPS is at the depot, otherwise the handler confirms |
 
 `collect` starts the check by sensor and GPS: the stop becomes `Verifying`. It never answers "collected" by itself.

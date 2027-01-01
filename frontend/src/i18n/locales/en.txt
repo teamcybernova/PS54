@@ -427,3 +427,15 @@ Driver offline
 To the nearest stop: {x}
 Free space: {x}
 Choose one or more drivers.
+No fuel
+Shift ended
+Why are you going off duty?
+Describe the reason (3 to 200 characters)
+Automatic assignment in {x}
+Assigning automatically…
+These dustbins could not be assigned automatically. It is tried again until a driver can take them.
+Assigned automatically
+Before
+After
+In the truck {a} + assigned {b} + new {c} = {d} litres
+{x}% of the usable {y} litres

@@ -12,7 +12,7 @@ await boss("PUT", "/fleet/drivers/D2", { username: "ravi", password: PASSWORD })
 const D1 = await loginAs("asha");
 const D2 = await loginAs("ravi");
 
-const duty = (who, isOnline) => who("PUT", "/my/duty", { isOnline });
+const duty = (who, isOnline) => who("PUT", "/my/duty", { isOnline, ...(!isOnline && { type: "shiftEnded" }) });
 const collect = (who, id, body = {}) => who("POST", `/my/stops/${id}/collect`, body);
 const late = (minutes) => ({ actionId: randomUUID(), at: ago(minutes), confirmed: true });
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
