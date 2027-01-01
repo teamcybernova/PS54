@@ -7,7 +7,7 @@ import { AppError } from "../middleware/errorHandler.js";
 import { assignRoutesToOnlineDrivers, assignTogether, canTake, explainLeft, fullestFirst, measure } from "./dispatch.js";
 import { HELD, isHeld } from "./flagService.js";
 import { checkedLoad, limitOf, trucksFor, truckOf, typesOf } from "./loadService.js";
-import { getSpeeds, predictLevel } from "./predictionService.js";
+import { predictLevel, speedOf } from "./predictionService.js";
 import { travel } from "./roadService.js";
 import { withOverdue } from "./overdueService.js";
 import { tellDriver } from "./smsService.js";
@@ -64,12 +64,16 @@ function planTools({ predicted = false } = {}) {
     if (!ways.has(key)) ways.set(key, travel(from, to));
     return ways.get(key);
   };
-  const speeds = predicted ? getSpeeds() : {};
+  const speeds = new Map(); // the same dustbin is looked at many times in one plan
+  const speed = (id) => {
+    if (!speeds.has(id)) speeds.set(id, predicted ? speedOf(id) ?? 0 : 0);
+    return speeds.get(id);
+  };
   return {
     end: DEPOT,
     distance: (from, to) => way(from, to).km,
     minutes: (from, to) => way(from, to).minutes,
-    loadOf: (bin, minutes) => (bin.sizeL * predictLevel(bin, minutes, speeds)) / 100,
+    loadOf: (bin, minutes) => (bin.sizeL * predictLevel(bin, minutes, speed(bin.id))) / 100,
     stopMinutes: getSetting("stopMinutes"),
     unloadMinutes: UNLOAD_MINUTES,
   };

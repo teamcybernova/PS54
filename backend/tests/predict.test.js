@@ -2,7 +2,7 @@
 import { test, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { db, loginAs, stop } from "./helpers.js";
-const { predictLevel } = await import("../services/predictionService.js");
+const { measureRises, predictLevel, speedOf } = await import("../services/predictionService.js");
 
 after(stop);
 const boss = await loginAs("boss", "handler");
@@ -74,4 +74,19 @@ test("the level at arrival is never more than 100, and stays the same without a 
   assert.equal(predictLevel(await bin(), 15), 75);
   assert.equal(predictLevel(await bin(), 500), 100);
   assert.equal(predictLevel(await bin("B001"), 500), 25);
+});
+
+// The speed is kept and worked out again only now and then. It must stay close to what the whole history says.
+test("a long history: nearly the same as counting everything again, and a new dustbin with an old name starts anew", async () => {
+  const all = () => { const row = measureRises(new Date(Date.now() - 24 * 60 * MINUTE).toISOString()).find(({ binId }) => binId === "B008"); return row.rise / row.minutes; };
+  const add = db.prepare("INSERT INTO readings (binId, level, source, at) VALUES ('B008', ?, 'simulated', ?)");
+  for (let i = 0; i < 600; i++) {
+    add.run((i * (i < 300 ? 1 : 3)) % 90, new Date(now - (600 - i) * MINUTE).toISOString());
+    if (i > 20 && i % 7 === 0) assert.ok(Math.abs(speedOf("B008") - all()) <= 0.12 * all(), `after ${i}`);
+  }
+  db.exec("DELETE FROM readings");
+  readings([10, 15, 20, 25, 30, 40]);
+  assert.equal(Math.round(speedOf("B008") * 60), 36);
+  db.exec("DELETE FROM readings");
+  assert.equal(speedOf("B008"), undefined);
 });

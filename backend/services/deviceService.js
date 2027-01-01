@@ -98,7 +98,8 @@ export function saveMeasurement(key, distanceCm, address) {
   const answer = inTransaction(() => {
     const { binId } = device;
     const level = distanceCm === null ? null : levelOf(distanceCm, device);
-    const usual = db.prepare("SELECT level FROM readings WHERE binId = ? AND source = 'sensor' AND accepted = 1 AND at >= ? ORDER BY number DESC LIMIT 1").get(binId, device.createdAt);
+    // "+at": without the index on the time. Going back from the newest number finds it at once.
+    const usual = db.prepare("SELECT level FROM readings WHERE binId = ? AND source = 'sensor' AND accepted = 1 AND +at >= ? ORDER BY number DESC LIMIT 1").get(binId, device.createdAt);
     db.prepare("UPDATE devices SET lastContactAt = ? WHERE binId = ?").run(now(), binId);
 
     const refuse = (reason) => {

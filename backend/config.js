@@ -120,6 +120,9 @@ export const PREDICT_MIN_STEPS = 4; // with less than this: "Not enough data"
 export const PREDICT_MIN_MINUTES = 10;
 export const PREDICT_MAX_GAP_MINUTES = 90;
 export const PREDICT_PICKUP_DROP = 5; // a bigger fall than this is a pickup, not noise
+// The speed is worked out again when the history has grown by this share, or after this time.
+export const PREDICT_GROWTH = 0.05;
+export const PREDICT_KEEP_MINUTES = 60;
 
 // MUCH FASTER THAN USUAL: what is needed before two rates are compared
 export const FAST_USUAL_STEPS = 10;

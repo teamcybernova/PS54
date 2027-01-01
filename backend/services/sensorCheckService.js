@@ -99,8 +99,8 @@ function noteFast(old, level) {
        AND createdAt >= COALESCE((SELECT MAX(collectedAt) FROM collections WHERE binId = :id), ''))`
   ).get({ id: old.id, since, day: ago(24 * 60) });
   if (isKnown) return;
-  const found = compareSpeed(old.id, since);
-  if (!found || found.rise < getSetting("fastMinRise") || found.times < getSetting("fastFactor")) return;
+  const found = compareSpeed(old.id, since, getSetting("fastMinRise"));
+  if (!found || found.times < getSetting("fastFactor")) return;
   raiseFlag(old.id, "fast", { level, levelBefore: Math.round((level - found.rise) * 10) / 10, readingNumber: lastLevel(old.id).number, times: Math.min(99, Math.round(found.times * 10) / 10) });
 }
 

@@ -141,6 +141,7 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS readingsOfBin ON readings (binId, number);
   CREATE INDEX IF NOT EXISTS readingsByTime ON readings (at);
+  CREATE INDEX IF NOT EXISTS readingsOfBinByTime ON readings (binId, at);
 
   -- Answers of the road server, so the same question is asked only once.
   CREATE TABLE IF NOT EXISTS roadLegs (
