@@ -208,3 +208,5 @@ export const DEPOT = {
   latitude: 18.984,
   longitude: 72.843,
 };
+// Where trucks are emptied. The first one is the usual one. GPS at any of them confirms an unloading.
+export const DUMP_SITES = [DEPOT];

@@ -1,6 +1,6 @@
 // Trucks, drivers, duty and what a driver does with a stop.
 import { db, inTransaction } from "../database/db.js";
-import { DEPOT, GPS_FRESH_MINUTES, UNDO_SECONDS, UNDO_EXTRA_SECONDS, WASTE_TYPES } from "../config.js";
+import { GPS_FRESH_MINUTES, UNDO_SECONDS, UNDO_EXTRA_SECONDS, WASTE_TYPES } from "../config.js";
 import { distanceKm } from "../../frontend/src/services/collectionOrder.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { logDecision } from "./decisionLog.js";
@@ -13,6 +13,7 @@ import { problemsOf } from "./problemService.js";
 import { getAllBins, getBin } from "./binService.js";
 import { cancelCheck, checksOf, openCheck, startCheck } from "./verificationService.js";
 import { getSetting } from "./settingsService.js";
+import { saveUnload, siteAt } from "./unloadService.js";
 import { askUnload, emptyTruck, truckOf, typesOf } from "./loadService.js";
 import {
   assignWaitingBins, completedOf, describeLoad, explainWaiting, forgetReleased, giveStop, mustAccept, mustStillFit, newShift, ownerOf,
@@ -128,8 +129,10 @@ export function editTruck(id, changes) {
   });
 }
 
-function logUnloaded(truck, driverId, actor) {
+function logUnloaded(truck, driverId, actor, site) {
+  const at = new Date().toISOString();
   const litres = emptyTruck(truck, actor !== "gps");
+  saveUnload(truck, driverId, { at, litres, site, confirmedBy: actor });
   logDecision({ driverId, result: "unloaded", actor, details: { plate: truck.plate, litres } });
   assignWaitingBins(); // the next trip
 }
@@ -140,10 +143,14 @@ export function unload(driverId, point) {
     const truck = truckOf(driverId) ?? fail(409, "needsTruck", "Assign a truck first.");
     if (point) savePosition(driverId, point);
     const driver = getDriver(driverId);
-    const isAtDepot = driver.gpsLive && distanceKm({ latitude: driver.lat, longitude: driver.lng }, DEPOT) * 1000 <= getSetting("gpsMetres");
-    if (isAtDepot) logUnloaded(truck, driverId, "gps");
-    else askUnload(truck.id);
-    return { unloaded: isAtDepot };
+    const site = driver.gpsLive ? siteAt({ latitude: driver.lat, longitude: driver.lng }, getSetting("gpsMetres")) : undefined;
+    if (site) logUnloaded(truck, driverId, "gps", site);
+    else if (!truck.unloadAskedAt) {
+      askUnload(truck.id);
+      const { unloadAskedAt: at, unloadAskedL: litres } = truckOf(driverId);
+      saveUnload(truck, driverId, { at, litres });
+    }
+    return { unloaded: Boolean(site) };
   });
 }
 

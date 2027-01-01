@@ -1,6 +1,7 @@
 // What is in each truck, and what each driver may still take.
 import { db } from "../database/db.js";
 import { MAX_LOAD_SHARE, NOISE_POINTS } from "../config.js";
+import { addToUnload } from "./unloadService.js";
 
 const now = () => new Date().toISOString();
 const round = (litres) => Math.round(litres * 10) / 10;
@@ -47,6 +48,7 @@ export function addRemoved(check, level) {
   const added = (sizeL * points) / 100 / truck.compaction - check.removedL;
   if (added <= 0) return;
   db.prepare("UPDATE verifications SET removedL = removedL + ? WHERE number = ?").run(added, check.number);
+  addToUnload(truck.id, check, added);
   // Collected before the truck was emptied: that waste is already at the depot.
   if (truck.unloadedAt && check.startedAt <= truck.unloadedAt) return;
   const isBeforeAsked = truck.unloadAskedAt && check.startedAt <= truck.unloadAskedAt;

@@ -1,4 +1,5 @@
-// The savings estimate and the summary of one day. Other buttons show the saved shift checklists.
+// The savings estimate and the summary of one day. Other buttons show the dumping site
+// log and the saved shift checklists.
 import { useEffect, useState } from "react";
 import { CircleCheck, CircleDashed, CircleX, Clock } from "lucide-react";
 import LimitsForm from "../components/LimitsForm.jsx";
@@ -7,6 +8,7 @@ import * as api from "../services/api.js";
 import { useData } from "../services/DataContext.jsx";
 import { formatTime } from "../services/format.js";
 import { ChecklistHistory } from "../fleet/Checklists.jsx";
+import DumpLog from "../fleet/DumpLog.jsx";
 import { t, tp } from "../i18n/index.js";
 
 const PERIODS = [7, 30, 90];
@@ -112,7 +114,7 @@ function Summary() {
   );
 }
 
-const VIEWS = { reports: Summary, checklist: ChecklistHistory };
+const VIEWS = { reports: Summary, dumpLog: DumpLog, checklist: ChecklistHistory };
 
 export default function ReportsPage() {
   const [view, setView] = useState("reports");

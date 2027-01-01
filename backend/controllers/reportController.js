@@ -1,5 +1,6 @@
 import { AppError } from "../middleware/errorHandler.js";
 import { getDay, getSavings } from "../services/reportService.js";
+import { getUnloads } from "../services/unloadService.js";
 import { getHotspots } from "../services/hotspotService.js";
 import { getImpact } from "../services/impactService.js";
 import { getSms } from "../services/smsService.js";
@@ -19,4 +20,5 @@ export const hotspots = (req, res) => {
   if (![7, 30].includes(days)) throw new AppError(400, "days must be 7 or 30.");
   res.json(getHotspots(days));
 };
+export const unloads = (req, res) => res.json(getUnloads(req.query));
 export const sms = (req, res) => res.json(getSms());

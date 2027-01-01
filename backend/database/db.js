@@ -194,6 +194,19 @@ db.exec(`
     reason         TEXT,
     usedAt         TEXT -- when the driver went on duty with it
   );
+  -- The dumping site log. The names are kept as they were.
+  CREATE TABLE IF NOT EXISTS unloads (
+    number         INTEGER PRIMARY KEY AUTOINCREMENT,
+    truckId        TEXT REFERENCES trucks (id) ON DELETE SET NULL,
+    plate          TEXT NOT NULL,
+    driverName     TEXT,
+    site           TEXT NOT NULL,
+    types          TEXT NOT NULL, -- JSON: { type of waste: litres }
+    litres         REAL NOT NULL, -- an estimate from the levels of the dustbins
+    at             TEXT NOT NULL,
+    confirmedAt    TEXT, -- NULL: the handler must confirm
+    confirmedBy    TEXT  -- gps, or the handler's username
+  );
   CREATE TABLE IF NOT EXISTS citizenReports (
     number         INTEGER PRIMARY KEY AUTOINCREMENT,
     binId          TEXT NOT NULL REFERENCES bins (id) ON DELETE CASCADE,
@@ -424,7 +437,7 @@ export function loadSampleFleet() {
     const marks = (list) => list.map(() => "?").join(", ");
     const ids = (list) => list.map(([id]) => id);
     db.exec("UPDATE bins SET status = 'Collection Required' WHERE status IN ('Verifying', 'Partly collected'); DELETE FROM verifications; DELETE FROM problems; DELETE FROM alerts; UPDATE bins SET onHold = 0, wanted = 0;");
-    db.exec("DELETE FROM assignments; DELETE FROM releasedStops; DELETE FROM completedStops; DELETE FROM dutyPeriods; DELETE FROM driverMessages; DELETE FROM shiftChecks; UPDATE drivers SET assignedTruckId = NULL;");
+    db.exec("DELETE FROM assignments; DELETE FROM releasedStops; DELETE FROM completedStops; DELETE FROM dutyPeriods; DELETE FROM driverMessages; DELETE FROM shiftChecks; DELETE FROM unloads; UPDATE drivers SET assignedTruckId = NULL;");
     db.prepare(`DELETE FROM drivers WHERE id NOT IN (${marks(sampleDrivers)})`).run(...ids(sampleDrivers));
     db.exec("DELETE FROM trucks");
     for (const truck of sampleTrucks) db.prepare("INSERT INTO trucks (id, plate, type, capacityL) VALUES (?, ?, ?, ?)").run(...truck);

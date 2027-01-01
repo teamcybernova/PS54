@@ -559,3 +559,17 @@ No truck on duty accepts this type: {x}.
 Trucks that accept it: {x}
 No truck in the fleet accepts it. Change this on the fleet page.
 All types of waste
+Dumping site log
+Dumping site
+Estimated volume
+Confirmed by
+Not confirmed yet
+Confirmed
+From
+To
+All trucks
+All drivers
+All sites
+Unloadings: {n}. Estimated total: {x} litres.
+No unloading matches these filters.
+Unknown

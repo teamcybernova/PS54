@@ -259,3 +259,9 @@ progress::-moz-progress-bar { background: var(--teal); }
 
 /* Waste types */
 .accepts legend { margin-bottom: 6px; font-weight: 600; }
+
+/* Dumping site log */
+.dump-filters { justify-content: flex-start; }
+.dump-filters label { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-weight: 600; }
+.type-line { display: block; }
+@media (max-width: 720px) { .dump-filters > * { flex: 1 1 100%; } .dump-filters label input { flex: 1; } }
