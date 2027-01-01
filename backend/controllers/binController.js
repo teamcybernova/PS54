@@ -3,15 +3,17 @@ import * as bins from "../services/binService.js";
 import { simulateEmptying } from "../services/verificationService.js";
 import { describePrediction, getSpeeds } from "../services/predictionService.js";
 import { withOverdue } from "../services/overdueService.js";
+import { flagsByBin } from "../services/flagService.js";
 import { endHold } from "../services/problemService.js";
 import { describeSensor } from "../services/deviceService.js";
 
 // What the website shows about a dustbin besides its own record.
-const describe = (bin, speeds) => ({ ...withOverdue(bin), sensor: describeSensor(bin.id), ...describePrediction(bin, speeds ?? getSpeeds()) });
+const describe = (bin, speeds = getSpeeds(), flags = flagsByBin()) =>
+  ({ ...withOverdue(bin), sensor: describeSensor(bin.id), ...describePrediction(bin, speeds), flags: flags[bin.id] ?? [] });
 
 export const list = (req, res) => {
-  const speeds = getSpeeds();
-  res.json(bins.getAllBins(req.query).map((bin) => describe(bin, speeds)));
+  const [speeds, flags] = [getSpeeds(), flagsByBin()];
+  res.json(bins.getAllBins(req.query).map((bin) => describe(bin, speeds, flags)));
 };
 export const getOne = (req, res) => res.json(describe(bins.getBin(req.params.id)));
 export const create = (req, res) => res.status(201).json(describe(bins.createBin(req.cleanBody)));

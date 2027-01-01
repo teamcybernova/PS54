@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ArrowDown, ArrowUp, ArrowUpDown, Eye, Pencil, Plus, QrCode, Search, SearchX, Trash2 } from "lucide-react";
 import BinForm from "../components/BinForm.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
+import { FlagLabels, isNotYetFull } from "../components/SensorFlags.jsx";
 import { OverdueLabel, PriorityLabel, SensorState, StatusLabel } from "../components/Labels.jsx";
 import { Empty } from "../components/States.jsx";
 import { formatTime, fullText } from "../services/format.js";
@@ -137,9 +138,9 @@ export default function Bins() {
                       <small className="cell-note">{t("fullAt")}: {fullText(bin)}</small>
                     </span>
                   </td>
-                  <td data-label={t("priority")}><span><PriorityLabel priority={bin.priority} /> <OverdueLabel bin={bin} /></span></td>
+                  <td data-label={t("priority")}><span><PriorityLabel priority={bin.priority} /> <OverdueLabel bin={bin} /> <FlagLabels bin={bin} /></span></td>
                   <td data-label={t("distance")} className="number">{t("km", { x: bin.distance.toFixed(1) })}</td>
-                  <td data-label={t("status")}><StatusLabel status={bin.status} /></td>
+                  <td data-label={t("status")}><span><StatusLabel status={bin.status} />{isNotYetFull(bin) && <small className="cell-note">{t("notYetFull")}</small>}</span></td>
                   <td data-label={t("lastUpdated")}>{formatTime(bin.lastUpdated)}</td>
                   <td className="actions">
                     <Link className="icon-button" to={`/bins/${bin.id}`} aria-label={`${t("view")} ${bin.id}`} title={t("view")}><Eye size={18} /></Link>

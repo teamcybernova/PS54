@@ -1,6 +1,6 @@
 // When will each dustbin be full? The average rise of the last hours, from the reading history.
 import { db } from "../database/db.js";
-import { PREDICT_HOURS, PREDICT_MIN_STEPS, PREDICT_MIN_MINUTES, PREDICT_MAX_GAP_MINUTES, PREDICT_PICKUP_DROP } from "../config.js";
+import { PREDICT_HOURS, PREDICT_MIN_STEPS, PREDICT_MIN_MINUTES, PREDICT_MAX_GAP_MINUTES, PREDICT_PICKUP_DROP, FAST_USUAL_STEPS, FAST_USUAL_MINUTES, FAST_MIN_STEPS } from "../config.js";
 
 // One step is the time between two readings that follow each other. Left out are:
 // a fall of more than PREDICT_PICKUP_DROP points (a pickup), steps that began at 100% (it cannot
@@ -24,6 +24,32 @@ export function getSpeeds() {
   return Object.fromEntries(rows
     .filter(({ steps, rise, minutes }) => steps >= PREDICT_MIN_STEPS && minutes >= PREDICT_MIN_MINUTES - 0.01 && rise > 0)
     .map(({ binId, rise, minutes }) => [binId, rise / minutes]));
+}
+
+// How much faster this dustbin fills since a time than before it: { rise, times }, or null without enough data.
+// A real sensor: points per minute. A simulated one: points per update, because the handler can change the
+// time between two updates, and that is not a faster dustbin.
+const halves = db.prepare(`
+  WITH steps AS (
+    SELECT at, source, level - LAG(level) OVER w AS rise, LAG(level) OVER w AS before, LAG(source) OVER w AS sourceBefore,
+           (julianday(at) - julianday(LAG(at) OVER w)) * 1440 AS minutes
+    FROM readings WHERE binId = :id AND accepted = 1 AND at >= :from
+    WINDOW w AS (ORDER BY number)
+  )
+  SELECT at >= :since AS isNew, COUNT(*) AS steps, SUM(rise) AS rise, SUM(minutes) AS minutes FROM steps
+  WHERE source = :source AND sourceBefore = :source AND rise >= :drop AND before < 100 AND minutes > 0 AND minutes <= :gap
+    AND (source = 'sensor' OR rise > 0)
+  GROUP BY isNew`);
+
+export function compareSpeed(binId, since) {
+  const source = db.prepare("SELECT 1 FROM devices WHERE binId = ?").get(binId) ? "sensor" : "simulated";
+  const from = new Date(Date.parse(since) - PREDICT_HOURS * 3_600_000).toISOString();
+  const rows = halves.all({ id: binId, from, since, source, drop: -PREDICT_PICKUP_DROP, gap: PREDICT_MAX_GAP_MINUTES });
+  const [usual, recent] = [0, 1].map((isNew) => rows.find((row) => row.isNew === isNew));
+  if (!usual || !recent || usual.steps < FAST_USUAL_STEPS || recent.steps < FAST_MIN_STEPS) return null;
+  if (source === "sensor" && (usual.minutes < FAST_USUAL_MINUTES || recent.minutes < PREDICT_MIN_MINUTES)) return null;
+  const speed = ({ rise, steps, minutes }) => Math.max(0, rise) / (source === "sensor" ? minutes : steps);
+  return { rise: recent.rise, times: speed(recent) / speed(usual) }; // Infinity: it never filled before
 }
 
 // fullAt is null when there is not enough data.

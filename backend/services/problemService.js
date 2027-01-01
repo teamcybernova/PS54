@@ -6,6 +6,7 @@ import { getBin } from "./binService.js";
 import { logDecision } from "./decisionLog.js";
 import { setDuty } from "./fleetService.js";
 import { limitOf, truckOf } from "./loadService.js";
+import { lastLevel } from "./readingService.js";
 import { savePhoto } from "./photoService.js";
 
 export const PROBLEM_TYPES = ["blocked", "damaged", "truckFull", "breakdown"];
@@ -21,8 +22,10 @@ export function reportProblem(driverId, binId, { type, photo, actionAt }) {
     if (ownerOf(bin.id) !== driverId) throw new AppError(403, "This dustbin is not on your route.", undefined, "notYourStop");
     if (bin.status !== "Collection Required") throw new AppError(409, "This stop is already being checked.", undefined, "beingChecked");
     if (db.prepare(`SELECT 1 ${OPEN} AND problems.binId = ?`).get(bin.id)) throw new AppError(409, "This stop was already reported.", undefined, "alreadyReported");
-    const { lastInsertRowid } = db.prepare("INSERT INTO problems (binId, driverId, type, photoId, actionAt, createdAt) VALUES (?, ?, ?, ?, ?, ?)")
-      .run(bin.id, driverId, type, savePhoto(photo), actionAt, new Date().toISOString());
+    const reading = lastLevel(bin.id); // what the sensor says now, for the handler to compare
+    const { lastInsertRowid } = db.prepare(
+      "INSERT INTO problems (binId, driverId, type, photoId, actionAt, createdAt, readingNumber, readingLevel, readingAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    ).run(bin.id, driverId, type, savePhoto(photo), actionAt, new Date().toISOString(), reading?.number ?? null, reading?.level ?? null, reading?.at ?? null);
     return { number: Number(lastInsertRowid), binId: bin.id, type };
   });
 }

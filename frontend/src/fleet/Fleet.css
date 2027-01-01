@@ -16,6 +16,8 @@
 .no-login { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-top: 4px; }
 .badge { display: inline-block; padding: 1px 10px; border: 1px solid var(--edge); border-radius: 99px; background: var(--white); color: var(--soft); font-size: 14px; font-weight: 600; white-space: nowrap; }
 .badge svg { vertical-align: -2px; }
+.badge.flag { max-width: 220px; margin-top: 4px; border-radius: 14px; white-space: normal; text-align: start; }
+.card-table .badge.flag { max-width: 160px; }
 .badge.alert { border-color: var(--coral); color: var(--coral); }
 .cell-note { display: block; color: var(--soft); font-size: 14px; line-height: 1.35; }
 .cell-note svg { vertical-align: -2px; }

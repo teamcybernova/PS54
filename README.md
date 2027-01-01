@@ -111,7 +111,7 @@ To change the limits, edit `PRIORITY_THRESHOLDS` in `backend/config.js` and rest
 
 The status changes by itself when the fill level changes:
 
-- At 76% or more it becomes **Collection Required**. This limit is `COLLECTION_REQUIRED_AT` in `config.js`.
+- When a sensor says 76% or more for 2 minutes, it becomes **Collection Required**. The time is on the **Settings** page, the 76% is `COLLECTION_REQUIRED_AT` in `config.js`. A level from **Add waste now** counts at once.
 - When a collected bin starts filling again, it goes back to **Pending**.
 
 The handler can choose **Pending** or **Collection Required**, but cannot mark a bin as collected. Only a driver can do that, and the sensor checks it first (see below).
@@ -123,6 +123,20 @@ Collection is also detected automatically for bins that no driver has. When a le
 The backend acts as a sensor in every bin. Every 3 minutes each bin reports a level 0 to 25% higher, up to 100%, and a countdown on screen shows when. Nobody has to press anything. While no driver is on duty, a simulated truck also empties up to 3 of the fullest waiting bins (`TRUCK_BINS_PER_UPDATE`), and the sensor detects it. A dustbin with a real sensor is never changed by the simulator.
 
 The handler changes the time on the **Settings** page, from 1 to 60 minutes. It is saved in the database and the countdown starts again at once, without a restart. Other open screens follow within 10 seconds. `SENSOR_MAX_RISE` in `backend/config.js` sets how much waste is added.
+
+### Strange readings
+
+| What the sensor says | What happens |
+|---|---|
+| More than 25 points higher in one step, for example 20% to 100% | **Suspect.** The old level stays. 2 more readings that agree (within 10 points) confirm it, a normal reading clears it, or the handler decides |
+| Still full after a verified or approved collection, or full again in one step within 30 minutes of it | **Clean or check the sensor.** Ends with a reading below 76%, or when the handler presses **Sensor cleaned or repaired** or **Reading is right** |
+| At least 3 times faster than in the 24 hours before, and at least 30 points within 30 minutes | **Filling much faster than usual.** Only a question for the handler |
+
+No driver gets a dustbin with a Suspect reading, or with a full sensor that must be cleaned, until it is settled. A dustbin that fills fast is still collected. A stop that a driver already has stays with that driver, unless the handler says that the reading is wrong.
+
+A citizen's report and a driver's problem (with the photo) keep the sensor level of that moment. On **To decide** the handler compares them and presses **Reading is right** or **Reading is wrong**. "Wrong" means that the sensor must be checked. Every answer is in the decision log.
+
+All seven limits are on the **Settings** page under **Strange sensor readings**. The simulator adds up to 25% in one step, so a Suspect limit below 25 also marks simulated dustbins. A fall works as before: one more reading confirms it. The rules are in `backend/services/sensorCheckService.js`.
 
 ### Map and route
 
@@ -214,7 +228,7 @@ Browsers allow location only on `localhost` or an `https` address, so a phone th
 
 ## 4. Test every feature
 
-Automatic tests: run `npm test` in the `backend` folder (API, roles, sensor checks, capacity, handover, reports, SMS) and in the `frontend` folder (route, saved actions, languages). They use a temporary database, so your data is safe.
+Automatic tests: run `npm test` in the `backend` folder (API, roles, sensor checks, strange readings, capacity, handover, reports, SMS) and in the `frontend` folder (route, saved actions, languages). They use a temporary database, so your data is safe.
 
 By hand:
 
@@ -233,7 +247,8 @@ By hand:
 13. **Sensor check:** as the driver press **Mark as collected**: the stop becomes Verifying. As the handler open **To decide** and press **Demo: empty to ...%** beside it. The result comes after about a minute. Without GPS, or too far away, the handler decides there.
 14. **Truck space:** give a truck a small volume on Fleet & Duty. Its driver gets fewer stops, and the waiting bins say why.
 15. **Citizen report:** open `/report/B001` in a private window and send a report. It appears on **To decide**.
-16. **Backend off:** stop the backend. A red message appears within 10 seconds. Start it and press "Try again".
+16. **Strange reading:** open a simulated dustbin with a low level and press **Demo: sensor jumps to 100%**. It is marked **Suspect reading** and no driver gets it. Decide on **To decide**, or wait for the next update, which clears it.
+17. **Backend off:** stop the backend. A red message appears within 10 seconds. Start it and press "Try again".
 
 "Reset fleet data" on the Settings page restores only the trucks and drivers. "Reset sample data" in the side menu puts the first 15 bins and the sample trucks and drivers back. Use it before a demo. The logins of the handler and the sample drivers stay; drivers you added are deleted with their logins.
 
@@ -256,7 +271,7 @@ By hand:
 
 ## 6. What is done and what is not
 
-**Done:** driver and handler logins, shared fleet with locked stops, adjustable sensor time, dashboard, dustbin table (search, filter, sort, add, edit, delete, view), priority calculation, collection status, simulation, charts, collection history, map with road routes, a real ESP32 sensor, collections checked by sensor and GPS, truck capacity and trips, handover, offline actions, reports, QR codes, SMS, error messages, phone and tablet layouts, API tests.
+**Done:** driver and handler logins, shared fleet with locked stops, adjustable sensor time, dashboard, dustbin table (search, filter, sort, add, edit, delete, view), priority calculation, collection status, simulation, charts, collection history, map with road routes, a real ESP32 sensor, checks for strange readings, collections checked by sensor and GPS, truck capacity and trips, handover, offline actions, reports, QR codes, SMS, error messages, phone and tablet layouts, API tests.
 
 **Not done:**
 

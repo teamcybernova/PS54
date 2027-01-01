@@ -5,10 +5,11 @@ import { db, inTransaction } from "../database/db.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { getBin, updateBin } from "./binService.js";
 import { addReading } from "./readingService.js";
+import { checkLevel } from "./sensorCheckService.js";
 import { runChecks } from "./verificationService.js";
 import { withinLimit } from "./limitService.js";
 import {
-  SENSOR_MIN_CM, SENSOR_MAX_CM, SENSOR_MIN_RANGE_CM, SENSOR_TOLERANCE_CM, SENSOR_JUMP, SENSOR_CONFIRM_WITHIN,
+  SENSOR_MIN_CM, SENSOR_MAX_CM, SENSOR_MIN_RANGE_CM, SENSOR_TOLERANCE_CM,
   SENSOR_OFFLINE_MINUTES, INGEST_MIN_SECONDS, INGEST_WRONG_KEYS,
 } from "../config.js";
 
@@ -97,7 +98,6 @@ export function saveMeasurement(key, distanceCm, address) {
   const answer = inTransaction(() => {
     const { binId } = device;
     const level = distanceCm === null ? null : levelOf(distanceCm, device);
-    const last = db.prepare("SELECT number, level, reason FROM readings WHERE binId = ? AND source = 'sensor' ORDER BY number DESC LIMIT 1").get(binId);
     const usual = db.prepare("SELECT level FROM readings WHERE binId = ? AND source = 'sensor' AND accepted = 1 AND at >= ? ORDER BY number DESC LIMIT 1").get(binId, device.createdAt);
     db.prepare("UPDATE devices SET lastContactAt = ? WHERE binId = ?").run(now(), binId);
 
@@ -108,15 +108,10 @@ export function saveMeasurement(key, distanceCm, address) {
     if (distanceCm === null) return refuse("noEcho");
     if (level === null) return refuse("outOfRange");
 
-    // One strange level can be a hand or a bag in front of the sensor. Only when the next reading
-    // says the same is it a real change, for example an emptied dustbin.
-    if (usual && Math.abs(level - usual.level) > SENSOR_JUMP) {
-      const confirmed = last.reason === "jump" && Math.abs(level - last.level) <= SENSOR_CONFIRM_WITHIN;
-      if (!confirmed) return refuse("jump");
-      db.prepare("UPDATE readings SET accepted = 1, reason = NULL WHERE number = ?").run(last.number);
-    }
+    const { accepted, since } = checkLevel(getBin(binId), level, "sensor", { usual: usual?.level ?? null, distanceCm });
+    if (!accepted) return { accepted, reason: "jump", level };
     db.prepare("UPDATE devices SET lastReadingAt = ? WHERE binId = ?").run(now(), binId);
-    updateBin(binId, { fillPercentage: level }, { source: "sensor", distanceCm });
+    updateBin(binId, { fillPercentage: level }, { source: "sensor", distanceCm, since });
     return { accepted: true, level };
   });
   runChecks(); // this may be the third reading that a stop waits for

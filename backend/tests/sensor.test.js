@@ -3,6 +3,7 @@ import { test, after, beforeEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import { db, loginAs, send, stop } from "./helpers.js";
 const { runSensorUpdate } = await import("../services/sensorService.js");
+const { confirmFull } = await import("../services/sensorCheckService.js");
 
 after(stop);
 const boss = await loginAs("boss", "handler");
@@ -30,6 +31,9 @@ test("the distances give the fill level", async () => {
   assert.equal((await measure(65)).level, 55);
   assert.equal((await bin()).priority, "Medium");
   await measure(45); await measure(30); // a higher level in steps
+  assert.equal((await bin()).status, "Pending"); // not high for long enough yet
+  mock.timers.tick(2 * 60_000);
+  confirmFull();
   assert.equal((await bin()).status, "Collection Required");
   await measure(15); // closer than "full" is still 100%
   assert.equal((await bin()).fillPercentage, 100);

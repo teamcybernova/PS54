@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Check, CircleCheck, Hourglass, X } from "lucide-react";
 import DecisionDialog from "../components/DecisionDialog.jsx";
 import EmptyingButtons from "../components/EmptyingButtons.jsx";
+import { ReadingAnswer, readingFacts, SensorFlags } from "../components/SensorFlags.jsx";
 import { Empty } from "../components/States.jsx";
 import * as api from "../services/api.js";
 import { useData } from "../services/DataContext.jsx";
@@ -93,7 +94,7 @@ function Problems() {
       <h2>{t("cantCollect")}</h2>
       <ul className="review-list">
         {problems.map((problem) => (
-          <ReviewItem key={problem.number} title={binTitle(problem)} photoId={problem.photoId} facts={[t(`problem_${problem.type}`), `${problem.fillPercentage}%`, formatTime(problem.actionAt)]}>
+          <ReviewItem key={problem.number} title={binTitle(problem)} photoId={problem.photoId} facts={[t(`problem_${problem.type}`), t("levelNow", { x: problem.fillPercentage }), ...readingFacts(problem), formatTime(problem.actionAt)]}>
             {CHOICES[problem.type].map((decision, index) => (
               <button
                 key={decision} className={index === 0 ? "button primary" : "button"} aria-label={`${t(`do_${decision}`)}: ${problem.binId}`}
@@ -102,6 +103,7 @@ function Problems() {
                 {t(`do_${decision}`)}
               </button>
             ))}
+            <ReadingAnswer kind="problems" item={problem} />
           </ReviewItem>
         ))}
       </ul>
@@ -149,12 +151,13 @@ function CitizenReports() {
         {reports.map((report) => (
           <ReviewItem
             key={report.number} title={binTitle(report)} photoId={report.photoId}
-            facts={[t(`report_${report.kind}`), t("reportedTimes", { n: report.count }), t("levelNow", { x: report.fillPercentage }), formatTime(report.lastAt)]}
+            facts={[t(`report_${report.kind}`), t("reportedTimes", { n: report.count }), t("levelNow", { x: report.fillPercentage }), ...readingFacts(report), formatTime(report.lastAt)]}
           >
             {["Pending", "Collected"].includes(report.status) && (
               <button className="button primary" aria-label={`${t("do_collect")}: ${report.binId}`} onClick={() => decide(report, "collect")}>{t("do_collect")}</button>
             )}
             <button className="button" aria-label={`${t("do_done")}: ${report.binId}`} onClick={() => decide(report, "done")}><Check size={17} aria-hidden="true" /> {t("do_done")}</button>
+            <ReadingAnswer kind="citizen-reports" item={report} />
           </ReviewItem>
         ))}
       </ul>
@@ -212,7 +215,7 @@ function DecisionLog() {
                       {row.note && <small className="cell-note">{t("reason")}: <bdi>{row.note}</bdi></small>}
                     </span>
                   </td>
-                  <td data-label={t("decidedBy")}>{{ sensor: t("sensor"), system: "CivicLoop", gps: "GPS" }[row.actor] ?? row.actor}</td>
+                  <td data-label={t("decidedBy")}>{{ sensor: t("sensor"), system: "CivicLoop", gps: "GPS", handler: t("roleHandler") }[row.actor] ?? row.actor}</td>
                 </tr>
               ))}
             </tbody>
@@ -231,6 +234,7 @@ export default function ReviewsPage() {
       <header className="page-header"><h1>{t("reviews")}</h1></header>
       {nothing && <section className="panel"><Empty Icon={CircleCheck} text={t("nothingToDecide")} /></section>}
       <Alerts />
+      <SensorFlags Item={ReviewItem} />
       <Problems />
       <CitizenReports />
       <Verifications />

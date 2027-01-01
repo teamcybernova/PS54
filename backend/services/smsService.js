@@ -3,6 +3,7 @@
 // collection, so nobody gets the same news twice.
 import { db, inTransaction } from "../database/db.js";
 import { OVERFLOW_AT, SMS, SMS_MAX_TRIES } from "../config.js";
+import { HELD } from "./flagService.js";
 import { createLog } from "./sms/log.js";
 import { createTwilio } from "./sms/twilio.js";
 import { getSetting } from "./settingsService.js";
@@ -56,10 +57,10 @@ export function tellHandlersAway({ name, phone }, pending, { cause, type, note }
   }
 }
 
-// Called by the clock.
+// Called by the clock. Not about a level that is Suspect, or that was not high for long enough yet.
 export function noticeOverflow() {
   if (!getSetting("handlerPhones")) return;
-  const bins = db.prepare("SELECT * FROM bins WHERE fillPercentage >= ? AND status IN ('Collection Required', 'Pending')").all(OVERFLOW_AT);
+  const bins = db.prepare(`SELECT * FROM bins WHERE fillPercentage >= ? AND (status = 'Collection Required' OR status = 'Pending' AND fullSince IS NULL) AND id NOT IN ${HELD}`).all(OVERFLOW_AT);
   inTransaction(() => bins.forEach((bin) => tellHandlers(bin, `${bin.fillPercentage}% full`)));
 }
 

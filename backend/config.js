@@ -56,8 +56,8 @@ export const SENSOR_MIN_CM = 2;
 export const SENSOR_MAX_CM = 400;
 export const SENSOR_MIN_RANGE_CM = 10; // "empty" and "full" must differ by at least this much
 export const SENSOR_TOLERANCE_CM = 10; // farther than "empty" by more than this is ignored
-// A level that differs more than SENSOR_JUMP from the last one counts only when the next
-// reading is within SENSOR_CONFIRM_WITHIN of it.
+// A level that is lower than the last one by more than SENSOR_JUMP counts only when the next reading is
+// within SENSOR_CONFIRM_WITHIN of it. For a higher level see suspectJump in SETTINGS.
 export const SENSOR_JUMP = 25;
 export const SENSOR_CONFIRM_WITHIN = 10;
 export const SENSOR_OFFLINE_MINUTES = 3;
@@ -91,6 +91,14 @@ export const SETTINGS = {
   // The address of the website for the QR codes, for example https://waste.example.org
   publicUrl: { type: "text", value: "", max: 200, pattern: /^https?:\/\/[^\s/]+$/ },
   verifyMinutes: { value: 5, min: 1, max: 60, whole: true },  // no result after this: the handler decides
+  // Strange readings (services/sensorCheckService.js)
+  suspectJump: { value: 25, min: 5, max: 100 },     // a rise of more points than this in one step is Suspect
+  suspectReadings: { value: 2, min: 1, max: 10, whole: true }, // so many more readings that agree confirm it
+  fullMinutes: { value: 2, min: 0, max: 120 },       // high for this long: it counts as full
+  cleanMinutes: { value: 30, min: 1, max: 1440 },    // full again in one step so soon after a collection: clean the sensor
+  fastFactor: { value: 3, min: 1.5, max: 50 },       // so many times the usual rate is much faster
+  fastMinutes: { value: 30, min: 10, max: 240, whole: true }, // the time that is compared with the day before
+  fastMinRise: { value: 30, min: 5, max: 100 },      // with a smaller rise in that time nobody is asked
 };
 
 // ROADS (services/roadService.js). An empty OSRM_URL means: only straight lines.
@@ -107,6 +115,11 @@ export const PREDICT_MIN_STEPS = 4; // with less than this: "Not enough data"
 export const PREDICT_MIN_MINUTES = 10;
 export const PREDICT_MAX_GAP_MINUTES = 90;
 export const PREDICT_PICKUP_DROP = 5; // a bigger fall than this is a pickup, not noise
+
+// MUCH FASTER THAN USUAL: what is needed before two rates are compared
+export const FAST_USUAL_STEPS = 10;
+export const FAST_USUAL_MINUTES = 60; // only for a real sensor
+export const FAST_MIN_STEPS = 3;
 
 // CONNECTION LOST: the app of a driver on duty calls every 10 seconds. After this long without a call
 // the driver gets no new stops, and the handler gets an alert if dustbins are pending.

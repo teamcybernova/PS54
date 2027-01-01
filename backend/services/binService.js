@@ -3,6 +3,9 @@ import { db, inTransaction } from "../database/db.js";
 import { assignWaitingBins, completeStop, mustStillFit, ownerOf, unlock } from "./assignmentService.js";
 import { calculatePriority } from "./priorityService.js";
 import { addReading } from "./readingService.js";
+import { closeFlag, openFlag } from "./flagService.js";
+import { checkLevel, noteLevel } from "./sensorCheckService.js";
+import { getSetting } from "./settingsService.js";
 import { COLLECTION_REQUIRED_AT, DEFAULT_BIN_LITRES, PICKUP_MIN_DROP, PICKUP_MAX_LEFT } from "../config.js";
 import { AppError } from "../middleware/errorHandler.js";
 
@@ -53,7 +56,8 @@ export function createBin(input) {
 }
 
 // details: { source, distanceCm } of a reading, { distanceM, collectedFrom } of a driver's collection,
-// { verdict: true }: verificationService.js decided about a stop.
+// { verdict: true }: verificationService.js decided about a stop. { since }: when the level was first seen.
+// { isWritten: true }: the handler believes a reading that is already in the history.
 export function updateBin(id, changes, details) {
   return inTransaction(() => {
     const bin = changeBin(id, changes, details);
@@ -66,7 +70,7 @@ const BEING_CHECKED = ["Verifying", "Partly collected"]; // locked, until the se
 
 // Every change to a bin goes through here, so the priority, the timestamp
 // and the driver's route can never be forgotten.
-function changeBin(id, changes, { source = "manual", distanceCm, verdict, collectedFrom, ...stop } = {}) {
+function changeBin(id, changes, { source = "manual", distanceCm, verdict, collectedFrom, since, isWritten, ...stop } = {}) {
   const old = getBin(id);
   if (isReal(old.id) && source !== "sensor" && "fillPercentage" in changes) {
     throw new AppError(409, `Dustbin ${old.id} has a real sensor. Only the sensor can change its level.`, undefined, "realSensor");
@@ -79,23 +83,32 @@ function changeBin(id, changes, { source = "manual", distanceCm, verdict, collec
   const bin = { ...old, ...changes, id: old.id };
 
   bin.priority = calculatePriority(bin.fillPercentage);
-  if (!changes.status) {
-    // A bin on a driver's route stays there until somebody says it was collected.
-    bin.status = driverId ? old.status : statusAfterFillChange(old, bin.fillPercentage, source);
-  }
   bin.lastUpdated = new Date().toISOString();
+  // For a sensor, full means: high for some time. The clock (confirmFull) looks again later.
+  const isHigh = !changes.status && bin.fillPercentage >= COLLECTION_REQUIRED_AT;
+  const fullSince = !isHigh || (!old.fullSince && bin.fillPercentage === old.fillPercentage) ? null : old.fullSince ?? since ?? bin.lastUpdated;
+  if (!changes.status) {
+    const isSure = !["sensor", "simulated"].includes(source) || isWritten || (fullSince !== null && Date.now() - Date.parse(fullSince) >= getSetting("fullMinutes") * 60_000);
+    // A bin on a driver's route stays there until somebody says it was collected.
+    bin.status = driverId ? old.status : statusAfterFillChange(old, bin.fillPercentage, source, isSure);
+  }
 
   const { id: binId, location, latitude, longitude, fillPercentage, priority, status, lastUpdated, sizeL } = bin;
   db.prepare(
     `UPDATE bins SET location = :location, latitude = :latitude, longitude = :longitude,
        fillPercentage = :fillPercentage, priority = :priority, status = :status,
-       lastUpdated = :lastUpdated, sizeL = :sizeL,
+       lastUpdated = :lastUpdated, sizeL = :sizeL, fullSince = :fullSince,
        highSince = CASE WHEN :priority = 'High' THEN COALESCE(highSince, :lastUpdated) END,
        onHold = CASE WHEN :status = 'Collection Required' THEN onHold ELSE 0 END,
        wanted = CASE WHEN :status IN ('Pending', 'Collected') THEN 0 WHEN :isWanted THEN 1 ELSE wanted END
      WHERE id = :binId`
-  ).run({ binId, location, latitude, longitude, fillPercentage, priority, status, lastUpdated, sizeL, isWanted: changes.status === "Collection Required" && !verdict ? 1 : 0 });
-  if ("fillPercentage" in changes) addReading(binId, bin.fillPercentage, source, { distanceCm });
+  ).run({ binId, location, latitude, longitude, fillPercentage, priority, status, lastUpdated, sizeL, fullSince, isWanted: changes.status === "Collection Required" && !verdict ? 1 : 0 });
+  if ("fillPercentage" in changes && !isWritten) addReading(binId, bin.fillPercentage, source, { distanceCm });
+  if (source === "manual") {
+    // The handler says what is in it, or sends a driver. That answers the question about the reading.
+    const isAnswer = !verdict && (bin.fillPercentage !== old.fillPercentage || (bin.status !== old.status && bin.status === "Collection Required"));
+    if (isAnswer) for (const kind of ["jump", "cleaning"]) closeFlag(openFlag(binId, kind), "checked", "handler");
+  } else if ("fillPercentage" in changes && !isWritten) noteLevel(old, bin.fillPercentage, source);
 
   if (driverId && bin.sizeL > old.sizeL) mustStillFit(driverId);
 
@@ -125,7 +138,10 @@ export function simulateAll(min = 3, max = 15, source = "demo") {
     const changed = getAllBins().map((bin) => {
       if (isReal(bin.id) || bin.status === "Verifying") return bin; // see reportForChecks
       const added = Math.min(100 - bin.fillPercentage, min + Math.floor(Math.random() * (max - min + 1)));
-      if (added > 0) return changeBin(bin.id, { fillPercentage: bin.fillPercentage + added }, { source });
+      const level = bin.fillPercentage + added;
+      const { accepted, since } = source === "simulated" ? checkLevel(bin, level, source) : { accepted: true };
+      if (!accepted) return bin;
+      if (added > 0) return changeBin(bin.id, { fillPercentage: level }, { source, since });
       addReading(bin.id, bin.fillPercentage, source); // nothing new, but the sensor did report
       return bin;
     });
@@ -135,12 +151,14 @@ export function simulateAll(min = 3, max = 15, source = "demo") {
 }
 
 // Chooses the status when the fill level changes and nobody picked one.
-function statusAfterFillChange({ status: oldStatus, fillPercentage: oldFill, wanted, onHold }, newFill, source) {
+// isSure: it was high for long enough.
+function statusAfterFillChange({ status: oldStatus, fillPercentage: oldFill, wanted, onHold }, newFill, source, isSure = true) {
   if (newFill === oldFill) return oldStatus;
   // A sensor that sees a sudden drop to nearly empty: somebody picked the waste up.
   // A level that was typed in proves nothing.
   if (source !== "manual" && newFill <= PICKUP_MAX_LEFT && oldFill - newFill >= PICKUP_MIN_DROP) return "Collected";
-  if (newFill >= COLLECTION_REQUIRED_AT || wanted || onHold) return "Collection Required";
+  if (wanted || onHold) return "Collection Required";
+  if (newFill >= COLLECTION_REQUIRED_AT) return isSure || oldStatus === "Collection Required" ? "Collection Required" : "Pending";
   if (oldStatus === "Collected" && newFill < oldFill) return "Collected";
   return "Pending";
 }

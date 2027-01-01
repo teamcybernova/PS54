@@ -8,6 +8,7 @@ import { describeSensor } from "./deviceService.js";
 import { checkReason, logDecision, getDecisions } from "./decisionLog.js";
 import { addRemoved, truckOf } from "./loadService.js";
 import { addReading } from "./readingService.js";
+import { checkLevel } from "./sensorCheckService.js";
 import { getSetting } from "./settingsService.js";
 import { judge } from "./verificationRules.js";
 
@@ -121,10 +122,13 @@ export function cancelCheck(number, driverId, actor) {
   return Boolean(check);
 }
 
-// Demo control: the simulated dustbin is emptied down to this level, as if somebody tipped it out.
+// Demo control: the simulated sensor says this level, for example because somebody emptied the dustbin.
 export function simulateEmptying(binId, level = 5) {
   if (typeof level !== "number" || !(level >= 0 && level <= 100)) throw new AppError(400, "level must be a number from 0 to 100.");
-  const bin = updateBin(binId, { fillPercentage: level }, { source: "simulated" });
+  const bin = getBin(binId);
+  // More waste in one step is a sudden jump, as from a real sensor.
+  const { accepted, since } = isReal(bin.id) ? { accepted: true } : checkLevel(bin, level, "simulated");
+  if (accepted) updateBin(bin.id, { fillPercentage: level }, { source: "simulated", since });
   runChecks();
   return getBin(bin.id);
 }

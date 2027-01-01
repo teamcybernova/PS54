@@ -5,6 +5,7 @@ import { db, inTransaction } from "../database/db.js";
 import { DEPOT, HEARTBEAT_LATE_SECONDS, SHIFT_BREAK_HOURS, UNLOAD_MINUTES } from "../config.js";
 import { AppError } from "../middleware/errorHandler.js";
 import { assignRoutesToOnlineDrivers, assignTogether, explainLeft, fullestFirst, measure } from "./dispatch.js";
+import { HELD, isHeld } from "./flagService.js";
 import { checkedLoad, limitOf, truckOf } from "./loadService.js";
 import { getSpeeds, predictLevel } from "./predictionService.js";
 import { travel } from "./roadService.js";
@@ -22,8 +23,9 @@ export const stopsOf = (driverId) =>
 export const completedOf = (driverId) =>
   db.prepare("SELECT binId FROM completedStops WHERE driverId = ? AND thisTrip = 1 ORDER BY number").all(driverId).map((row) => row.binId);
 
+// Without the ones whose reading is Suspect: more readings or the handler must confirm it first.
 const waitingBins = () =>
-  db.prepare("SELECT * FROM bins WHERE status = 'Collection Required' AND onHold = 0 AND id NOT IN (SELECT binId FROM assignments)").all().map(withOverdue);
+  db.prepare(`SELECT * FROM bins WHERE status = 'Collection Required' AND onHold = 0 AND id NOT IN (SELECT binId FROM assignments) AND id NOT IN ${HELD}`).all().map(withOverdue);
 
 // ---- Planning. Every assignment goes through these limits, in the same transaction. ----
 
@@ -84,7 +86,7 @@ function planWaiting(more) {
 export function assignWaitingBins() {
   inTransaction(() => {
     if (waitingBins().length === 0) return;
-    const extra = db.prepare("SELECT * FROM bins WHERE status = 'Pending' AND priority = 'Medium' AND id NOT IN (SELECT binId FROM assignments)").all();
+    const extra = db.prepare(`SELECT * FROM bins WHERE status = 'Pending' AND priority = 'Medium' AND id NOT IN (SELECT binId FROM assignments) AND id NOT IN ${HELD}`).all();
     const { routes } = planWaiting({ extra, topUpKm: getSetting("topUpKm") });
     for (const [driverId, binIds] of Object.entries(routes)) saveRoute(driverId, binIds);
   });
@@ -94,7 +96,8 @@ export function assignWaitingBins() {
 export function explainWaiting() {
   const { reasons, later } = planWaiting();
   const held = db.prepare("SELECT id FROM bins WHERE status = 'Collection Required' AND onHold = 1").all().map(({ id }) => ({ binId: id, reason: "onHold" }));
-  const waiting = [...Object.entries(reasons).map(([binId, why]) => ({ binId, ...why })), ...held];
+  const suspect = db.prepare(`SELECT id FROM bins WHERE status = 'Collection Required' AND onHold = 0 AND id IN ${HELD} AND id NOT IN (SELECT binId FROM assignments)`).all();
+  const waiting = [...Object.entries(reasons).map(([binId, why]) => ({ binId, ...why })), ...held, ...suspect.map(({ id }) => ({ binId: id, reason: "suspect" }))];
   return { waiting, nextTrips: later };
 }
 
@@ -187,6 +190,7 @@ export function giveStop(bin, driver) {
     if (bin.status !== "Collection Required") throw new AppError(409, `Dustbin ${bin.id} does not need collection.`);
     if (ownerOf(bin.id) === driver.id) return;
     if (bin.onHold) throw new AppError(409, "This dustbin is on hold.", undefined, "onHold");
+    if (isHeld(bin.id) && !ownerOf(bin.id)) throw new AppError(409, "Decide about the reading of this dustbin first.", undefined, "notSent");
     unlock(bin.id);
     const current = { [driver.id]: stopsOf(driver.id).filter(isActive) };
     const { routes, reasons } = assignRoutesToOnlineDrivers([planned(driver)], [bin], { ...planTools(), current });

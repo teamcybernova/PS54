@@ -4,9 +4,10 @@ import { assignExpired } from "./handoverService.js";
 import { noticeOverdue } from "./reportService.js";
 import { noticeOverflow, sendWaitingSms } from "./smsService.js";
 import { loadLegs } from "./roadService.js";
+import { confirmFull } from "./sensorCheckService.js";
 import { reportForChecks, runChecks } from "./verificationService.js";
 
-const jobs = [reportForChecks, runChecks, noticeAway, assignExpired, noticeOverdue, noticeOverflow, () => sendWaitingSms(), loadLegs];
+const jobs = [reportForChecks, runChecks, confirmFull, noticeAway, assignExpired, noticeOverdue, noticeOverflow, () => sendWaitingSms(), loadLegs];
 
 // A job may be async. If one fails, the others still run, and it is tried again next time.
 export function tick() {

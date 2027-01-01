@@ -5,6 +5,7 @@ import { AppError } from "../middleware/errorHandler.js";
 import { getBin, updateBin } from "./binService.js";
 import { logDecision } from "./decisionLog.js";
 import { withinLimit } from "./limitService.js";
+import { lastLevel } from "./readingService.js";
 import { savePhoto } from "./photoService.js";
 import { tellHandlers } from "./smsService.js";
 
@@ -22,12 +23,19 @@ export function reportBin(address, id, { kind, photo, website }) {
 
   inTransaction(() => {
     // Several people report the same thing: one entry that counts them.
+    const reading = lastLevel(bin.id); // what the sensor says now, for the handler to compare
+    const link = [reading?.number ?? null, reading?.level ?? null, reading?.at ?? null];
     const open = db.prepare("SELECT * FROM citizenReports WHERE binId = ? AND kind = ? AND decision IS NULL").get(bin.id, kind);
     if (open) {
       const photoId = open.photoId ?? savePhoto(photo);
-      db.prepare("UPDATE citizenReports SET count = count + 1, lastAt = ?, photoId = ? WHERE number = ?").run(now(), photoId, open.number);
+      // Compared with a new reading, the handler has to answer again.
+      db.prepare(
+        `UPDATE citizenReports SET count = count + 1, lastAt = ?, photoId = ?, readingAnswer = CASE WHEN readingNumber IS ? THEN readingAnswer END,
+           readingNumber = ?, readingLevel = ?, readingAt = ? WHERE number = ?`
+      ).run(now(), photoId, link[0], ...link, open.number);
     } else {
-      db.prepare("INSERT INTO citizenReports (binId, kind, photoId, createdAt, lastAt) VALUES (?, ?, ?, ?, ?)").run(bin.id, kind, savePhoto(photo), now(), now());
+      db.prepare("INSERT INTO citizenReports (binId, kind, photoId, createdAt, lastAt, readingNumber, readingLevel, readingAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+        .run(bin.id, kind, savePhoto(photo), now(), now(), ...link);
     }
     if (kind === "overflow") tellHandlers(bin, "reported by a citizen");
   });

@@ -439,3 +439,27 @@ Before
 After
 In the truck {a} + assigned {b} + new {c} = {d} litres
 {x}% of the usable {y} litres
+Suspect reading
+Filling much faster than usual
+Clean or check the sensor
+{x} times its usual rate
+Still full after a collection
+No driver is sent until more readings or you confirm it.
+Reading is right
+Reading is wrong
+Sensor cleaned or repaired
+Sensor at that time: {x}%
+High, but not for long enough to count as full
+Demo: sensor jumps to {x}%
+Later readings were normal
+Confirmed by more readings
+Sensor readings to check
+Strange sensor readings
+No driver is sent to a dustbin with a Suspect reading.
+Suspect: a rise of more than this in one step (points)
+Readings that must agree to confirm it
+Full: high for this long (minutes)
+Clean the sensor: full again this soon after a collection (minutes)
+Much faster: times the usual rate
+Much faster: time that is compared (minutes)
+Much faster: smallest rise (points)

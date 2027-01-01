@@ -49,6 +49,11 @@ export default function SettingsPage() {
 
         <LimitsForm title={t("checkRules")} note={t("checkRulesNote")} names={["verifiedMax", "partlyMax", "minDrop", "gpsMetres", "verifyMinutes"]} />
 
+        <LimitsForm
+          title={t("sensorRules")} note={t("sensorRulesNote")}
+          names={["suspectJump", "suspectReadings", "fullMinutes", "cleanMinutes", "fastFactor", "fastMinutes", "fastMinRise"]}
+        />
+
         <LimitsForm title={t("planRules")} note={t("planRulesNote")} names={["topUpKm", "stopMinutes", "overdueMinutes"]} />
 
         <SmsPanel />

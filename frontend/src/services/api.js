@@ -6,7 +6,7 @@ import { t } from "../i18n/index.js";
 const IN_APP = ["wrongLogin", "tooManyTries", "loginNeeded", "notYourStop", "badUsername", "badPassword", "usernameUsed", "undoTooLate",
   "realSensor", "badDistances", "beingChecked", "alreadyDecided",
   "loadLimit", "stopLimit", "shiftLimit", "needsVolume", "badCompaction",
-  "alreadyReported", "onHold", "silent", "badPhoto",
+  "alreadyReported", "onHold", "notSent", "silent", "badPhoto",
   "badPhone", "tooManyReports", "needsReason", "notInReview",
   "offDuty", "driverChecked", "chooseOnline", "pickDrivers", "planChanged", "nobodyCanTake"];
 const IN_FLEET = ["needsPlate", "plateUsed", "needsName", "needsPlace", "needsTruck", "needsDriver", "truckUsed", "onDuty"];
@@ -77,6 +77,9 @@ export const decideReview = (number, approve, reason) => request(`/reviews/${num
 export const decideProblem = (number, decision) => request(`/problems/${number}`, "POST", { decision });
 export const getUrgentAlerts = () => request("/alerts/urgent"); // { numbers }, newest first
 export const markAlertSeen = (number) => request(`/alerts/${number}/seen`, "POST");
+// kind: "citizen-reports" or "problems". isRight: whether the reading of that moment was right.
+export const answerReading = (kind, number, isRight) => request(`/${kind}/${number}/reading`, "POST", { isRight });
+export const decideFlag = (number, decision) => request(`/sensor-flags/${number}`, "POST", { decision });
 export const decideReport = (number, decision) => request(`/citizen-reports/${number}`, "POST", { decision });
 export const getReports = (days, date) => request(`/reports?days=${days}${date && `&date=${date}`}`);
 export const getSms = () => request("/sms");

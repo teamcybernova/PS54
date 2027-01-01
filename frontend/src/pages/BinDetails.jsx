@@ -1,15 +1,16 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Pencil, QrCode, Trash2 } from "lucide-react";
+import { Activity, ArrowLeft, Pencil, QrCode, Trash2 } from "lucide-react";
 import BinForm from "../components/BinForm.jsx";
 import BinGauge from "../components/BinGauge.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import EmptyingButtons from "../components/EmptyingButtons.jsx";
 import SensorPanel, { ReadingHistory } from "../components/SensorPanel.jsx";
+import { FlagLabels, isNotYetFull } from "../components/SensorFlags.jsx";
 import { OverdueLabel, PriorityLabel, StatusLabel } from "../components/Labels.jsx";
 import { formatTime, fullText } from "../services/format.js";
 import { useData } from "../services/DataContext.jsx";
-import { deleteBin, setStatus } from "../services/api.js";
+import { deleteBin, setStatus, simulateEmptying } from "../services/api.js";
 import { t, tv, tp } from "../i18n/index.js";
 
 export default function BinDetails() {
@@ -41,11 +42,12 @@ export default function BinDetails() {
           <strong>{bin.fillPercentage}%</strong>
           <PriorityLabel priority={bin.priority} />
           <OverdueLabel bin={bin} />
+          <FlagLabels bin={bin} />
         </div>
 
         <div className="panel">
           <dl>
-            <dt>{t("status")}</dt><dd><StatusLabel status={bin.status} /></dd>
+            <dt>{t("status")}</dt><dd><StatusLabel status={bin.status} />{isNotYetFull(bin) && <small className="cell-note">{t("notYetFull")}</small>}</dd>
             <dt>{t("binSize")}</dt><dd>{bin.sizeL}</dd>
             <dt>{t("latitude")}</dt><dd>{bin.latitude}</dd>
             <dt>{t("longitude")}</dt><dd>{bin.longitude}</dd>
@@ -67,7 +69,14 @@ export default function BinDetails() {
             ))}
           </div>
           <p className="muted">{t(isChecked ? "beingChecked" : "statusNote")}</p>
-          {bin.sensor.type !== "real" && <div className="button-row"><EmptyingButtons id={bin.id} /></div>}
+          {bin.sensor.type !== "real" && (
+            <div className="button-row">
+              <EmptyingButtons id={bin.id} />
+              <button className="button" disabled={isChecked || 100 - bin.fillPercentage <= settings.limits.suspectJump} onClick={() => run(() => simulateEmptying(bin.id, 100), t("demoJump", { x: 100 }))}>
+                <Activity size={17} aria-hidden="true" /> {t("demoJump", { x: 100 })}
+              </button>
+            </div>
+          )}
         </div>
         <SensorPanel bin={bin} />
       </div>

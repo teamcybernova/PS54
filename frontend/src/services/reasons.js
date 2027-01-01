@@ -6,8 +6,11 @@ const REASONS = {
   sensorOffline: "reasonOffline", stillFull: "reasonStillFull",
   blocked: "problem_blocked", damaged: "problem_damaged", truckFull: "problem_truckFull", breakdown: "problem_breakdown",
   offDuty: "reasonOffDuty", noHeartbeat: "reasonSilent",
+  fullAfter: "fullAfter", saidWrong: "flagWrong", "flag-jump": "suspect", "flag-fast": "flag_fast", "flag-cleaning": "flag_cleaning",
   partly: "reasonPartly", "citizen-overflow": "report_overflow", "citizen-damage": "report_damage",
 };
+// What looks wrong with the readings of a dustbin.
+export const flagText = (kind) => t(REASONS[`flag-${kind}`]);
 // Why a driver cannot continue.
 export const stopReason = (type) => t(type === "breakdown" ? "problem_breakdown" : `stop_${type}`);
 // Why a driver is away. type and note: what the driver said, if anything.
@@ -22,6 +25,8 @@ const RESULTS = {
   cancelled: "resCancelled", cantContinue: "cantContinue", driverAway: "driverOffline", review: "resReview", unloaded: "resUnloaded",
   handover: "resHandover", "problem-keep": "do_keep", "problem-release": "do_release", "problem-hold": "do_hold",
   "problem-full": "do_full", "problem-releaseAll": "do_releaseAll",
+  "flag-jump": "suspect", "flag-fast": "flag_fast", "flag-cleaning": "flag_cleaning", "flag-confirmed": "flagConfirmed", "flag-normal": "flagNormal",
+  "flag-right": "flagRight", "flag-wrong": "flagWrong", "flag-cleaned": "flagCleaned", "flag-checked": "checked",
   overdue: "overdue", "report-collect": "do_collect", "report-done": "do_done",
 };
 export const resultText = (result, reason, name) =>
@@ -31,7 +36,7 @@ export const resultText = (result, reason, name) =>
 const WAITING = {
   noDriver: "whyNoDriver", nextTrip: "whyNextTrip", tooBig: "whyTooBig", stopLimit: "whyStops", shiftLimit: "whyShift",
   released: "whyReleased", noVolume: "whyVolume", badPlace: "whyPlace",
-  onHold: "onHold", silent: "whySilent",
+  onHold: "onHold", silent: "whySilent", suspect: "notSent",
 };
 // Why this dustbin still waits, from the fleet that the backend sends.
 export function whyWaiting(fleet, binId) {

@@ -55,7 +55,8 @@ curl -X POST http://localhost:5000/api/ingest/readings -H "Content-Type: applica
 |---|---|
 | Closer than 2 cm, or more than 10 cm past "empty" | Ignored (`outOfRange`) |
 | `null`: no echo | Ignored (`noEcho`). Shown as **No usable reading** |
-| More than 25 points from the last level | Waits. It counts when the next reading is within 10 points of it, so one bag or hand in front of the sensor is ignored (`jump`) |
+| More than 25 points above the last level | **Suspect** (`jump`): the old level stays and no driver is sent. It counts when 2 more readings are within 10 points of it, or when the handler confirms it. Both numbers are on the **Settings** page |
+| More than 25 points below the last level | Waits. It counts when the next reading is within 10 points of it, so one bag or hand in front of the sensor is ignored (`jump`) |
 | Nothing for 3 minutes | The dustbin is shown as **Offline** |
 
 Ignored readings stay in the history with their reason. The limits are in `backend/config.js`.

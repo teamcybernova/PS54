@@ -1,12 +1,14 @@
 // Everything that waits for a decision by the handler.
 import * as alerts from "../services/alertService.js";
 import { getPhoto } from "../services/photoService.js";
+import { answerReading, decideFlag } from "../services/sensorCheckService.js";
+import { getFlags } from "../services/flagService.js";
 import { noticeAway } from "../services/awayService.js";
 import * as citizens from "../services/citizenService.js";
 import * as problems from "../services/problemService.js";
 import * as verifications from "../services/verificationService.js";
 
-const everything = () => ({ ...verifications.getReviews(), problems: problems.getProblems(), alerts: alerts.getAlerts(), reports: citizens.getReports() });
+const everything = () => ({ ...verifications.getReviews(), problems: problems.getProblems(), alerts: alerts.getAlerts(), reports: citizens.getReports(), flags: getFlags() });
 export const all = (req, res) => res.json(everything());
 
 export const decide = (req, res) => {
@@ -21,6 +23,17 @@ export const decideProblem = (req, res) => {
 };
 export const decideReport = (req, res) => {
   citizens.decideReport(req.params.number, req.body?.decision, req.user.username);
+  res.json(everything());
+};
+export const decideReading = (req, res) => {
+  decideFlag(req.params.number, req.body?.decision, req.user.username);
+  noticeAway();
+  res.json(everything());
+};
+// source: "report" (citizen) or "problem" (driver)
+export const answer = (source) => (req, res) => {
+  answerReading(source, req.params.number, req.body?.isRight, req.user.username);
+  noticeAway();
   res.json(everything());
 };
 export const urgent = (req, res) => res.json(alerts.urgentAlerts());

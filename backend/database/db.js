@@ -252,6 +252,24 @@ db.exec(`
   -- The database itself refuses a second open check of one dustbin.
   CREATE UNIQUE INDEX IF NOT EXISTS oneOpenCheck ON verifications (binId) WHERE state IN ('waiting', 'review', 'partly');
 
+  -- Strange readings (services/flagService.js). Open until closedAt is set.
+  CREATE TABLE IF NOT EXISTS sensorFlags (
+    number         INTEGER PRIMARY KEY AUTOINCREMENT,
+    binId          TEXT NOT NULL REFERENCES bins (id) ON DELETE CASCADE,
+    kind           TEXT NOT NULL,
+    holds          INTEGER NOT NULL, -- 1: no driver is sent
+    level          REAL NOT NULL,
+    levelBefore    REAL,
+    readingNumber  INTEGER,
+    cause          TEXT,
+    times          REAL,             -- how many times the usual rate
+    createdAt      TEXT NOT NULL,
+    closedAt       TEXT,
+    decision       TEXT,
+    decidedBy      TEXT
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS oneOpenFlag ON sensorFlags (binId, kind) WHERE closedAt IS NULL;
+
   CREATE TABLE IF NOT EXISTS decisions (
     number         INTEGER PRIMARY KEY AUTOINCREMENT,
     at             TEXT NOT NULL,
@@ -306,6 +324,14 @@ addColumn("drivers", "shiftStartedAt", "TEXT");
 addColumn("drivers", "offDutyAt", "TEXT");
 addColumn("verifications", "truckId", "TEXT");
 addColumn("alerts", "assignAt", "TEXT"); // a driver is away: when their dustbins are assigned automatically
+addColumn("bins", "fullSince", "TEXT"); // since when the sensor says that it is full
+// What the sensor said when somebody reported the dustbin, and what the handler thinks of that: "right" or "wrong".
+for (const table of ["problems", "citizenReports"]) {
+  addColumn(table, "readingNumber", "INTEGER");
+  addColumn(table, "readingLevel", "REAL");
+  addColumn(table, "readingAt", "TEXT");
+  addColumn(table, "readingAnswer", "TEXT");
+}
 addColumn("verifications", "removedL", "REAL NOT NULL DEFAULT 0"); // litres that this check added to the truck
 
 // Drivers who were on duty when the older version was stopped.
@@ -340,7 +366,7 @@ function startHighTimes() {
 // with its level and its key: otherwise the ESP32 would need a new program after every reset.
 export function loadSampleData() {
   inTransaction(() => {
-    db.exec("DELETE FROM collections; DELETE FROM citizenReports; DELETE FROM smsSent; DELETE FROM decisions; DELETE FROM verifications; DELETE FROM problems; DELETE FROM alerts; DELETE FROM assignments; DELETE FROM bins WHERE id NOT IN (SELECT binId FROM devices);");
+    db.exec("DELETE FROM collections; DELETE FROM citizenReports; DELETE FROM smsSent; DELETE FROM decisions; DELETE FROM verifications; DELETE FROM problems; DELETE FROM alerts; DELETE FROM sensorFlags; DELETE FROM assignments; DELETE FROM bins WHERE id NOT IN (SELECT binId FROM devices);");
     db.prepare("UPDATE bins SET status = CASE WHEN fillPercentage >= ? THEN 'Collection Required' ELSE 'Pending' END").run(COLLECTION_REQUIRED_AT);
     const insert = db.prepare(
       `INSERT INTO bins (id, location, latitude, longitude, fillPercentage, priority, status, lastUpdated)
@@ -353,7 +379,7 @@ export function loadSampleData() {
       const { changes } = insert.run(id, location, latitude, longitude, fill, calculatePriority(fill), status, now);
       if (changes) firstReading.run(id, fill, now);
     }
-    db.exec("UPDATE bins SET onHold = 0, wanted = 0, highSince = NULL");
+    db.exec("UPDATE bins SET onHold = 0, wanted = 0, highSince = NULL, fullSince = NULL");
     startHighTimes();
   });
 }

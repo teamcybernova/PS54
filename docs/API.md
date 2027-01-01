@@ -29,7 +29,7 @@ The login is a cookie named `session` (HttpOnly, SameSite=Strict, 12 hours). Pro
 | GET | `/dashboard/stats` | Numbers for the dashboard |
 | GET | `/collections` | Collection totals, how many today (`collectedToday`) and the last 10 collections |
 | GET | `/settings` | Priority limits, status names, the depot, the sensor time and the time left |
-| PUT | `/settings` | `{ "sensorMinutes": 5 }`, a whole number from 1 to 60. The countdown restarts at once. Also every limit in `limits` of the answer, such as `verifiedMax` (see `SETTINGS` in `backend/config.js`) |
+| PUT | `/settings` | `{ "sensorMinutes": 5 }`, a whole number from 1 to 60. The countdown restarts at once. Also every limit in `limits` of the answer, such as `verifiedMax` (see `SETTINGS` in `backend/config.js`), for example `suspectJump` or `fullMinutes` |
 | POST | `/simulate` | Add 3 to 15% waste to every simulated bin |
 | POST | `/reset` | Restore the sample dustbins, trucks and drivers. Logins of added drivers are deleted |
 | GET | `/fleet` | Trucks, drivers, routes and collections to check. `isSilent` of a driver: on duty, but not heard from for 1 minute |
@@ -52,12 +52,14 @@ The login is a cookie named `session` (HttpOnly, SameSite=Strict, 12 hours). Pro
 | GET | `/bins/:id/readings` | Last readings and sensor state |
 | PUT, DELETE | `/bins/:id/sensor` | `{ "emptyCm", "fullCm" }`. The first PUT answers with the device key, once. DELETE makes it simulated again |
 | POST | `/bins/:id/sensor/key` | New device key. The old one stops working |
-| POST | `/bins/:id/simulate-empty` | Demo: empty a simulated dustbin to a level |
+| POST | `/bins/:id/simulate-empty` | Demo: a simulated sensor says `{ "level" }`. A sudden jump up is Suspect and does not change the level |
 | POST | `/bins/:id/end-hold` | End a hold after a reported problem |
-| GET | `/reviews` | Everything to decide: `verifications`, `problems`, `reports`, `alerts`, and the decision `log`. An alert of the kind `driverAway` has `assignAt` and `msLeft` (until the automatic assignment), and in `details` the `cause`, the driver's `type` and `note`, and after a try `left`: what could not move, like `stuck` above. `autoAssigned` has the `loads` of the drivers who got something |
+| GET | `/reviews` | Everything to decide: `flags`, `verifications`, `problems`, `reports`, `alerts`, and the decision `log`. A flag has the `kind` (jump, fast or cleaning), `holds` (no driver is sent), `level`, `levelBefore`, `times` (the usual rate) and `evidence` (open reports and problems of this dustbin). Problems and reports have `readingLevel`, `readingAt` and `readingAnswer`. An alert of the kind `driverAway` has `assignAt` and `msLeft` (until the automatic assignment), and in `details` the `cause`, the driver's `type` and `note`, and after a try `left`: what could not move, like `stuck` above. `autoAssigned` has the `loads` of the drivers who got something |
 | POST | `/reviews/:number` | `{ "approve": true, "reason": "Called the driver" }`, or false. Only for a stop in review: 409 `notInReview` while the sensor is checking. Without a reason of 3 to 200 characters: 400 `needsReason` |
 | POST | `/problems/:number` | `{ "decision" }`: keep, release, hold, full or releaseAll |
 | POST | `/citizen-reports/:number` | `{ "decision" }`: collect or done |
+| POST | `/sensor-flags/:number` | `{ "decision" }`: right or wrong for a jump or fast filling, cleaned or right for a sensor to clean |
+| POST | `/citizen-reports/:number/reading`, `/problems/:number/reading` | `{ "isRight": true }` or false: whether the sensor was right when it was reported |
 | POST | `/alerts/:number/seen` | Remove a message. Refused (409, `stillPending`) for a driver who is away with pending dustbins |
 | GET | `/photos/:number` | A photo of a problem or report |
 | GET | `/reports?days=7&date=2026-12-31` | `savings` (estimate for 1 to 90 days) and `day` (collected, partial, rejected, missed) |
