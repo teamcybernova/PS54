@@ -34,6 +34,15 @@ export async function loginAs(username, role = "driver", password = PASSWORD) {
   return Object.assign((method, path, body) => send(method, path, { body, cookie }), { cookie });
 }
 
+// A citizen at the dustbin takes a photo and sends it. changes: what is different from a good report.
+export const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(300, 7)]).toString("base64");
+export async function citizenReport(address, id, changes = {}) {
+  const headers = { "X-Forwarded-For": address };
+  const { latitude, longitude } = db.prepare("SELECT latitude, longitude FROM bins WHERE id = ?").get(id);
+  const { token } = (await send("POST", `/public/bins/${id}/token`, { headers })).data;
+  return send("POST", `/public/bins/${id}/reports`, { headers, body: { kind: "overflow", photo: JPEG, token, latitude, longitude, accuracy: 5, ...changes } });
+}
+
 // The handler (boss) decides about a stop that a driver marked as collected.
 export async function decide(boss, binId, approve = true, reason = "Checked by phone") {
   const { verifications } = (await boss("GET", "/reviews")).data;

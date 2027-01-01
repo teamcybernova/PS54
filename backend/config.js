@@ -81,6 +81,7 @@ export const SETTINGS = {
   partlyMax: { value: 30, min: 1, max: 95 },        // above verifiedMax up to this: partly collected
   minDrop: { value: 20, min: 1, max: 100 },         // the level must fall by at least this many points
   gpsMetres: { value: 100, min: 10, max: 5000, whole: true }, // how close the driver's GPS must be
+  reportMetres: { value: 10, min: 1, max: 500, whole: true }, // how close a citizen must be to report a dustbin
   topUpKm: { value: 0.5, min: 0, max: 5 },           // Medium bins this close to a route are taken too. 0: never
   stopMinutes: { value: 5, min: 1, max: 60 },        // time at each stop, for the shift
   overdueMinutes: { value: 120, min: 5, max: 2880, whole: true }, // High for longer than this: overdue
@@ -151,6 +152,11 @@ export const ACTION_MAX_HOURS = 24; // an older time is not believed
 // REPORTS FROM CITIZENS, without a login
 export const REPORTS_PER_PERSON = 5; // in 15 minutes, from one address
 export const REPORTS_PER_BIN = 20; // in one hour, from everybody
+export const REPORT_REPEAT_MINUTES = 30; // the same thing about the same dustbin from one address
+export const REPORT_TRIES = 30; // in 15 minutes, from one address: also the tries that failed
+export const REPORT_TOKEN_SECONDS = 120; // a photo must be sent within this time
+export const REPORT_GPS_EXTRA_M = 20; // at most this much GPS error is added to reportMetres
+export const REPORT_GPS_MAX_M = 50; // with a bigger GPS error the citizen must try again
 
 // SMS. The keys are in backend/.env.
 export const SMS = {

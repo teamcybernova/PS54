@@ -6,11 +6,12 @@ import { t } from "../i18n/index.js";
 const IN_APP = ["wrongLogin", "tooManyTries", "loginNeeded", "notYourStop", "badUsername", "badPassword", "usernameUsed", "undoTooLate",
   "realSensor", "badDistances", "beingChecked", "alreadyDecided",
   "loadLimit", "stopLimit", "shiftLimit", "needsVolume", "badCompaction",
+  "photoExpired", "needsPhoto", "needsGps", "gpsWeak", "tooFar", "repeatReport", "ticketMissing", // gpsWeak and tooFar come with metres
   "alreadyReported", "onHold", "notSent", "silent", "badPhoto",
   "badPhone", "tooManyReports", "needsReason", "notInReview",
   "offDuty", "driverChecked", "chooseOnline", "pickDrivers", "planChanged", "nobodyCanTake"];
 const IN_FLEET = ["needsPlate", "plateUsed", "needsName", "needsPlace", "needsTruck", "needsDriver", "truckUsed", "onDuty"];
-const errorText = ({ error, code }) => (code === "badMinutes" ? t("sensorNote") : code === "badSetting" ? t("checkValue") : IN_APP.includes(code) ? t(code) : IN_FLEET.includes(code) ? ft(code) : error);
+const errorText = ({ error, code, metres }) => (code === "badMinutes" ? t("sensorNote") : code === "badSetting" ? t("checkValue") : IN_APP.includes(code) ? t(code, { x: metres }) : IN_FLEET.includes(code) ? ft(code) : error);
 
 let loginEnded = () => {};
 export const onLoginEnded = (action) => { loginEnded = action; };
@@ -45,7 +46,9 @@ async function request(path, method = "GET", body) {
 
 // For the page of a QR code, without a login.
 export const getPublicBin = (id) => request(`/public/bins/${encodeURIComponent(id)}`);
+export const startReport = (id) => request(`/public/bins/${encodeURIComponent(id)}/token`, "POST"); // for one photo
 export const sendReport = (id, report) => request(`/public/bins/${encodeURIComponent(id)}/reports`, "POST", report);
+export const trackReport = (ticket) => request(`/public/tickets/${encodeURIComponent(ticket)}`);
 
 export const getMe = () => request("/auth/me");
 export const login = (details) => request("/auth/login", "POST", details);

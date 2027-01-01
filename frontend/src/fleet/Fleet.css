@@ -233,3 +233,16 @@ progress::-moz-progress-bar { background: var(--teal); }
 .voice-guide .button { min-height: 52px; }
 .voice-guide .button[aria-pressed="true"] { border-color: var(--teal); background: var(--teal); color: var(--white); }
 .voice-text { font-size: 20px; font-weight: 700; }
+
+/* Citizens: live photo and ticket */
+.live-camera { display: grid; gap: 10px; margin-bottom: 14px; }
+.live-camera :is(video, img) { width: 100%; max-height: 60vh; border: 2px solid var(--line); border-radius: 12px; background: var(--teal); object-fit: contain; }
+.citizen .live-camera .button { width: 100%; min-height: 56px; }
+.citizen form > .button { width: 100%; min-height: 56px; }
+.citizen a { display: inline-block; padding: 10px; font-weight: 600; }
+.citizen .sent .muted { font-size: 16px; font-weight: 400; }
+.ticket-number { padding: 8px 18px; border: 3px solid var(--marigold); border-radius: 12px; font-size: 30px; font-weight: 700; letter-spacing: 2px; user-select: all; }
+.ticket-status { font-size: 28px; }
+.report-photos { display: flex; flex-wrap: wrap; gap: 10px; padding: 0; list-style: none; }
+.review-list .report-photos li { display: block; padding: 0; border: 0; }
+.report-photos small { display: block; color: var(--soft); }

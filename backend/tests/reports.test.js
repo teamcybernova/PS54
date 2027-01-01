@@ -1,7 +1,7 @@
 // The savings estimate, the summary of a day, and reports from citizens.
 import { test, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { base, db, decide, loginAs, send, stop, PASSWORD } from "./helpers.js";
+import { JPEG, PASSWORD, base, citizenReport, db, decide, loginAs, send, stop } from "./helpers.js";
 import { tick } from "../services/watchService.js";
 import { distanceKm } from "../../frontend/src/services/collectionOrder.js";
 
@@ -104,8 +104,7 @@ test("overdue but collected later the same day is not missed", async () => {
 
 // ---- Citizens ----
 
-const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(300, 7)]).toString("base64");
-const citizen = (address, id, body) => send("POST", `/public/bins/${id}/reports`, { body, headers: { "X-Forwarded-For": address } });
+const citizen = citizenReport;
 const reports = async () => (await boss("GET", "/reviews")).data.reports;
 
 test("the page of a QR code shows only the name of the place", async () => {
@@ -116,7 +115,8 @@ test("the page of a QR code shows only the name of the place", async () => {
 
 test("a report without a login reaches the handler, with its photo", async () => {
   const made = await citizen("10.0.0.1", "B001", { kind: "damage", photo: JPEG });
-  assert.deepEqual([made.code, made.data], [201, { message: "Thank you. The report was sent." }]);
+  assert.equal(made.code, 201);
+  assert.match(made.data.ticket, /^[1-9]\d{9}$/);
   const [item] = await reports();
   assert.deepEqual([item.binId, item.kind, item.count, item.photoId > 0], ["B001", "damage", 1, true]);
   await boss("POST", `/citizen-reports/${item.number}`, { decision: "done" });
@@ -139,20 +139,20 @@ test("the same thing reported by several people is one entry", async () => {
   await citizen("10.0.1.3", "B001", { kind: "damage" });
   const list = await reports();
   assert.deepEqual(list.map(({ kind, count }) => [kind, count]).toSorted(), [["damage", 1], ["overflow", 2]]);
-  assert.ok(list.find((item) => item.kind === "overflow").photoId); // the first photo is kept
+  assert.equal(list.find((item) => item.kind === "overflow").photos.length, 2); // the handler sees every photo
 });
 
 test("spam: limits for one person and for one dustbin, and wrong input", async () => {
   const codes = [];
-  for (let i = 0; i < 7; i++) codes.push((await citizen("10.0.2.1", "B002", { kind: "overflow" })).code);
+  for (let i = 1; i <= 7; i++) codes.push((await citizen("10.0.2.1", `B00${i}`, { kind: "overflow" })).code);
   assert.deepEqual(codes, [201, 201, 201, 201, 201, 429, 429]);
   const many = [];
-  for (let i = 0; i < 22; i++) many.push((await citizen(`10.0.3.${i}`, "B006", { kind: "damage" })).code);
+  for (let i = 0; i < 22; i++) many.push((await citizen(`10.0.3.${i}`, "B009", { kind: "damage" })).code);
   assert.deepEqual([many.filter((code) => code === 201).length, many.at(-1)], [20, 429]);
-  assert.equal((await citizen("10.0.4.1", "B007", { kind: "party" })).code, 400);
-  assert.equal((await citizen("10.0.4.2", "B007", { kind: "damage", photo: Buffer.from("<svg>").toString("base64") })).data.code, "badPhoto");
-  assert.equal((await citizen("10.0.4.3", "B007", { kind: "damage", website: "http://spam" })).code, 201); // a robot filled the hidden box
-  assert.equal((await reports()).some((item) => item.binId === "B007"), false);
-  const huge = await fetch(`${base}/public/bins/B007/reports`, { method: "POST", headers: { "Content-Type": "application/json", "X-Forwarded-For": "10.0.4.4" }, body: JSON.stringify({ kind: "damage", photo: "A".repeat(2_000_000) }) });
+  assert.equal((await citizen("10.0.4.1", "B010", { kind: "party" })).code, 400);
+  assert.equal((await citizen("10.0.4.2", "B010", { kind: "damage", photo: Buffer.from("<svg>").toString("base64") })).data.code, "badPhoto");
+  assert.equal((await citizen("10.0.4.3", "B010", { kind: "damage", website: "http://spam" })).code, 201); // a robot filled the hidden box
+  assert.equal((await reports()).some((item) => item.binId === "B010"), false);
+  const huge = await fetch(`${base}/public/bins/B010/reports`, { method: "POST", headers: { "Content-Type": "application/json", "X-Forwarded-For": "10.0.4.4" }, body: JSON.stringify({ kind: "damage", photo: "A".repeat(2_000_000) }) });
   assert.equal(huge.status, 413);
 });

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { AppError } from "../middleware/errorHandler.js";
 import { getBin } from "../services/binService.js";
-import { reportBin } from "../services/citizenService.js";
+import { reportBin, startReport, trackReport } from "../services/citizenService.js";
 import { withinLimit } from "../services/limitService.js";
 
 // Every address here starts with /api/public and works without a login, so it says as little as possible.
@@ -13,9 +13,10 @@ router.get("/bins/:id", (req, res) => {
   res.json({ id, location });
 });
 
+router.post("/bins/:id/token", (req, res) => res.status(201).json(startReport(req.ip, req.params.id)));
 router.post("/bins/:id/reports", (req, res) => {
-  reportBin(req.ip, req.params.id, req.body ?? {});
-  res.status(201).json({ message: "Thank you. The report was sent." });
+  res.status(201).json({ message: "Thank you. The report was sent.", ...reportBin(req.ip, req.params.id, req.body ?? {}) });
 });
+router.get("/tickets/:ticket", (req, res) => res.json(trackReport(req.ip, req.params.ticket)));
 
 export default router;

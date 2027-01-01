@@ -190,6 +190,20 @@ db.exec(`
     decidedBy      TEXT,
     decidedAt      TEXT
   );
+  -- One for each citizen's report. Several can belong to the same entry. No name, address or place is saved.
+  CREATE TABLE IF NOT EXISTS reportTickets (
+    ticket         TEXT PRIMARY KEY,
+    reportNumber   INTEGER NOT NULL REFERENCES citizenReports (number) ON DELETE CASCADE,
+    photoId        INTEGER,
+    distanceM      INTEGER NOT NULL,
+    createdAt      TEXT NOT NULL
+  );
+  -- Permission to send one photo. Only a fingerprint of the token is kept.
+  CREATE TABLE IF NOT EXISTS reportTokens (
+    hash           TEXT PRIMARY KEY,
+    binId          TEXT NOT NULL,
+    expiresAt      TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS smsMessages (
     number         INTEGER PRIMARY KEY AUTOINCREMENT,
     phone          TEXT NOT NULL,
@@ -332,6 +346,7 @@ for (const table of ["problems", "citizenReports"]) {
   addColumn(table, "readingAt", "TEXT");
   addColumn(table, "readingAnswer", "TEXT");
 }
+addColumn("citizenReports", "reviewAt", "TEXT"); // since when somebody is looking at it
 addColumn("verifications", "removedL", "REAL NOT NULL DEFAULT 0"); // litres that this check added to the truck
 
 // Drivers who were on duty when the older version was stopped.

@@ -11,6 +11,12 @@ export function withinLimit(key, max, minutes) {
   return true;
 }
 
+// Would one more be allowed? Does not count it.
+export function isFree(key, max) {
+  const found = counters.get(key);
+  return !found || found.until <= Date.now() || found.count < max;
+}
+
 export function removeOldCounters() {
   for (const [key, { until }] of counters) if (until <= Date.now()) counters.delete(key);
 }

@@ -205,7 +205,7 @@ A phone may pause the website while another app, such as a map, is in front. Aft
 ### Reports, QR codes and SMS
 
 - **Reports** shows what was collected, partly collected, rejected and missed on a day, and a **savings estimate**: the drivers' routes against a fixed daily route through all bins, in km, fuel and money. The handler sets mileage and fuel price there. The kilometres are worked out from the stops, not measured in the truck.
-- **QR codes** (from **Dustbins**) prints one code for each bin. It opens a page without a login to report overflow or damage. For real phones, first enter the address of the website on **Settings**. Limits: 5 reports in 15 minutes from one address, 20 in an hour for one bin, photos up to 1 MB. Citizens on the same mobile network can share one address.
+- **QR codes** (from **Dustbins**) prints one code for each bin. It opens a page without a login to report overflow or damage. A report needs a photo taken with the camera in the page (no gallery) and a phone within 10 m of the dustbin plus the GPS error, up to 20 m; the handler can change the 10 m. Each report gets a ticket number to follow on `/track`. For real phones, first enter the address of the website on **Settings**. Limits: 5 reports in 15 minutes from one address, 20 in an hour for one bin, photos up to 1 MB. Citizens on the same mobile network can share one address.
 - **SMS:** drivers with a phone number hear about new stops, and the handler numbers on **Settings** about bins from 95% or reported as overflowing. Each dustbin is announced once per person until it is collected. The default is a test mode that sends nothing. To use another SMS company, write a file like `backend/services/sms/twilio.js`.
 
 ### Languages
@@ -246,7 +246,7 @@ By hand:
 12. **Locking:** switch a second driver Online. The first driver keeps every stop. Then press **Manage > Release all stops** for the first driver, and the second one gets them.
 13. **Sensor check:** as the driver press **Mark as collected**: the stop becomes Verifying. As the handler open **To decide** and press **Demo: empty to ...%** beside it. The result comes after about a minute. Without GPS, or too far away, the handler decides there.
 14. **Truck space:** give a truck a small volume on Fleet & Duty. Its driver gets fewer stops, and the waiting bins say why.
-15. **Citizen report:** open `/report/B001` in a private window and send a report. It appears on **To decide**.
+15. **Citizen report:** open `/report/B001` in a private window, take a photo and send the report. The phone must be at the dustbin, or raise the distance on **Settings** for the demo. It appears on **To decide**, and `/track` shows its status.
 16. **Strange reading:** open a simulated dustbin with a low level and press **Demo: sensor jumps to 100%**. It is marked **Suspect reading** and no driver gets it. Decide on **To decide**, or wait for the next update, which clears it.
 17. **Backend off:** stop the backend. A red message appears within 10 seconds. Start it and press "Try again".
 

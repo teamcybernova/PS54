@@ -57,7 +57,7 @@ The login is a cookie named `session` (HttpOnly, SameSite=Strict, 12 hours). Pro
 | GET | `/reviews` | Everything to decide: `flags`, `verifications`, `problems`, `reports`, `alerts`, and the decision `log`. A flag has the `kind` (jump, fast or cleaning), `holds` (no driver is sent), `level`, `levelBefore`, `times` (the usual rate) and `evidence` (open reports and problems of this dustbin). Problems and reports have `readingLevel`, `readingAt` and `readingAnswer`. An alert of the kind `driverAway` has `assignAt` and `msLeft` (until the automatic assignment), and in `details` the `cause`, the driver's `type` and `note`, and after a try `left`: what could not move, like `stuck` above. `autoAssigned` has the `loads` of the drivers who got something |
 | POST | `/reviews/:number` | `{ "approve": true, "reason": "Called the driver" }`, or false. Only for a stop in review: 409 `notInReview` while the sensor is checking. Without a reason of 3 to 200 characters: 400 `needsReason` |
 | POST | `/problems/:number` | `{ "decision" }`: keep, release, hold, full or releaseAll |
-| POST | `/citizen-reports/:number` | `{ "decision" }`: collect or done |
+| POST | `/citizen-reports/:number` | `{ "decision" }`: review, collect, done or rejected |
 | POST | `/sensor-flags/:number` | `{ "decision" }`: right or wrong for a jump or fast filling, cleaned or right for a sensor to clean |
 | POST | `/citizen-reports/:number/reading`, `/problems/:number/reading` | `{ "isRight": true }` or false: whether the sensor was right when it was reported |
 | POST | `/alerts/:number/seen` | Remove a message. Refused (409, `stillPending`) for a driver who is away with pending dustbins |
@@ -101,7 +101,9 @@ An action that was saved without a connection also sends a random `actionId` and
 | Method | Address | What it does |
 |---|---|---|
 | GET | `/public/bins/:id` | Only `id` and `location` |
-| POST | `/public/bins/:id/reports` | `{ "kind": "overflow", "photo" }`, or damage. At most 5 in 15 minutes from one address and 20 in an hour for one dustbin |
+| POST | `/public/bins/:id/token` | `{ "token", "seconds": 120 }`: for one photo of this dustbin |
+| POST | `/public/bins/:id/reports` | `{ "kind": "overflow", "photo", "token", "latitude", "longitude", "accuracy" }`, or damage. Answers with a `ticket`. Errors: `needsPhoto`, `needsGps`, `gpsWeak` (worse than 50 m), `tooFar`, `photoExpired`, `repeatReport` (the same within 30 minutes). At most 5 in 15 minutes from one address and 20 in an hour for one dustbin |
+| GET | `/public/tickets/:ticket` | `status` (received, inReview, resolved, rejected), `kind`, `binId`, `location`, `createdAt` |
 | POST | `/ingest/readings` | `{ "distanceCm": 63.4 }` from an ESP32, with its key in the header `X-Device-Key`. See [SENSOR_SETUP.md](SENSOR_SETUP.md) |
 
 ## The dustbin record

@@ -104,6 +104,7 @@ export default function Login({ language: code, onLanguage, onDone }) {
         <LocationStatus />
 
         <button className="button primary" form="login" disabled={busy}>{t(user ? "continue" : "logIn")}</button>
+        {!user && <p><a href="/track">{t("trackReport")}</a></p>}
       </div>
     </div>
   );

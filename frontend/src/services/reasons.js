@@ -27,7 +27,7 @@ const RESULTS = {
   "problem-full": "do_full", "problem-releaseAll": "do_releaseAll",
   "flag-jump": "suspect", "flag-fast": "flag_fast", "flag-cleaning": "flag_cleaning", "flag-confirmed": "flagConfirmed", "flag-normal": "flagNormal",
   "flag-right": "flagRight", "flag-wrong": "flagWrong", "flag-cleaned": "flagCleaned", "flag-checked": "checked",
-  overdue: "overdue", "report-collect": "do_collect", "report-done": "do_done",
+  overdue: "overdue", "report-collect": "do_collect", "report-done": "do_done", "report-review": "ticket_inReview", "report-rejected": "ticket_rejected",
 };
 export const resultText = (result, reason, name) =>
   reason === "byHandler" ? t("handOver") : reason === "auto" ? t("autoAssigned") : result === "notMoved" ? t("staysWith", { name }) : RESULTS[result] ? t(RESULTS[result]) : result;

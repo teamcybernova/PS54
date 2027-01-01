@@ -72,10 +72,10 @@ test("overflow: every handler once, whether the sensor or a citizen says it", as
   tick();
   assert.deepEqual([to("+919800000008").length, to("+919800000009").length], [1, 1]); // B005 is at 95%
   assert.match(to("+919800000008")[0].text, /B005/);
-  const { send } = await import("./helpers.js");
-  await send("POST", "/public/bins/B005/reports", { body: { kind: "overflow" } });
+  const { citizenReport } = await import("./helpers.js");
+  await citizenReport("10.0.0.1", "B005");
   assert.equal(messages().length, 2);
-  await send("POST", "/public/bins/B001/reports", { body: { kind: "overflow" } });
+  await citizenReport("10.0.0.1", "B001");
   assert.equal(messages().length, 4);
 });
 

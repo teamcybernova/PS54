@@ -54,6 +54,8 @@ export default function SettingsPage() {
           names={["suspectJump", "suspectReadings", "fullMinutes", "cleanMinutes", "fastFactor", "fastMinutes", "fastMinRise"]}
         />
 
+        <LimitsForm title={t("citizenReports")} note={t("reportRulesNote", { x: 20, y: 50 })} names={["reportMetres"]} />
+
         <LimitsForm title={t("planRules")} note={t("planRulesNote")} names={["topUpKm", "stopMinutes", "overdueMinutes"]} />
 
         <SmsPanel />

@@ -496,3 +496,32 @@ Full in about {x} hours. Even a dustbin twice as big would be full within a day.
 Full in about {x} hours. A dustbin twice as big would last a day.
 Full in about {x} hours. Emptying it once a day is enough.
 Simulated dustbins fill much faster than real ones. Do not buy dustbins because of these numbers.
+Open the camera
+Take the photo
+Take a new photo
+Take the photo now, beside the dustbin. Pictures from the gallery cannot be used.
+Send it within {x}
+Your location is used once to check that you are at the dustbin. It is not saved.
+Checking your location…
+The camera is blocked. Allow the camera for this website and try again.
+No camera was found. A report needs a live photo.
+The camera and GPS work only on a secure (https) address.
+A report needs a live photo.
+A report needs your location. Allow it for this website and try again.
+GPS is not exact enough (about {x} m). Stand in the open and try again.
+You are about {x} m from this dustbin. Go closer and try again.
+The photo is too old. Take a new one.
+This was already reported from here a short time ago. Follow it with the ticket number.
+Ticket number
+Keep this number. With it you can follow your report.
+Track a report
+Show the status
+There is no report with this number. Please check it.
+Received
+In review
+Resolved
+Rejected
+Start the review
+{x} m from the dustbin
+Farthest distance of a citizen from the dustbin (m)
+A GPS error of up to {x} m is added. If GPS is less exact than {y} m, the citizen must try again.

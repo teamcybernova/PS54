@@ -2,7 +2,7 @@
 // too fast, and reports and photos that are compared with the reading. The clock is simulated.
 import { test, after, beforeEach, mock } from "node:test";
 import assert from "node:assert/strict";
-import { db, decide, loginAs, send, stop, PASSWORD } from "./helpers.js";
+import { citizenReport, db, decide, loginAs, send, stop, PASSWORD } from "./helpers.js";
 const { runSensorUpdate } = await import("../services/sensorService.js");
 const { tick } = await import("../services/watchService.js");
 
@@ -285,7 +285,7 @@ test("simulated dustbins: hours of normal updates, also with another interval, a
 // ---- 5. Reports and photos ----
 
 let person = 0; // each report comes from another address, because one person may send only a few
-const report = (id, kind = "overflow") => send("POST", `/public/bins/${id}/reports`, { body: { kind, photo: PHOTO }, headers: { "X-Forwarded-For": `10.0.1.${++person}` } });
+const report = (id, kind = "overflow") => citizenReport(`10.0.1.${++person}`, id, { kind, photo: PHOTO });
 const answer = async (isRight, list = "reports", path = "citizen-reports") => boss("POST", `/${path}/${(await reviews())[list][0].number}/reading`, { isRight });
 
 test("a citizen's report keeps the reading of that moment, and confirms a Suspect one", async () => {

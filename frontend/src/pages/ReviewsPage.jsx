@@ -1,6 +1,6 @@
 // "To decide": everything that waits for the handler, and the log of all decisions.
 import { useState } from "react";
-import { Check, CircleCheck, Hourglass, X } from "lucide-react";
+import { Check, CircleCheck, Eye, Hourglass, X } from "lucide-react";
 import DecisionDialog from "../components/DecisionDialog.jsx";
 import EmptyingButtons from "../components/EmptyingButtons.jsx";
 import { ReadingAnswer, readingFacts, SensorFlags } from "../components/SensorFlags.jsx";
@@ -140,23 +140,40 @@ function Alerts() {
   );
 }
 
+// Each person who reported it sent a photo, and was so far from the dustbin.
+const ReportPhotos = ({ photos }) => (
+  <ul className="report-photos">
+    {photos.map(({ photoId, distanceM }) => (
+      <li key={photoId}>
+        <a href={api.photoAddress(photoId)} target="_blank" rel="noreferrer"><img className="photo" src={api.photoAddress(photoId)} alt={t("fromBin", { x: distanceM })} loading="lazy" /></a>
+        <small>{t("fromBin", { x: distanceM })}</small>
+      </li>
+    ))}
+  </ul>
+);
+
+const DECISIONS = { review: "ticket_inReview", collect: "do_collect", done: "do_done", rejected: "ticket_rejected" };
+
 function CitizenReports() {
   const { reviews: { reports }, run } = useData();
   if (reports.length === 0) return null;
-  const decide = (report, decision) => run(() => api.decideReport(report.number, decision), `${report.binId}: ${t(`do_${decision}`)}`);
+  const decide = (report, decision) => run(() => api.decideReport(report.number, decision), `${report.binId}: ${t(DECISIONS[decision])}`);
   return (
     <section className="panel">
       <h2>{t("citizenReports")}</h2>
       <ul className="review-list">
         {reports.map((report) => (
           <ReviewItem
-            key={report.number} title={binTitle(report)} photoId={report.photoId}
-            facts={[t(`report_${report.kind}`), t("reportedTimes", { n: report.count }), t("levelNow", { x: report.fillPercentage }), ...readingFacts(report), formatTime(report.lastAt)]}
+            key={report.number} title={binTitle(report)} photoId={report.photos.length === 0 && report.photoId}
+            details={<ReportPhotos photos={report.photos} />}
+            facts={[t(`report_${report.kind}`), report.reviewAt && t("ticket_inReview"), t("reportedTimes", { n: report.count }), t("levelNow", { x: report.fillPercentage }), ...readingFacts(report), formatTime(report.lastAt)]}
           >
+            {!report.reviewAt && <button className="button" aria-label={`${t("startReview")}: ${report.binId}`} onClick={() => decide(report, "review")}><Eye size={17} aria-hidden="true" /> {t("startReview")}</button>}
             {["Pending", "Collected"].includes(report.status) && (
               <button className="button primary" aria-label={`${t("do_collect")}: ${report.binId}`} onClick={() => decide(report, "collect")}>{t("do_collect")}</button>
             )}
             <button className="button" aria-label={`${t("do_done")}: ${report.binId}`} onClick={() => decide(report, "done")}><Check size={17} aria-hidden="true" /> {t("do_done")}</button>
+            <button className="button" aria-label={`${t("reject")}: ${report.binId}`} onClick={() => decide(report, "rejected")}><X size={17} aria-hidden="true" /> {t("reject")}</button>
             <ReadingAnswer kind="citizen-reports" item={report} />
           </ReviewItem>
         ))}

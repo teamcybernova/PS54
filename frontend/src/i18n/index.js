@@ -54,7 +54,8 @@ stop_fuel stop_shiftEnded offDutyWhy offDutyNote autoAssignIn autoAssignNow auto
 suspect flag_fast flag_cleaning fastTimes fullAfter notSent flagRight flagWrong flagCleaned readingThen notYetFull demoJump flagNormal flagConfirmed sensorFlags sensorRules sensorRulesNote suspectJump suspectReadings fullMinutes cleanMinutes fastFactor fastMinutes fastMinRise
 impact today co2 kg co2PerLitre impactLimited todayNote calculation calcDriven distancePerDay overflows overflowNote simulatedData
 voice voiceOn voiceOff voiceRepeat voiceText voiceNone
-hotspots topAreas fillRate slower faster hotNote hotPart suggestExtra suggestBigger suggestKeep whyExtra whyBigger whyKeep hotSimulated`.split(/\s+/);
+hotspots topAreas fillRate slower faster hotNote hotPart suggestExtra suggestBigger suggestKeep whyExtra whyBigger whyKeep hotSimulated
+openCamera takePhoto retakePhoto photoLive sendWithin locationOnce findingGps cameraBlocked cameraNone cameraInsecure needsPhoto needsGps gpsWeak tooFar photoExpired repeatReport ticket ticketKeep trackReport showStatus ticketMissing ticket_received ticket_inReview ticket_resolved ticket_rejected startReview fromBin reportMetres reportRulesNote`.split(/\s+/);
 
 // In alphabetical order of the English name.
 export const LANGUAGES = [
